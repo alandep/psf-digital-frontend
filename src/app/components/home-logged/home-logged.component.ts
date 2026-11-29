@@ -17,7 +17,12 @@ import { ProductTourService } from '../../../services/productTourService';
 import { NotificationBellComponent } from '../shared/notification-bell/notification-bell.component';
 import { LoadingComponent } from '../shared/loading/loading.component';
 import { NotificationService } from '../../services/notification.service';
-import { filter } from 'rxjs/operators';
+import { filter, finalize } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { INTEGRACOES_SERVICE } from '../../services/integracoes/integracoes-service.token';
+import { IntegrationStatusItem } from '../../services/integracoes/integracoes.types';
+import { countIssues, relativeTime, statusVisual } from '../../services/integracoes/integracoes-utils';
+import { apiErrorMessage } from '../../services/finance/finance-utils';
 import { AiCopilotComponent } from '../shared/ai-copilot/ai-copilot.component';
 import { LicenseBannerComponent } from '../shared/license-banner/license-banner.component';
 import { TrialBannerComponent } from '../shared/trial-banner/trial-banner.component';
@@ -196,8 +201,11 @@ interface LoggedUser {
             </button>
             
             <!-- Integration Status -->
-            <button mat-icon-button [matMenuTriggerFor]="integrationMenu">
-              <mat-icon [matBadge]="integrationIssues" matBadgeColor="warn" aria-hidden="false">
+            <button mat-icon-button [matMenuTriggerFor]="integrationMenu"
+                    (menuOpened)="loadIntegrations()"
+                    aria-label="Status das integrações governamentais">
+              <mat-icon [matBadge]="integrationIssues" [matBadgeHidden]="integrationIssues === 0"
+                        matBadgeColor="warn" aria-hidden="false">
                 cloud_sync
               </mat-icon>
             </button>
@@ -265,20 +273,29 @@ interface LoggedUser {
     <mat-menu #integrationMenu="matMenu" class="integration-menu">
       <div class="menu-header">
         <h3>Status das Integrações</h3>
-        <button mat-icon-button (click)="refreshIntegrations()">
+        <button mat-icon-button (click)="$event.stopPropagation(); refreshIntegrations()"
+                [disabled]="integrationsLoading" aria-label="Atualizar status das integrações">
           <mat-icon>refresh</mat-icon>
         </button>
       </div>
       <mat-divider></mat-divider>
-      
-      <button mat-menu-item *ngFor="let integration of integrationStatus" 
-              (click)="viewIntegrationDetails(integration)">
-        <mat-icon [class]="'status-' + integration.status">
-          {{ getIntegrationIcon(integration.status) }}
+
+      <div class="integration-feedback" *ngIf="integrationsLoading" role="status">Verificando integrações…</div>
+      <div class="integration-feedback integration-error" *ngIf="integrationsError && !integrationsLoading" role="alert">
+        {{ integrationsError }}
+      </div>
+
+      <button mat-menu-item *ngFor="let integration of integrationStatus"
+              [matTooltip]="integrationTooltip(integration)"
+              (click)="viewIntegrationDetails()">
+        <mat-icon [class]="'integration-tone-' + integrationVisual(integration).tone" aria-hidden="true">
+          {{ integrationVisual(integration).icon }}
         </mat-icon>
         <div class="integration-content">
           <span class="integration-name">{{ integration.name }}</span>
-          <span class="integration-status">{{ integration.statusText }}</span>
+          <span class="integration-status">
+            {{ integration.statusLabel }} · {{ integrationRelative(integration.lastTestAt) }}
+          </span>
         </div>
       </button>
     </mat-menu>
@@ -846,6 +863,13 @@ interface LoggedUser {
     .status-online { color: #4caf50; }
     .status-offline { color: #f44336; }
     .status-warning { color: #ff9800; }
+    .integration-tone-ok { color: #2e7d32; }
+    .integration-tone-info { color: #1976d2; }
+    .integration-tone-warn { color: #f57c00; }
+    .integration-tone-idle { color: #757575; }
+    .integration-tone-error { color: #c62828; }
+    .integration-feedback { padding: 8px 16px; font-size: 0.85rem; color: #555; }
+    .integration-error { color: #c62828; }
 
     /* Animações personalizadas */
     @keyframes slideIn {
@@ -992,7 +1016,10 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
   isHandset = false;
   searchQuery = '';
   notificationCount = 3;
-  integrationIssues = 1;
+  integrationIssues = 0;
+  private integracoesService = inject(INTEGRACOES_SERVICE);
+  integrationsLoading = false;
+  integrationsError = '';
 
   recentNotifications = [
     { title: 'Exportação aprovada', type: 'success', time: '5 min' },
@@ -1000,13 +1027,10 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
     { title: 'Documento pendente', type: 'info', time: '1 h' }
   ];
 
-  integrationStatus = [
-    { name: 'Siscomex', status: 'online', statusText: 'Conectado' },
-    { name: 'MAPA', status: 'warning', statusText: 'Lento' },
-    { name: 'Banco Central', status: 'online', statusText: 'Conectado' }
-  ];
+  integrationStatus: IntegrationStatusItem[] = [];
 
   ngOnInit(): void {
+    this.loadIntegrations();
     // Compute the visible menu now and whenever the profile changes.
     this.recomputeVisibleMenu();
     this.authProfileService.profile$
@@ -1436,21 +1460,48 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
     this.navigateTo('notificacoes/centro');
   }
 
-  refreshIntegrations(): void {
-    this.notificationService.showLoading({
-      title: 'Atualizando...',
-      message: 'Verificando status das integrações'
-    });
-    
-    setTimeout(() => {
-      this.notificationService.hideLoading();
-      this.notificationService.showSuccess('Status das integrações atualizado');
-    }, 2000);
+  /** Carrega o último status salvo (GET /status), sem chamada externa. */
+  loadIntegrations(): void {
+    this.fetchIntegrations(this.integracoesService.status());
   }
 
-  viewIntegrationDetails(integration: any): void {
-    console.log('View integration details:', integration);
-    this.notificationService.showInfo(`Detalhes da integração: ${integration.name}`);
+  /** Reteste ao vivo (POST /status/atualizar). */
+  refreshIntegrations(): void {
+    this.fetchIntegrations(this.integracoesService.atualizarStatus());
+  }
+
+  private fetchIntegrations(source: Observable<IntegrationStatusItem[]>): void {
+    if (this.integrationsLoading) {
+      return;
+    }
+    this.integrationsLoading = true;
+    this.integrationsError = '';
+    source.pipe(takeUntil(this.destroy$), finalize(() => (this.integrationsLoading = false))).subscribe({
+      next: (items) => {
+        this.integrationStatus = items ?? [];
+        this.integrationIssues = countIssues(this.integrationStatus);
+      },
+      error: (err) => {
+        this.integrationsError = apiErrorMessage(err, 'Não foi possível obter o status das integrações.');
+      }
+    });
+  }
+
+  integrationVisual(item: IntegrationStatusItem) {
+    return statusVisual(item.status);
+  }
+
+  integrationRelative(iso?: string | null): string {
+    return relativeTime(iso);
+  }
+
+  integrationTooltip(item: IntegrationStatusItem): string {
+    const parts = [item.message, `Último teste: ${relativeTime(item.lastTestAt)}`].filter(Boolean);
+    return parts.join(' — ');
+  }
+
+  viewIntegrationDetails(): void {
+    this.navigateTo('integracoes/status');
   }
 
   getNotificationIcon(type: string): string {
@@ -1460,15 +1511,6 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
       case 'error': return 'error';
       case 'info': return 'info';
       default: return 'notifications';
-    }
-  }
-
-  getIntegrationIcon(status: string): string {
-    switch (status) {
-      case 'online': return 'cloud_done';
-      case 'offline': return 'cloud_off';
-      case 'warning': return 'cloud_queue';
-      default: return 'cloud';
     }
   }
 

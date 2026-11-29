@@ -99,6 +99,17 @@ class AccessPolicyRulesTest {
                 "admin/exportar-dados", "view")).isFalse();
     }
 
+    @Test
+    void integrationScreensAreAdminOnlyAndFollowLicenseMode() {
+        for (String screen : new String[] {"integracoes/status", "integracoes/siscomex", "integracoes/mapa"}) {
+            assertThat(AccessPolicyService.can(snap("ADMINISTRADOR", LicenseMode.FULL), screen, "edit")).isTrue();
+            assertThat(AccessPolicyService.can(snap("ADMINISTRADOR", LicenseMode.READ_ONLY), screen, "view")).isTrue();
+            assertThat(AccessPolicyService.can(snap("ADMINISTRADOR", LicenseMode.READ_ONLY), screen, "edit")).isFalse();
+            assertThat(AccessPolicyService.can(snap("ANALISTA", LicenseMode.FULL), screen, "view")).isFalse();
+            assertThat(AccessPolicyService.can(snap("VISUALIZADOR", LicenseMode.FULL), screen, "view")).isFalse();
+        }
+    }
+
     private static SubscriptionInfo sub(String status, OffsetDateTime trialEnd,
             OffsetDateTime periodEnd, boolean gatewayLinked) {
         return new SubscriptionInfo(status, "BUSINESS", "EIP Business", trialEnd, periodEnd,

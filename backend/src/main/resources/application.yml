@@ -147,6 +147,22 @@ eip:
       url: ${REPORTING_DATASOURCE_URL:${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/eip}}
       username: ${REPORTING_DB_USER:eip_report}
       password: ${REPORTING_DB_PASSWORD:eip_report}
+  # Integracoes governamentais (docs/integrations-government.md). Somente leitura nos orgaos.
+  integration:
+    # AES-256 (base64, 32 bytes) das credenciais por organizacao. Secret Manager: eip-integration-encryption-key.
+    # Gerar: openssl rand -base64 32. Em cloud a ausencia aborta o startup.
+    encryption-key: ${EIP_INTEGRATION_ENCRYPTION_KEY:}
+    key-required: ${EIP_INTEGRATION_KEY_REQUIRED:false}
+    siscomex:
+      production-url: ${EIP_SISCOMEX_PRODUCTION_URL:https://portalunico.siscomex.gov.br}
+      validation-url: ${EIP_SISCOMEX_VALIDATION_URL:https://val.portalunico.siscomex.gov.br}
+      connect-timeout: 3s
+      read-timeout: 8s
+      min-auth-interval: 60s
+    bacen:
+      ptax-url: https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata
+      connect-timeout: 3s
+      read-timeout: 8s
   # Payment gateway (Asaas). enabled=false uses the in-memory FakePaymentGateway.
   # api-key / webhook-token are secrets (eip-asaas-api-key / eip-asaas-webhook-token).
   asaas:

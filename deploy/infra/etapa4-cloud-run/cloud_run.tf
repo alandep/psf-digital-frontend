@@ -151,6 +151,17 @@ resource "google_cloud_run_v2_service" "backend" {
           }
         }
       }
+      # --- Integrações governamentais (Siscomex): chave de cifra das credenciais por organização ---
+      # O segredo (recipiente) é criado em integration_secret.tf; o valor é adicionado manualmente.
+      env {
+        name = "EIP_INTEGRATION_ENCRYPTION_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.integration_encryption_key.secret_id # eip-integration-encryption-key
+            version = "latest"
+          }
+        }
+      }
       env {
         name = "EIP_MAIL_USER"
         value_source {
@@ -264,5 +275,6 @@ resource "google_cloud_run_v2_service" "backend" {
     google_secret_manager_secret_iam_member.run_mail_password,
     google_secret_manager_secret_iam_member.run_asaas_api_key,
     google_secret_manager_secret_iam_member.run_asaas_webhook_token,
+    google_secret_manager_secret_iam_member.run_integration_encryption_key,
   ]
 }

@@ -1,153 +1,71 @@
-<!-- Loading -->
-@if (loading) {
-  <div class="loading-container">
-    <mat-spinner diameter="48"></mat-spinner>
-    <p>Carregando status dos serviços...</p>
-  </div>
-}
-
-@if (!loading) {
 <div class="status-servicos-container">
-
-  <!-- Page Header -->
-  <div class="page-header">
-    <div class="header-main">
-      <div class="title-section">
-        <mat-icon class="header-icon">monitor_heart</mat-icon>
-        <div>
-          <h1>Status dos Serviços</h1>
-          <p class="subtitle">Monitoramento unificado de disponibilidade</p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button mat-raised-button color="primary" (click)="refreshData()">
-          <mat-icon>refresh</mat-icon>
-          Atualizar
-        </button>
-        <span class="last-refresh">Última atualização: {{ lastRefresh | date:'HH:mm:ss' }}</span>
+  <header class="page-header">
+    <div class="title-section">
+      <mat-icon class="header-icon" aria-hidden="true">monitor_heart</mat-icon>
+      <div>
+        <h1>Status das Integrações</h1>
+        <p class="subtitle">Siscomex, MAPA e Banco Central: resultado do último teste real</p>
       </div>
     </div>
-  </div>
+    <button mat-raised-button type="button" (click)="refreshAll()" [disabled]="refreshing || loading">
+      @if (refreshing) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>refresh</mat-icon> }
+      Atualizar status
+    </button>
+  </header>
 
-  <!-- Summary Cards -->
-  <div class="summary-grid">
-    <mat-card class="summary-card online">
-      <mat-card-content>
-        <div class="summary-icon">
-          <mat-icon>check_circle</mat-icon>
-        </div>
-        <div class="summary-info">
-          <span class="summary-value">{{ summary.online }}</span>
-          <span class="summary-label">Serviços Online</span>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="summary-card degraded">
-      <mat-card-content>
-        <div class="summary-icon">
-          <mat-icon>warning</mat-icon>
-        </div>
-        <div class="summary-info">
-          <span class="summary-value">{{ summary.degraded }}</span>
-          <span class="summary-label">Degradados</span>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="summary-card offline">
-      <mat-card-content>
-        <div class="summary-icon">
-          <mat-icon>cancel</mat-icon>
-        </div>
-        <div class="summary-info">
-          <span class="summary-value">{{ summary.offline }}</span>
-          <span class="summary-label">Offline</span>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="summary-card maintenance">
-      <mat-card-content>
-        <div class="summary-icon">
-          <mat-icon>build</mat-icon>
-        </div>
-        <div class="summary-info">
-          <span class="summary-value">{{ summary.maintenance }}</span>
-          <span class="summary-label">Em Manutenção</span>
-        </div>
-      </mat-card-content>
-    </mat-card>
-  </div>
-
-  <!-- Services Grid -->
-  <div class="services-grid">
-    @for (service of services; track service.id) {
-      <mat-card class="service-card" [class]="'status-' + service.status.toLowerCase()">
-        <mat-card-content>
-          <div class="service-header">
-            <div class="service-name">
-              <h3>{{ service.name }}</h3>
-              <p class="service-description">{{ service.description }}</p>
-            </div>
-            <div class="status-badge" [class]="'badge-' + service.status.toLowerCase()">
-              <mat-icon>{{ getStatusIcon(service.status) }}</mat-icon>
-              <span>{{ getStatusLabel(service.status) }}</span>
-            </div>
-          </div>
-
-          <div class="service-metrics">
-            <div class="metric-item">
-              <span class="metric-label">Uptime</span>
-              <span class="metric-value">{{ service.uptime | number:'1.1-1' }}%</span>
-              <mat-progress-bar
-                [mode]="'determinate'"
-                [value]="service.uptime"
-                [color]="getUptimeColor(service.uptime)">
-              </mat-progress-bar>
-            </div>
-
-            <div class="metric-row">
-              <div class="metric-item small">
-                <span class="metric-label">Tempo Resposta</span>
-                <span class="metric-value">{{ formatResponseTime(service.avgResponseTime) }}</span>
-              </div>
-              <div class="metric-item small">
-                <span class="metric-label">Última Verificação</span>
-                <span class="metric-value">{{ service.lastCheck | date:'HH:mm' }}</span>
-              </div>
-            </div>
-
-            <div class="metric-item small">
-              <span class="metric-label">Último Incidente</span>
-              <span class="metric-value">
-                {{ service.lastIncident ? (service.lastIncident | date:'dd/MM/yyyy') : 'Nenhum registrado' }}
-              </span>
-            </div>
-          </div>
-        </mat-card-content>
-      </mat-card>
+  @if (loading) {
+    <div class="center" role="status"><mat-spinner diameter="40"></mat-spinner><p>Carregando status…</p></div>
+  } @else if (error) {
+    <div class="error" role="alert">
+      <mat-icon>error_outline</mat-icon> {{ error }}
+      <button mat-button type="button" (click)="load()">Tentar novamente</button>
+    </div>
+  } @else {
+    <div class="grid">
+      @if (item('SISCOMEX'); as s) {
+        <app-provider-status-card [item]="s" [testing]="!!testing['SISCOMEX']" (test)="test('SISCOMEX')">
+          <button cardActions mat-stroked-button type="button" (click)="configure()">
+            <mat-icon>key</mat-icon> Configurar credenciais
+          </button>
+        </app-provider-status-card>
+      }
+      @if (item('MAPA'); as m) {
+        <app-provider-status-card [item]="m" [testing]="!!testing['MAPA']" (test)="test('MAPA')"></app-provider-status-card>
+      }
+      @if (item('BACEN'); as b) {
+        <app-provider-status-card [item]="b" [testing]="!!testing['BACEN']" (test)="test('BACEN')">
+          <section class="ptax" aria-label="Consulta PTAX">
+            <h4>Consulta PTAX</h4>
+            <form class="ptax-form" (ngSubmit)="consultarPtax()">
+              <mat-form-field appearance="outline" class="f-moeda">
+                <mat-label>Moeda</mat-label>
+                <input matInput name="moeda" [(ngModel)]="ptaxMoeda" maxlength="3" autocomplete="off" />
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="f-data">
+                <mat-label>Data</mat-label>
+                <input matInput type="date" name="data" [(ngModel)]="ptaxData" />
+              </mat-form-field>
+              <button mat-stroked-button type="submit" [disabled]="ptaxLoading || !ptaxMoeda.trim() || !ptaxData">
+                @if (ptaxLoading) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>search</mat-icon> }
+                Consultar
+              </button>
+            </form>
+            @if (ptaxError) { <p class="error-text" role="alert">{{ ptaxError }}</p> }
+            @if (ptax) {
+              <dl class="ptax-result">
+                <div><dt>Compra</dt><dd>{{ ptax.cotacaoCompra ?? '—' }}</dd></div>
+                <div><dt>Venda</dt><dd>{{ ptax.cotacaoVenda ?? '—' }}</dd></div>
+                <div><dt>Data solicitada</dt><dd>{{ ptax.dataSolicitada ?? '—' }}</dd></div>
+                <div><dt>Data da cotação</dt><dd>{{ ptax.dataCotacao ?? '—' }}</dd></div>
+              </dl>
+            }
+            <p class="disclaimer"><mat-icon aria-hidden="true">info</mat-icon> {{ ptaxDisclaimer }}</p>
+          </section>
+        </app-provider-status-card>
+      }
+    </div>
+    @if (items.length === 0) {
+      <p class="empty">O backend não retornou nenhum provedor.</p>
     }
-  </div>
-
-  <!-- Overall Uptime -->
-  <mat-card class="overall-uptime-card">
-    <mat-card-content>
-      <div class="overall-content">
-        <mat-icon class="overall-icon">speed</mat-icon>
-        <div class="overall-info">
-          <span class="overall-label">Disponibilidade Geral</span>
-          <span class="overall-value">{{ overallUptime | number:'1.2-2' }}%</span>
-        </div>
-        <mat-progress-bar
-          class="overall-bar"
-          [mode]="'determinate'"
-          [value]="overallUptime"
-          [color]="getUptimeColor(overallUptime)">
-        </mat-progress-bar>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
+  }
 </div>
-}

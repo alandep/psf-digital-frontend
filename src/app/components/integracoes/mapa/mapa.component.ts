@@ -1,259 +1,124 @@
-import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-// Angular Material
+import { Subscription } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { INTEGRACOES_SERVICE } from '../../../services/integracoes/integracoes-service.token';
+import { IntegrationStatusItem, MapaModeloResult } from '../../../services/integracoes/integracoes.types';
+import { normalizeModelos } from '../../../services/integracoes/integracoes-utils';
+import { apiErrorMessage } from '../../../services/finance/finance-utils';
+import { ProviderStatusCardComponent } from '../shared/provider-status-card.component';
+import { QueryPanelComponent } from '../shared/query-panel.component';
+import { JsonViewerComponent } from '../shared/json-viewer.component';
 
-// Services and Types
-import { MapaMockService } from '../../../../services/mapaMockService';
-import {
-  MapaCertificate,
-  CertificateStatus,
-  MapaInspection,
-  InspectionStatus,
-  MapaHabilitacao,
-  HabilitacaoStatus,
-  MapaMetrics
-} from '../../../../types/integracoes-mapa';
+interface NaoIntegrado {
+  nome: string;
+  motivo: string;
+  url: string;
+}
 
 @Component({
   selector: 'app-mapa',
   standalone: true,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatTabsModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule
+    CommonModule, MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
+    ProviderStatusCardComponent, QueryPanelComponent, JsonViewerComponent
   ],
   templateUrl: './mapa.component.html',
   styleUrls: ['./mapa.component.scss']
 })
 export class MapaComponent implements OnInit, OnDestroy {
+  private readonly api = inject(INTEGRACOES_SERVICE);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly subs = new Subscription();
 
-  // Services
-  private mapaService = inject(MapaMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
+  status: IntegrationStatusItem | null = null;
+  loading = true;
+  testing = false;
+  error = '';
 
-  // Destroy subject
-  private destroy$ = new Subject<void>();
+  modelos: MapaModeloResult[] = [];
+  modelosLoading = false;
+  modelosError = '';
+  modelosLoaded = false;
+  expanded: Record<string, boolean> = {};
 
-  // ViewChild references
-  @ViewChild('certPaginator') certPaginator!: MatPaginator;
-  @ViewChild('certSort') certSort!: MatSort;
-  @ViewChild('inspPaginator') inspPaginator!: MatPaginator;
-  @ViewChild('inspSort') inspSort!: MatSort;
-  @ViewChild('habPaginator') habPaginator!: MatPaginator;
-  @ViewChild('habSort') habSort!: MatSort;
+  readonly queryLpco = (n: string) => this.api.mapaLpco(n);
 
-  // Data State
-  metrics: MapaMetrics | null = null;
-
-  // Table DataSources
-  certDataSource = new MatTableDataSource<MapaCertificate>([]);
-  inspDataSource = new MatTableDataSource<MapaInspection>([]);
-  habDataSource = new MatTableDataSource<MapaHabilitacao>([]);
-
-  // UI State
-  isLoading = false;
-
-  // Forms
-  filterForm!: FormGroup;
-
-  // Table columns
-  certDisplayedColumns: string[] = [
-    'number', 'type', 'product', 'ncm', 'destination', 'establishment',
-    'issueDate', 'expirationDate', 'status', 'inspector', 'linkedDue', 'volume'
+  readonly naoIntegrados: NaoIntegrado[] = [
+    {
+      nome: 'SHIVA / ePhyto',
+      motivo: 'Não há API pública genérica disponível e a integração depende de autorização governamental.',
+      url: 'https://shiva.agro.gov.br/pub'
+    },
+    {
+      nome: 'SIGVIG',
+      motivo: 'Não há API pública genérica disponível e a integração depende de autorização governamental.',
+      url: 'https://sistemasweb.agricultura.gov.br/pages/SIGVIG.html'
+    }
   ];
-
-  inspDisplayedColumns: string[] = [
-    'type', 'product', 'establishment', 'scheduledDate', 'inspector',
-    'status', 'result', 'observations', 'linkedCertificate'
-  ];
-
-  habDisplayedColumns: string[] = [
-    'establishment', 'cnpj', 'sifNumber', 'products', 'markets',
-    'status', 'issueDate', 'expirationDate', 'lastAudit'
-  ];
-
-  // Dropdown data
-  certStatuses: CertificateStatus[] = ['VIGENTE', 'VENCIDO', 'EM_EMISSÃO', 'SUSPENSO', 'CANCELADO'];
-  inspStatuses: InspectionStatus[] = ['AGENDADA', 'EM_ANDAMENTO', 'APROVADA', 'REPROVADA', 'CANCELADA'];
+  readonly sistemasUrl =
+    'https://www.gov.br/agricultura/pt-br/assuntos/vigilancia-agropecuaria/tratamento-administrativo/sistemas';
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadData();
-    this.setupFilterListeners();
+    this.load();
+    this.loadModelos();
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.subs.unsubscribe();
   }
 
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: ['']
-    });
+  load(): void {
+    this.loading = true;
+    this.error = '';
+    this.subs.add(this.api.status().subscribe({
+      next: (list) => {
+        this.status = list.find((i) => i.provider === 'MAPA') ?? null;
+        this.loading = false;
+      },
+      error: (err) => {
+        this.error = apiErrorMessage(err, 'Não foi possível carregar o status do MAPA.');
+        this.loading = false;
+      }
+    }));
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
+  loadModelos(): void {
+    this.modelosLoading = true;
+    this.modelosError = '';
+    this.subs.add(this.api.mapaModelos().subscribe({
+      next: (res) => {
+        this.modelos = normalizeModelos(res);
+        this.modelosLoading = false;
+        this.modelosLoaded = true;
+      },
+      error: (err) => {
+        this.modelosError = apiErrorMessage(err, 'Não foi possível consultar os modelos de LPCO.');
+        this.modelosLoading = false;
+      }
+    }));
   }
 
-  private loadData(): void {
-    this.isLoading = true;
-
-    this.mapaService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-
-    this.mapaService.getCertificates()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(certs => {
-        this.certDataSource.data = certs;
-        setTimeout(() => {
-          this.certDataSource.paginator = this.certPaginator;
-          this.certDataSource.sort = this.certSort;
-        });
-        this.isLoading = false;
-      });
-
-    this.mapaService.getInspections()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(insps => {
-        this.inspDataSource.data = insps;
-        setTimeout(() => {
-          this.inspDataSource.paginator = this.inspPaginator;
-          this.inspDataSource.sort = this.inspSort;
-        });
-      });
-
-    this.mapaService.getHabilitacoes()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(habs => {
-        this.habDataSource.data = habs;
-        setTimeout(() => {
-          this.habDataSource.paginator = this.habPaginator;
-          this.habDataSource.sort = this.habSort;
-        });
-      });
+  test(): void {
+    this.testing = true;
+    this.subs.add(this.api.testar('mapa').subscribe({
+      next: (res) => {
+        this.status = res;
+        this.testing = false;
+        this.snackBar.open(`${res.name}: ${res.statusLabel}`, 'OK', { duration: 4000 });
+      },
+      error: (err) => {
+        this.testing = false;
+        this.snackBar.open(apiErrorMessage(err, 'Falha ao testar a conexão.'), 'OK', { duration: 5000 });
+      }
+    }));
   }
 
-  applyFilters(): void {
-    const search = this.filterForm.get('searchText')?.value?.toLowerCase() || '';
-    this.certDataSource.filter = search;
-    this.inspDataSource.filter = search;
-    this.habDataSource.filter = search;
-  }
-
-  clearFilters(): void {
-    this.filterForm.reset({ searchText: '' });
-  }
-
-  refreshData(): void {
-    this.loadData();
-    this.snackBar.open('Dados MAPA atualizados', 'OK', { duration: 2000 });
-  }
-
-  // ================================
-  // HELPER METHODS FOR TEMPLATE
-  // ================================
-
-  getCertStatusClass(status: CertificateStatus): string {
-    const map: Record<CertificateStatus, string> = {
-      'VIGENTE': 'status-vigente',
-      'VENCIDO': 'status-vencido',
-      'EM_EMISSÃO': 'status-emissao',
-      'SUSPENSO': 'status-suspenso',
-      'CANCELADO': 'status-cancelado'
-    };
-    return map[status] || '';
-  }
-
-  getCertStatusLabel(status: CertificateStatus): string {
-    const map: Record<CertificateStatus, string> = {
-      'VIGENTE': 'Vigente',
-      'VENCIDO': 'Vencido',
-      'EM_EMISSÃO': 'Em Emissão',
-      'SUSPENSO': 'Suspenso',
-      'CANCELADO': 'Cancelado'
-    };
-    return map[status] || status;
-  }
-
-  getInspStatusClass(status: InspectionStatus): string {
-    const map: Record<InspectionStatus, string> = {
-      'AGENDADA': 'status-agendada',
-      'EM_ANDAMENTO': 'status-andamento',
-      'APROVADA': 'status-aprovada',
-      'REPROVADA': 'status-reprovada',
-      'CANCELADA': 'status-cancelada'
-    };
-    return map[status] || '';
-  }
-
-  getInspStatusLabel(status: InspectionStatus): string {
-    const map: Record<InspectionStatus, string> = {
-      'AGENDADA': 'Agendada',
-      'EM_ANDAMENTO': 'Em Andamento',
-      'APROVADA': 'Aprovada',
-      'REPROVADA': 'Reprovada',
-      'CANCELADA': 'Cancelada'
-    };
-    return map[status] || status;
-  }
-
-  getHabStatusClass(status: HabilitacaoStatus): string {
-    const map: Record<HabilitacaoStatus, string> = {
-      'ATIVA': 'status-ativa',
-      'SUSPENSA': 'status-suspensa',
-      'VENCIDA': 'status-vencida',
-      'EM_RENOVAÇÃO': 'status-renovacao'
-    };
-    return map[status] || '';
-  }
-
-  getHabStatusLabel(status: HabilitacaoStatus): string {
-    const map: Record<HabilitacaoStatus, string> = {
-      'ATIVA': 'Ativa',
-      'SUSPENSA': 'Suspensa',
-      'VENCIDA': 'Vencida',
-      'EM_RENOVAÇÃO': 'Em Renovação'
-    };
-    return map[status] || status;
+  toggle(codigo: string): void {
+    this.expanded[codigo] = !this.expanded[codigo];
   }
 }

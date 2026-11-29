@@ -73,6 +73,9 @@ eip:
   # (Secret Manager: eip-asaas-api-key / eip-asaas-webhook-token) are missing.
   asaas:
     enabled: ${EIP_ASAAS_ENABLED:true}
+  # Startup fails when EIP_INTEGRATION_ENCRYPTION_KEY (Secret Manager: eip-integration-encryption-key) is missing.
+  integration:
+    key-required: true
   app:
     base-url: ${EIP_APP_BASE_URL:https://iaexport.com.br}
   security:

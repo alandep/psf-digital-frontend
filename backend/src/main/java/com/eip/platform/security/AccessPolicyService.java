@@ -337,7 +337,7 @@ public class AccessPolicyService {
         if (ROLE_ADMIN.equals(role)) {
             return true;
         }
-        if (screen.startsWith("admin/")) {
+        if (screen.startsWith("admin/") || screen.startsWith("integracoes/")) {
             return false;
         }
         if (READ_ONLY_ROLES.contains(role)) {

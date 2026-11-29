@@ -31,6 +31,6 @@ export function toApiDate(value: Date | string | null | undefined): string | und
 
 /** Mensagem de erro do BFF ({code,message}) com fallback amigável. */
 export function apiErrorMessage(err: unknown, fallback: string): string {
-  const e = err as { error?: { message?: string } } | null | undefined;
-  return e?.error?.message || fallback;
+  const e = err as { message?: string; error?: { message?: string } } | null | undefined;
+  return e?.error?.message || e?.message || fallback;
 }

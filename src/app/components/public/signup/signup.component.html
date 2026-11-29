@@ -53,6 +53,32 @@
           </button>
           <mat-error *ngIf="accountForm.get('password')?.hasError('required')">Informe uma senha.</mat-error>
           <mat-error *ngIf="accountForm.get('password')?.hasError('minlength')">Mínimo de 8 caracteres.</mat-error>
+          <mat-error *ngIf="accountForm.get('password')?.hasError('passwordPolicy')">Use letras e números.</mat-error>
+        </mat-form-field>
+
+        <div class="pwd-strength full" *ngIf="passwordStrength.level !== 'empty'" aria-live="polite">
+          <div class="pwd-strength-head">
+            <span>Força da senha</span>
+            <strong [ngClass]="'lvl-' + passwordStrength.level">{{ passwordStrength.label }}</strong>
+          </div>
+          <mat-progress-bar mode="determinate" [value]="passwordStrength.percent" [color]="passwordStrength.color"
+                            [ngClass]="'lvl-' + passwordStrength.level"></mat-progress-bar>
+          <ul class="pwd-checks">
+            <li *ngFor="let c of passwordStrength.checks" [class.ok]="c.ok">
+              <mat-icon>{{ c.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>{{ c.label }}
+            </li>
+          </ul>
+        </div>
+
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Confirmar senha</mat-label>
+          <input matInput formControlName="confirmPassword" [type]="hideConfirm ? 'password' : 'text'" autocomplete="new-password" />
+          <button mat-icon-button matSuffix type="button" (click)="hideConfirm = !hideConfirm"
+                  [attr.aria-label]="'Mostrar confirmação de senha'">
+            <mat-icon>{{ hideConfirm ? 'visibility' : 'visibility_off' }}</mat-icon>
+          </button>
+          <mat-error *ngIf="accountForm.get('confirmPassword')?.hasError('required')">Confirme a senha.</mat-error>
+          <mat-error *ngIf="accountForm.get('confirmPassword')?.hasError('mismatch')">As senhas não conferem.</mat-error>
         </mat-form-field>
       </form>
 

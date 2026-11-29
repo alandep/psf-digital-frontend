@@ -364,8 +364,8 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
   }
 
   private backendMessage(err: unknown, fallback: string): string {
-    const e = err as { error?: { message?: string; detail?: string } };
-    return e?.error?.message || e?.error?.detail || fallback;
+    const e = err as { message?: string; error?: { message?: string; detail?: string } };
+    return e?.error?.message || e?.error?.detail || e?.message || fallback;
   }
 
   getStatusClass(status: UserStatus): string {

@@ -22,6 +22,7 @@ import { ActiveSession, SecurityEvent, SecurityOverview } from '../../../../type
 import { AlterarSenhaDialogComponent } from './alterar-senha-dialog/alterar-senha-dialog.component';
 
 interface HttpLikeError {
+  message?: string;
   error?: { message?: string };
 }
 
@@ -82,7 +83,7 @@ export class SegurancaComponent implements OnInit, OnDestroy {
 
   private notifyError(err: HttpLikeError, fallback: string): void {
     this.isLoading = false;
-    this.snackBar.open(err?.error?.message || fallback, 'OK', { duration: 5000 });
+    this.snackBar.open(err?.error?.message || err?.message || fallback, 'OK', { duration: 5000 });
   }
 
   private loadAll(): void {
@@ -179,7 +180,7 @@ export class SegurancaComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpLikeError) => {
         this.disabling = false;
-        this.disableError = err?.error?.message || 'Não foi possível desativar o autenticador.';
+        this.disableError = err?.error?.message || err?.message || 'Não foi possível desativar o autenticador.';
       },
     });
   }

@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
   padding: 32px 16px;
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
+  background: linear-gradient(135deg, #e8f0fe 0%, #f4f6f9 60%);
 }
 
 .signup-card {
@@ -195,4 +195,61 @@
   .actions button {
     width: 100%;
   }
+}
+
+.pwd-strength {
+  margin: -8px 0 18px;
+}
+
+.pwd-strength-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: #5a6b7b;
+  margin-bottom: 6px;
+}
+
+.pwd-strength-head .lvl-weak { color: #d32f2f; }
+.pwd-strength-head .lvl-medium { color: #ef6c00; }
+.pwd-strength-head .lvl-strong,
+.pwd-strength-head .lvl-very-strong { color: #2e7d32; }
+
+.pwd-strength mat-progress-bar {
+  border-radius: 999px;
+  --mdc-linear-progress-track-height: 6px;
+  --mdc-linear-progress-active-indicator-height: 6px;
+}
+
+.pwd-strength mat-progress-bar.lvl-weak { --mdc-linear-progress-active-indicator-color: #d32f2f; }
+.pwd-strength mat-progress-bar.lvl-medium { --mdc-linear-progress-active-indicator-color: #ef6c00; }
+.pwd-strength mat-progress-bar.lvl-strong,
+.pwd-strength mat-progress-bar.lvl-very-strong { --mdc-linear-progress-active-indicator-color: #2e7d32; }
+
+.pwd-checks {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  color: #78909c;
+}
+
+.pwd-checks li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pwd-checks li.ok { color: #2e7d32; }
+
+.pwd-checks mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 520px) {
+  .pwd-checks { grid-template-columns: 1fr; }
 }

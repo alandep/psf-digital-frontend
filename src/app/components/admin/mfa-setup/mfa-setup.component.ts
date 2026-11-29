@@ -16,6 +16,7 @@ import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 import { SECURITY_SERVICE } from '../../../services/security/security.token';
 
 interface HttpLikeError {
+  message?: string;
   error?: { message?: string };
 }
 
@@ -68,7 +69,7 @@ export class MfaSetupComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpLikeError) => {
         this.enrollmentError =
-          err?.error?.message || 'Não foi possível iniciar a configuração do autenticador.';
+          err?.error?.message || err?.message || 'Não foi possível iniciar a configuração do autenticador.';
       },
     });
   }
@@ -139,7 +140,7 @@ export class MfaSetupComponent implements OnInit, OnDestroy {
       },
       error: (err: HttpLikeError) => {
         this.submitting = false;
-        this.errorMessage = err?.error?.message || 'Não foi possível confirmar o código. Tente novamente.';
+        this.errorMessage = err?.error?.message || err?.message || 'Não foi possível confirmar o código. Tente novamente.';
       },
     });
   }

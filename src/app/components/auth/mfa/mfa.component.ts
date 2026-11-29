@@ -138,9 +138,9 @@ export class MfaComponent implements OnInit {
         this.startCountdown(challenge.resendAvailableInSeconds ?? DEFAULT_RESEND_SECONDS);
         this.handleTerminalState(challenge);
       },
-      error: (err: { error?: { message?: string } }) => {
+      error: (err: { message?: string; error?: { message?: string } }) => {
         this.isSending = false;
-        this.errorMessage = err?.error?.message ?? 'Não foi possível enviar o código por e-mail.';
+        this.errorMessage = (err?.error?.message || err?.message || err?.message) ?? 'Não foi possível enviar o código por e-mail.';
       }
     });
   }
@@ -176,9 +176,9 @@ export class MfaComponent implements OnInit {
         this.codeForm.reset({ code: '' });
         this.recoveryForm.reset({ recoveryCode: '' });
       },
-      error: (err: { error?: { message?: string } }) => {
+      error: (err: { message?: string; error?: { message?: string } }) => {
         this.isLoading = false;
-        this.errorMessage = err?.error?.message ?? 'Não foi possível verificar o código.';
+        this.errorMessage = (err?.error?.message || err?.message || err?.message) ?? 'Não foi possível verificar o código.';
       }
     });
   }

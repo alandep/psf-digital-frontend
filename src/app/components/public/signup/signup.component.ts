@@ -14,10 +14,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { SIGNUP_SERVICE } from '../../../services/signup/signup-service.token';
 import { ISignupService } from '../../../services/signup/signup-service.interface';
 import { cpfValidator, cnpjValidator, telefoneValidator } from '../../../shared/validators/br-document.validators';
+import { evaluatePasswordStrength, matchesControl, passwordPolicyValidator, PasswordStrength } from '../../../shared/validators/password.validators';
 import { InputMaskDirective } from '../../../shared/directives/input-mask.directive';
 
 interface GoalOption {
@@ -39,6 +41,7 @@ interface GoalOption {
     MatSelectModule,
     MatCheckboxModule,
     MatProgressSpinnerModule,
+    MatProgressBarModule,
     MatSnackBarModule,
     InputMaskDirective,
   ],
@@ -58,6 +61,8 @@ export class SignupComponent implements OnInit {
   companyForm!: FormGroup;
 
   hidePassword = true;
+  hideConfirm = true;
+  passwordStrength: PasswordStrength = evaluatePasswordStrength('');
 
   // CNPJ verification state (§48).
   cnpjChecking = false;
@@ -87,9 +92,14 @@ export class SignupComponent implements OnInit {
       cpf: ['', [Validators.required, cpfValidator()]],
       email: ['', [Validators.required, Validators.email]],
       phone: ['', telefoneValidator()],
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      password: ['', [Validators.required, Validators.minLength(8), passwordPolicyValidator()]],
+      confirmPassword: ['', [Validators.required, matchesControl('password')]],
     });
 
+    this.accountForm.get('password')!.valueChanges.subscribe((v: string) => {
+      this.passwordStrength = evaluatePasswordStrength(v);
+      this.accountForm.get('confirmPassword')!.updateValueAndValidity();
+    });
     this.companyForm = this.fb.group({
       cnpj: ['', [Validators.required, cnpjValidator()]],
       razaoSocial: ['', Validators.required],
@@ -205,7 +215,7 @@ export class SignupComponent implements OnInit {
 
   /** Extracts a human-readable message from a backend error response. */
   private backendMessage(err: unknown, fallback: string): string {
-    const e = err as { error?: { message?: string; detail?: string } };
-    return e?.error?.message || e?.error?.detail || fallback;
+    const e = err as { message?: string; error?: { message?: string; detail?: string } };
+    return e?.error?.message || e?.error?.detail || e?.message || fallback;
   }
 }

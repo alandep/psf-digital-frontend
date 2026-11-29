@@ -1,0 +1,73 @@
+<mat-card class="psc" [attr.aria-label]="'Status de ' + item.name">
+  <mat-card-header>
+    <mat-icon mat-card-avatar [class]="'tone-' + visual.tone" aria-hidden="true">{{ visual.icon }}</mat-icon>
+    <mat-card-title>{{ item.name }}</mat-card-title>
+    @if (item.description) { <mat-card-subtitle>{{ item.description }}</mat-card-subtitle> }
+    <span class="chip" [class]="'chip tone-bg-' + visual.tone" role="status">{{ item.statusLabel }}</span>
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (dependsOnSiscomex) {
+      <div class="depends" role="note">
+        <mat-icon aria-hidden="true">link</mat-icon>
+        Depende do Portal Único Siscomex
+      </div>
+    }
+
+    <dl class="facts">
+      <div><dt>Ambiente</dt><dd>{{ env }}</dd></div>
+      <div><dt>Autenticação</dt><dd>{{ auth }}</dd></div>
+      <div>
+        <dt>Último teste</dt>
+        <dd>
+          @if (item.lastTestAt) {
+            {{ item.lastTestAt | date:'dd/MM/yyyy HH:mm:ss' }} ({{ relative }})
+          } @else { Nunca testado }
+        </dd>
+      </div>
+      <div>
+        <dt>Tempo de resposta</dt>
+        <dd>{{ item.latencyMs !== null && item.latencyMs !== undefined ? item.latencyMs + ' ms' : '—' }}</dd>
+      </div>
+    </dl>
+
+    @if (item.message) {
+      <p class="message">{{ item.message }}</p>
+    }
+
+    <h4>Camadas de verificação</h4>
+    <ul class="layers">
+      @for (l of layers; track l.code) {
+        <li [class]="'layer layer-' + l.state">
+          <mat-icon [attr.aria-label]="l.state === 'ok' ? 'OK' : l.state === 'fail' ? 'Falha' : 'Não executada'">{{ l.icon }}</mat-icon>
+          <span class="layer-name">{{ l.label }}</span>
+          <span class="layer-msg">{{ l.message }}</span>
+        </li>
+      }
+    </ul>
+
+    @if (item.capabilities?.length) {
+      <h4>Funcionalidades</h4>
+      <ul class="caps">
+        @for (c of item.capabilities; track c.name) {
+          <li [matTooltip]="c.note || ''" [matTooltipDisabled]="!c.note">
+            <mat-icon [class]="c.available ? 'tone-ok' : 'tone-idle'" aria-hidden="true">{{ c.available ? 'check' : 'close' }}</mat-icon>
+            <span>{{ c.name }}</span>
+            <span class="sr-only">{{ c.available ? 'disponível' : 'indisponível' }}</span>
+            @if (c.note) { <small>{{ c.note }}</small> }
+          </li>
+        }
+      </ul>
+    }
+  </mat-card-content>
+
+  <mat-card-actions>
+    <button mat-flat-button color="primary" type="button" (click)="test.emit()" [disabled]="testing"
+            [attr.aria-label]="'Testar conexão com ' + item.name">
+      @if (testing) { <mat-spinner diameter="18"></mat-spinner> } @else { <mat-icon>network_check</mat-icon> }
+      Testar conexão
+    </button>
+    <ng-content select="[cardActions]"></ng-content>
+  </mat-card-actions>
+  <ng-content></ng-content>
+</mat-card>

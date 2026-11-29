@@ -153,9 +153,9 @@ export class AlterarSenhaDialogComponent implements OnDestroy {
             this.errorMessage = res.message || 'Não foi possível alterar a senha.';
           }
         },
-        error: (err: { error?: { message?: string } }) => {
+        error: (err: { message?: string; error?: { message?: string } }) => {
           this.submitting = false;
-          this.errorMessage = err?.error?.message || 'Não foi possível alterar a senha. Tente novamente.';
+          this.errorMessage = err?.error?.message || err?.message || 'Não foi possível alterar a senha. Tente novamente.';
         }
       });
   }
