@@ -22,6 +22,8 @@ class ArchitectureTests {
     @ArchTest
     static final ArchRule domainIsFreeOfSpring = noClasses()
             .that().resideInAPackage("..modules..domain..")
+            // package-info so carrega metadados do Modulith (@NamedInterface), sem acoplamento de codigo.
+            .and().doNotHaveSimpleName("package-info")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..")
             .because("domain code must stay framework-agnostic");
 

@@ -1,4 +1,4 @@
-<!-- Main Container -->
+﻿<!-- Main Container -->
 <div class="due-container">
 
   <!-- Loading Bar -->
@@ -21,7 +21,7 @@
         <button mat-raised-button *appHasPermission="'documentos/due:export'" (click)="exportPDF()">
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
-        <button mat-raised-button *appHasPermission="'documentos/due:export'" (click)="exportXML()">
+        <button mat-raised-button *appHasPermission="'documentos/due:export'" (click)="exportXML()" [disabled]="!selectedDue" [matTooltip]="selectedDue ? 'Exportar XML de ' + selectedDue.dueNumber : 'Marque uma DU-E na grade'">
           <mat-icon>code</mat-icon> Exportar XML
         </button>
       </div>
@@ -34,7 +34,7 @@
       <mat-card-content>
         <div class="kpi-icon"><mat-icon>description</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.totalDues }}</div>
+          <div class="kpi-value">{{ metrics.total }}</div>
           <div class="kpi-label">Total DU-Es</div>
         </div>
       </mat-card-content>
@@ -43,7 +43,7 @@
       <mat-card-content>
         <div class="kpi-icon"><mat-icon>draft</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.draftCount }}</div>
+          <div class="kpi-value">{{ metrics.rascunhos }}</div>
           <div class="kpi-label">Rascunhos</div>
         </div>
       </mat-card-content>
@@ -52,7 +52,7 @@
       <mat-card-content>
         <div class="kpi-icon"><mat-icon>send</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.sentCount }}</div>
+          <div class="kpi-value">{{ metrics.enviadas }}</div>
           <div class="kpi-label">Enviadas</div>
         </div>
       </mat-card-content>
@@ -61,7 +61,7 @@
       <mat-card-content>
         <div class="kpi-icon"><mat-icon>check_circle</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.approvedCount }}</div>
+          <div class="kpi-value">{{ metrics.aprovadas }}</div>
           <div class="kpi-label">Aprovadas</div>
         </div>
       </mat-card-content>
@@ -70,7 +70,7 @@
       <mat-card-content>
         <div class="kpi-icon"><mat-icon>analytics</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.avgComplianceScore }}%</div>
+          <div class="kpi-value">{{ metrics.scoreMedio }}%</div>
           <div class="kpi-label">Score Conformidade Médio</div>
         </div>
       </mat-card-content>
@@ -83,6 +83,11 @@
       <form [formGroup]="filterForm" class="filters-form">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>Busca</mat-label>
+            <input matInput formControlName="q" placeholder="Referência, importador...">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Status</mat-label>
             <mat-select formControlName="status">
               <mat-option value="">Todos</mat-option>
@@ -92,7 +97,7 @@
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Exportador</mat-label>
-            <mat-select formControlName="exporterName">
+            <mat-select formControlName="exportador">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let e of exporters" [value]="e">{{ e }}</mat-option>
             </mat-select>
@@ -100,7 +105,7 @@
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>País Destino</mat-label>
-            <mat-select formControlName="destinationCountry">
+            <mat-select formControlName="pais">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let c of countries" [value]="c">{{ c }}</mat-option>
             </mat-select>
@@ -108,7 +113,7 @@
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Produto</mat-label>
-            <mat-select formControlName="productName">
+            <mat-select formControlName="produto">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let p of productsList" [value]="p">{{ p }}</mat-option>
             </mat-select>
@@ -116,7 +121,7 @@
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Porto Origem</mat-label>
-            <mat-select formControlName="portOrigin">
+            <mat-select formControlName="porto">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let port of ports" [value]="port">{{ port }}</mat-option>
             </mat-select>
@@ -124,20 +129,20 @@
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Data Inicial</mat-label>
-            <input matInput [matDatepicker]="dateStartPicker" formControlName="dateStart">
+            <input matInput [matDatepicker]="dateStartPicker" formControlName="inicio">
             <mat-datepicker-toggle matIconSuffix [for]="dateStartPicker"></mat-datepicker-toggle>
             <mat-datepicker #dateStartPicker></mat-datepicker>
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Data Final</mat-label>
-            <input matInput [matDatepicker]="dateEndPicker" formControlName="dateEnd">
+            <input matInput [matDatepicker]="dateEndPicker" formControlName="fim">
             <mat-datepicker-toggle matIconSuffix [for]="dateEndPicker"></mat-datepicker-toggle>
             <mat-datepicker #dateEndPicker></mat-datepicker>
           </mat-form-field>
 
           <div class="clear-filter-wrapper">
-            <button mat-raised-button color="warn" class="clear-filters-btn" (click)="clearFilters()">
+            <button mat-raised-button color="warn" type="button" class="clear-filters-btn" (click)="clearFilters()">
               <mat-icon>filter_alt_off</mat-icon> Limpar Filtros
             </button>
           </div>
@@ -151,18 +156,27 @@
     <div class="grid-toolbar">
       <h2>DU-Es Registradas</h2>
       <div class="grid-actions">
-        <span class="results-count">{{ filteredDues.length }} registros</span>
+        <span class="results-count">{{ dues.length }} registros</span>
       </div>
     </div>
 
     <div class="table-container">
-      <table mat-table [dataSource]="filteredDues" class="dues-table">
+      <table mat-table [dataSource]="dues" class="dues-table">
+
+        <!-- Select -->
+        <ng-container matColumnDef="select">
+          <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">Selecionar</span></th>
+          <td mat-cell *matCellDef="let due">
+            <mat-checkbox [checked]="selectedDue?.id === due.id" (click)="$event.stopPropagation()"
+                          (change)="toggleSelect(due)" [attr.aria-label]="'Selecionar ' + due.dueNumber"></mat-checkbox>
+          </td>
+        </ng-container>
 
         <!-- DU-E Number -->
         <ng-container matColumnDef="dueNumber">
           <th mat-header-cell *matHeaderCellDef>Nº DU-E</th>
           <td mat-cell *matCellDef="let due">
-            <span class="due-number">{{ due.dueNumber }}</span>
+            <span class="due-number">{{ due.numeroOficial || due.dueNumber }}</span>
           </td>
         </ng-container>
 
@@ -187,7 +201,7 @@
         <!-- Product -->
         <ng-container matColumnDef="productName">
           <th mat-header-cell *matHeaderCellDef>Produto</th>
-          <td mat-cell *matCellDef="let due">{{ due.productName }}</td>
+          <td mat-cell *matCellDef="let due">{{ due.productName || "-" }}</td>
         </ng-container>
 
         <!-- Status -->
@@ -196,7 +210,7 @@
           <td mat-cell *matCellDef="let due">
             <span class="status-chip" [ngClass]="'status-' + getStatusColor(due.status)">
               <mat-icon class="chip-icon">{{ getStatusIcon(due.status) }}</mat-icon>
-              {{ getStatusLabel(due.status) }}
+              {{ due.statusLabel }}
             </span>
           </td>
         </ng-container>
@@ -226,15 +240,18 @@
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef>Ações</th>
           <td mat-cell *matCellDef="let due">
-            <button mat-icon-button [matMenuTriggerFor]="actionMenu" (click)="$event.stopPropagation()">
+            <button mat-icon-button aria-label="Ações da DU-E" [matMenuTriggerFor]="actionMenu" (click)="$event.stopPropagation()">
               <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #actionMenu="matMenu">
-              <button mat-menu-item (click)="selectDue(due)">
+              <button mat-menu-item (click)="openDetail(due)">
                 <mat-icon>visibility</mat-icon> Visualizar
               </button>
-              <button mat-menu-item (click)="selectDue(due)">
+              <button mat-menu-item *appHasPermission="'documentos/due:edit'" (click)="openDetail(due, true)">
                 <mat-icon>edit</mat-icon> Editar
+              </button>
+              <button mat-menu-item (click)="exportXML(due)">
+                <mat-icon>code</mat-icon> Exportar XML
               </button>
             </mat-menu>
           </td>
@@ -244,9 +261,14 @@
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"
             class="due-row"
             [class.selected-row]="selectedDue?.id === row.id"
-            (click)="selectDue(row)"></tr>
+            (click)="openDetail(row)"></tr>
       </table>
     </div>
+    <p class="empty-state" *ngIf="loadError" role="alert">{{ loadError }}</p>
+    <p class="empty-state" *ngIf="!isLoading && !loadError && dues.length === 0">
+      {{ hasFilters ? 'Nenhuma DU-E encontrada com os filtros aplicados.' : 'Nenhuma DU-E cadastrada. Use "Nova DU-E" para começar.' }}
+    </p>
   </mat-card>
 
 </div>
+

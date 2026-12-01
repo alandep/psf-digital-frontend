@@ -6,6 +6,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 16MB
+      max-request-size: 17MB
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/eip}
     username: ${DB_USER:eip}

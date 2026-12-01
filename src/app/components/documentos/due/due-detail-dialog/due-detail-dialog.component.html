@@ -1,0 +1,394 @@
+<div class="due-detail-dialog">
+  <div class="dialog-hero">
+    <div class="hero-title">
+      <mat-icon class="hero-icon">description</mat-icon>
+      <div class="hero-text">
+        <h2 mat-dialog-title>{{ due.numeroOficial || due.dueNumber }}</h2>
+        <span class="status-chip" [ngClass]="'status-' + getStatusColor(due.status)">
+          <mat-icon class="chip-icon">{{ getStatusIcon(due.status) }}</mat-icon>
+          {{ due.statusLabel || statusLabel(due.status) }}
+        </span>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <button mat-icon-button class="hero-btn" (click)="downloadPdf()" matTooltip="Baixar PDF da DU-E" aria-label="Baixar PDF">
+        <mat-icon>picture_as_pdf</mat-icon>
+      </button>
+      <button mat-icon-button class="hero-btn" (click)="downloadXml()" matTooltip="Baixar XML de conferência" aria-label="Baixar XML">
+        <mat-icon>code</mat-icon>
+      </button>
+      <button mat-icon-button class="hero-btn" (click)="syncSiscomex()"
+              [disabled]="!due.numeroOficial || syncing"
+              [matTooltip]="due.numeroOficial ? 'Sincronizar com o Siscomex' : 'Informe o número oficial (marque como Enviado) para sincronizar'"
+              aria-label="Sincronizar Siscomex">
+        <mat-icon>sync</mat-icon>
+      </button>
+      <button mat-icon-button class="hero-btn" (click)="close()" matTooltip="Fechar" aria-label="Fechar">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <mat-progress-bar *ngIf="syncing || statusBusy" mode="indeterminate"></mat-progress-bar>
+
+  <div class="status-bar" *ngIf="nextStatuses.length || siscomexNotConfigured">
+    <ng-container *appHasPermission="'documentos/due:edit'">
+      <button mat-stroked-button *ngFor="let s of nextStatuses" (click)="requestStatus(s)" [disabled]="statusBusy">
+        <mat-icon>{{ getStatusIcon(s) }}</mat-icon> {{ s === 'ENVIADO' ? 'Marcar como Enviado' : 'Mover para ' + statusLabel(s) }}
+      </button>
+    </ng-container>
+    <span class="hint" *ngIf="due.status === 'PRONTO_ENVIO'">
+      O EIP não registra a DU-E. Registre no Portal Único e informe o número oficial ao marcar como Enviado.
+    </span>
+    <span class="alert-inline" *ngIf="siscomexNotConfigured" role="alert">
+      Credencial Siscomex não configurada.
+      <button mat-button color="primary" (click)="goToIntegrations()">Configurar integração</button>
+    </span>
+  </div>
+
+  <div class="status-bar" *ngIf="statusPrompt === 'ENVIADO'">
+    <mat-form-field appearance="outline" class="inline-field">
+      <mat-label>Número oficial da DU-E</mat-label>
+      <input matInput [(ngModel)]="numeroOficialInput" maxlength="30" required>
+    </mat-form-field>
+    <button mat-raised-button color="primary" (click)="confirmEnviado()" [disabled]="!numeroOficialInput.trim() || statusBusy">Confirmar</button>
+    <button mat-button (click)="statusPrompt = null">Cancelar</button>
+  </div>
+
+  <mat-dialog-content class="dialog-body">
+    <mat-tab-group>
+      <!-- Dados Gerais -->
+      <mat-tab label="Dados Gerais">
+        <div class="tab-content">
+          <div class="tab-actions" *appHasPermission="'documentos/due:edit'">
+            <ng-container *ngIf="!editing">
+              <button mat-stroked-button (click)="startEdit()" [disabled]="!canEdit"
+                      [matTooltip]="canEdit ? '' : 'Status atual não permite edição'">
+                <mat-icon>edit</mat-icon> Editar
+              </button>
+            </ng-container>
+            <ng-container *ngIf="editing">
+              <button mat-raised-button color="primary" (click)="saveGeneral()" [disabled]="saving || conflict">
+                <mat-icon>save</mat-icon> Salvar
+              </button>
+              <button mat-button (click)="cancelEdit()" [disabled]="saving">Cancelar</button>
+            </ng-container>
+            <span class="version">Versão {{ due.version }}</span>
+          </div>
+          <div class="alert-inline" *ngIf="conflict" role="alert">
+            A DU-E foi alterada por outro usuário.
+            <button mat-button color="primary" (click)="reloadAfterConflict()">Recarregar</button>
+          </div>
+
+          <form [formGroup]="form" class="detail-grid" *ngIf="editing; else readonlyGeneral">
+            <mat-form-field appearance="outline" *ngFor="let f of generalFields">
+              <mat-label>{{ f.label }}</mat-label>
+              <input matInput [type]="f.type || 'text'" [formControlName]="f.key">
+            </mat-form-field>
+          </form>
+          <ng-template #readonlyGeneral>
+            <div class="detail-grid">
+              <div class="detail-item" *ngFor="let f of generalFields">
+                <span class="detail-label">{{ f.label }}</span>
+                <span class="detail-value">
+                  {{ f.key === 'totalValue' ? formatCurrency(due.totalValue) : (form.get(f.key)?.value || '-') }}
+                </span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Número oficial</span>
+                <span class="detail-value">{{ due.numeroOficial || '-' }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Última sincronia Siscomex</span>
+                <span class="detail-value">{{ formatDateTime(due.lastSiscomexSync) }}</span>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+      </mat-tab>
+
+      <!-- Produtos -->
+      <mat-tab label="Produtos">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['itens']" role="alert">{{ loadErrors['itens'] }}</p>
+          <div class="tab-actions" *appHasPermission="'documentos/due:edit'">
+            <button mat-stroked-button (click)="addProduct()" [disabled]="!canEdit"><mat-icon>add</mat-icon> Adicionar item</button>
+            <button mat-raised-button color="primary" (click)="saveProducts()" [disabled]="!canEdit || savingItems">
+              <mat-icon>save</mat-icon> Salvar itens
+            </button>
+          </div>
+          <div class="table-scroll">
+            <table class="edit-table">
+              <thead>
+                <tr><th *ngFor="let c of productColumns" scope="col">{{ c }}</th><th scope="col"><span class="cdk-visually-hidden">Remover</span></th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of products; let i = index">
+                  <td><input [(ngModel)]="p.productName" [disabled]="!canEdit" aria-label="Produto"></td>
+                  <td><input [(ngModel)]="p.ncm" maxlength="8" [disabled]="!canEdit" aria-label="NCM"></td>
+                  <td><input type="number" [(ngModel)]="p.quantity" (ngModelChange)="recalcTotal(p)" [disabled]="!canEdit" aria-label="Quantidade"></td>
+                  <td><input [(ngModel)]="p.unit" [disabled]="!canEdit" aria-label="Unidade"></td>
+                  <td><input type="number" [(ngModel)]="p.unitPrice" (ngModelChange)="recalcTotal(p)" [disabled]="!canEdit" aria-label="Preço unitário"></td>
+                  <td><input type="number" [(ngModel)]="p.totalValue" [disabled]="!canEdit" aria-label="Valor total"></td>
+                  <td><input type="number" step="0.001" [(ngModel)]="p.netWeightKg" [disabled]="!canEdit" aria-label="Peso líquido em kg"></td>
+                  <td><input type="number" step="0.001" [(ngModel)]="p.grossWeightKg" [disabled]="!canEdit" aria-label="Peso bruto em kg"></td>
+                  <td>
+                    <button mat-icon-button (click)="removeProduct(i)" [disabled]="!canEdit" aria-label="Remover item"><mat-icon>delete</mat-icon></button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" *ngIf="!products.length && !loadErrors['itens']">Nenhum item cadastrado.</p>
+        </div>
+      </mat-tab>
+
+      <!-- Atributos -->
+      <mat-tab label="Atributos">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['atributos']" role="alert">{{ loadErrors['atributos'] }}</p>
+          <div class="tab-actions" *appHasPermission="'documentos/due:edit'">
+            <button mat-stroked-button (click)="suggestAttributes()" [disabled]="suggestingAttrs || !canEdit"
+                    matTooltip="Consome créditos de IA">
+              <mat-icon>smart_toy</mat-icon> Sugerir com IA
+            </button>
+            <button mat-stroked-button (click)="addAttribute()" [disabled]="!canEdit"><mat-icon>add</mat-icon> Adicionar</button>
+            <button mat-raised-button color="primary" (click)="saveAttributes()" [disabled]="savingAttrs || !canEdit">
+              <mat-icon>save</mat-icon> Salvar atributos
+            </button>
+          </div>
+          <mat-progress-bar *ngIf="suggestingAttrs" mode="indeterminate"></mat-progress-bar>
+          <div class="table-scroll">
+            <table class="edit-table">
+              <thead>
+                <tr>
+                  <th scope="col">NCM</th><th scope="col">Atributo</th><th scope="col">Valor</th>
+                  <th scope="col">Obrigatório</th><th scope="col">Confiança IA</th><th scope="col">Fonte</th>
+                  <th scope="col"><span class="cdk-visually-hidden">Remover</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let a of attributes; let i = index">
+                  <td><input [(ngModel)]="a.ncm" maxlength="8" [disabled]="!canEdit" aria-label="NCM"></td>
+                  <td><input [(ngModel)]="a.attributeName" [disabled]="!canEdit" aria-label="Nome do atributo"></td>
+                  <td><input [(ngModel)]="a.attributeValue" [disabled]="!canEdit" aria-label="Valor do atributo"></td>
+                  <td><mat-icon [class.text-green]="a.required">{{ a.required ? 'check_circle' : 'remove_circle_outline' }}</mat-icon></td>
+                  <td>
+                    <span class="confidence-badge" *ngIf="a.aiSuggested && a.aiConfidence !== null"
+                          [ngClass]="'score-' + getScoreColor(a.aiConfidence)">{{ a.aiConfidence }}%</span>
+                  </td>
+                  <td>{{ a.source }}</td>
+                  <td><button mat-icon-button (click)="removeAttribute(i)" [disabled]="!canEdit" aria-label="Remover atributo"><mat-icon>delete</mat-icon></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" *ngIf="!attributes.length && !loadErrors['atributos']">Nenhum atributo cadastrado.</p>
+        </div>
+      </mat-tab>
+
+      <!-- Documentos -->
+      <mat-tab label="Documentos">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['documentos']" role="alert">{{ loadErrors['documentos'] }}</p>
+          <div class="tab-actions" *appHasPermission="'documentos/due:edit'">
+            <mat-form-field appearance="outline" class="inline-field">
+              <mat-label>Tipo do documento</mat-label>
+              <mat-select [(ngModel)]="docType">
+                <mat-option *ngFor="let t of docTypes" [value]="t">{{ docTypeLabel(t) }}</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <input #fileInput type="file" hidden accept="application/pdf,image/png,image/jpeg" (change)="onFileSelected($event)">
+            <button mat-raised-button color="primary" (click)="fileInput.click()" [disabled]="uploading">
+              <mat-icon>upload_file</mat-icon> Enviar documento
+            </button>
+            <span class="hint">PDF, PNG ou JPEG, até 15 MB. Invoice e packing list passam por OCR.</span>
+          </div>
+          <mat-progress-bar *ngIf="uploading" mode="indeterminate"></mat-progress-bar>
+
+          <div class="table-scroll">
+            <table class="edit-table">
+              <thead>
+                <tr><th scope="col">Tipo</th><th scope="col">Número</th><th scope="col">Status</th><th scope="col">Emissão</th><th scope="col">OCR</th><th scope="col"><span class="cdk-visually-hidden">Baixar</span></th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let d of documents">
+                  <td>{{ docTypeLabel(d.documentType) }}</td>
+                  <td>{{ d.documentNumber || '-' }}</td>
+                  <td><span class="status-chip" [ngClass]="'status-' + docStatusColor(d.status)">{{ docStatusLabel(d.status) }}</span></td>
+                  <td>{{ formatDate(d.issueDate) }}</td>
+                  <td>{{ d.ocrScore != null ? d.ocrScore + '%' : '-' }}</td>
+                  <td><button mat-icon-button (click)="downloadDoc(d)" aria-label="Baixar documento"><mat-icon>download</mat-icon></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" *ngIf="!documents.length && !loadErrors['documentos']">Nenhum documento vinculado.</p>
+
+          <section class="ocr-panel" *ngIf="ocr" aria-live="polite">
+            <h4><mat-icon>document_scanner</mat-icon> Resultado do OCR — {{ ocrDocName }}</h4>
+            <p>
+              Score: <span class="confidence-badge" [ngClass]="'score-' + getScoreColor(ocr.score)">{{ ocr.score }}%</span>
+              <span *ngIf="ocr.needsReview" class="alert-inline">Revisão manual recomendada.</span>
+            </p>
+            <ul class="ocr-alerts" *ngIf="ocr.discrepancies.length">
+              <li *ngFor="let a of ocr.discrepancies"><mat-icon>warning</mat-icon> {{ a }}</li>
+            </ul>
+            <div class="table-scroll" *ngIf="ocr.sugestoes.length; else noSug">
+              <table class="edit-table">
+                <thead>
+                  <tr><th scope="col">Aplicar</th><th scope="col">Campo</th><th scope="col">Valor atual</th><th scope="col">Valor sugerido</th><th scope="col">Confiança</th></tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let s of ocr.sugestoes">
+                    <td><mat-checkbox [checked]="selectedFields.has(s.campo)" (change)="toggleField(s.campo, $event.checked)" [attr.aria-label]="'Aplicar ' + s.campo"></mat-checkbox></td>
+                    <td>{{ s.campo }}</td>
+                    <td>{{ s.valorAtual ?? '-' }}</td>
+                    <td><strong>{{ s.valorSugerido ?? '-' }}</strong></td>
+                    <td><span class="confidence-badge" [ngClass]="'score-' + getScoreColor(s.confianca)">{{ s.confianca }}%</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <ng-template #noSug><p class="empty">O OCR não gerou sugestões.</p></ng-template>
+            <button mat-raised-button color="primary" (click)="applySelected()"
+                    *ngIf="ocr.sugestoes.length" [disabled]="selectedFields.size === 0 || applying">
+              <mat-icon>done_all</mat-icon> Aplicar selecionadas ({{ selectedFields.size }})
+            </button>
+          </section>
+        </div>
+      </mat-tab>
+
+      <!-- Validação -->
+      <mat-tab label="Validação">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['validacoes']" role="alert">{{ loadErrors['validacoes'] }}</p>
+          <section *ngFor="let g of validationGroups">
+            <h4 class="group-title"><span class="severity-badge" [ngClass]="'severity-' + severityColor(g.severity)">{{ g.label }}</span></h4>
+            <div class="validations-list">
+              <div class="validation-item" *ngFor="let v of g.items" [ngClass]="'validation-' + validationColor(v.status)">
+                <mat-icon [ngClass]="'text-' + validationColor(v.status)">{{ validationIcon(v.status) }}</mat-icon>
+                <div class="validation-info">
+                  <strong>{{ v.checkName }}</strong>
+                  <span class="validation-message">{{ v.message }}</span>
+                  <span class="validation-suggestion" *ngIf="v.suggestion"><mat-icon>lightbulb</mat-icon> {{ v.suggestion }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <p class="empty" *ngIf="!validations.length && !loadErrors['validacoes']">Nenhuma validação disponível.</p>
+        </div>
+      </mat-tab>
+
+      <!-- Timeline -->
+      <mat-tab label="Timeline">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['timeline']" role="alert">{{ loadErrors['timeline'] }}</p>
+          <div class="timeline-container">
+            <div class="timeline-event" *ngFor="let e of timeline" [ngClass]="'event-' + getStatusColor(e.status)">
+              <div class="timeline-marker"><mat-icon>{{ getStatusIcon(e.status) }}</mat-icon></div>
+              <div class="timeline-event-header">
+                <h4>{{ e.statusLabel || statusLabel(e.status) }}</h4>
+                <span class="timeline-date">{{ formatDateTime(e.date) }}</span>
+              </div>
+              <p class="timeline-description" *ngIf="e.observations">{{ e.observations }}</p>
+              <div class="timeline-meta">
+                <span class="meta-item"><mat-icon>person</mat-icon> {{ e.user }}</span>
+                <span class="meta-item"><mat-icon>integration_instructions</mat-icon> {{ e.integration }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="empty" *ngIf="!timeline.length && !loadErrors['timeline']">Sem eventos de status.</p>
+        </div>
+      </mat-tab>
+
+      <!-- Auditoria -->
+      <mat-tab label="Auditoria">
+        <div class="tab-content">
+          <p class="error-text" *ngIf="loadErrors['auditoria']" role="alert">{{ loadErrors['auditoria'] }}</p>
+          <div class="table-scroll">
+            <table class="edit-table">
+              <thead>
+                <tr><th scope="col">Data</th><th scope="col">Ação</th><th scope="col">Detalhes</th><th scope="col">Usuário</th><th scope="col">Origem</th><th scope="col">IP</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let a of audit">
+                  <td>{{ formatDateTime(a.timestamp) }}</td><td>{{ a.action }}</td><td>{{ a.details }}</td>
+                  <td>{{ a.user }}</td><td>{{ a.integration }}</td><td>{{ a.ip }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="empty" *ngIf="!audit.length && !loadErrors['auditoria']">Sem registros de auditoria.</p>
+        </div>
+      </mat-tab>
+
+      <!-- IA & Insights -->
+      <mat-tab label="IA & Insights">
+        <div class="tab-content">
+          <mat-progress-bar *ngIf="insightsLoading" mode="indeterminate"></mat-progress-bar>
+          <p class="error-text" *ngIf="insightsError" role="alert">{{ insightsError }}</p>
+
+          <div class="empty-insights" *ngIf="insightsMissing && !insights && !insightsLoading">
+            <mat-icon>smart_toy</mat-icon>
+            <p>Esta DU-E ainda não tem análise de IA.</p>
+            <p class="hint">A geração consome créditos de IA da sua franquia.</p>
+            <button mat-raised-button color="primary" (click)="generateInsights()" *appHasPermission="'documentos/due:edit'">
+              <mat-icon>auto_awesome</mat-icon> Gerar análise com IA
+            </button>
+          </div>
+
+          <div class="insights-section" *ngIf="insights as ins">
+            <div class="tab-actions">
+              <span class="hint">
+                Gerado por IA ({{ ins.model }}) em {{ formatDateTime(ins.generatedAt) }}
+                <ng-container *ngIf="ins.cached"> — resultado em cache (sem novo consumo)</ng-container>
+              </span>
+              <button mat-stroked-button (click)="generateInsights()" [disabled]="insightsLoading" matTooltip="Consome créditos de IA" *appHasPermission="'documentos/due:edit'">
+                <mat-icon>refresh</mat-icon> Reanalisar
+              </button>
+            </div>
+            <div class="insights-scores">
+              <div class="score-card">
+                <h4>Score de conformidade</h4>
+                <div class="score-gauge"><div class="gauge-fill" [ngClass]="'gauge-' + getScoreColor(ins.complianceScore)" [style.width.%]="ins.complianceScore"></div></div>
+                <span class="gauge-value">{{ ins.complianceScore }}%</span>
+              </div>
+              <div class="score-card">
+                <h4>Probabilidade de rejeição</h4>
+                <div class="score-gauge"><div class="gauge-fill gauge-red" [style.width.%]="ins.rejectionProbability"></div></div>
+                <span class="gauge-value">{{ ins.rejectionProbability }}%</span>
+              </div>
+            </div>
+
+            <div class="alerts-section" *ngIf="ins.bottlenecks.length">
+              <h4><mat-icon>warning</mat-icon> Gargalos identificados (IA)</h4>
+              <div class="alert-item alert-orange" *ngFor="let b of ins.bottlenecks"><mat-icon>report_problem</mat-icon><span>{{ b }}</span></div>
+            </div>
+
+            <div class="suggestions-section" *ngIf="ins.suggestions.length">
+              <h4><mat-icon>lightbulb</mat-icon> Recomendações (IA)</h4>
+              <div class="suggestion-item" *ngFor="let s of ins.suggestions">
+                <div class="suggestion-header">
+                  <strong>{{ s.field }}</strong>
+                  <span class="impact-badge" [ngClass]="'impact-' + s.impact.toLowerCase()">Impacto {{ s.impact }}</span>
+                </div>
+                <p class="suggestion-text">{{ s.suggestion }}</p>
+                <div class="suggestion-meta">
+                  <span><mat-icon>info</mat-icon> {{ s.reason }}</span>
+                  <span><mat-icon>source</mat-icon> {{ s.source }}</span>
+                  <span class="confidence-badge" [ngClass]="'score-' + getScoreColor(s.confidence)">{{ s.confidence }}% confiança</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="executive-summary">
+              <h4><mat-icon>summarize</mat-icon> Resumo executivo (IA)</h4>
+              <p>{{ ins.executiveSummary }}</p>
+            </div>
+          </div>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </mat-dialog-content>
+</div>
