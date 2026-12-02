@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.eip.modules.ai.application.extraction.CommercialInvoiceDto;
+import com.eip.modules.ai.application.extraction.CertificadoExportacaoDto;
 import com.eip.modules.ai.application.extraction.RegistroExportacaoDto;
 import com.eip.platform.error.BusinessRuleException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -75,6 +76,18 @@ public class ExtractionResultValidator {
         }
     }
 
+        /** Valida a extracao de certificado de exportacao (todos os campos opcionais). */
+    public CertificadoExportacaoDto validateCertificado(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de certificado invalida: resposta vazia");
+        }
+        try {
+            return objectMapper.readValue(json, CertificadoExportacaoDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de certificado invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
     /**
      * Valida a extração de um Registro de Exportação. O docKind é conhecido pelo
      * chamador, então o JSON é sempre interpretado como RE (campos ausentes são

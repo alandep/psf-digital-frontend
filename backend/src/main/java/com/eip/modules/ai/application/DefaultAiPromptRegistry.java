@@ -127,6 +127,26 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               "required": ["incoterm", "origin", "destination", "product", "quantity", "unit"]
             }""";
 
+    /** docKind do OCR de certificado de exportacao. */
+    public static final String DOC_KIND_CERT = "CERTIFICADO_EXPORTACAO";
+
+    private static final String CERT_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "certificateNumber": { "type": "string", "nullable": true },
+                "certificateType": { "type": "string", "nullable": true },
+                "issuingAuthority": { "type": "string", "nullable": true },
+                "issueDate": { "type": "string", "nullable": true },
+                "expiryDate": { "type": "string", "nullable": true },
+                "productName": { "type": "string", "nullable": true },
+                "ncm": { "type": "string", "nullable": true },
+                "destinationCountry": { "type": "string", "nullable": true },
+                "exporterName": { "type": "string", "nullable": true },
+                "importerName": { "type": "string", "nullable": true },
+                "lotNumber": { "type": "string", "nullable": true }
+              }
+            }""";
     /** docKind do OCR de Registro de Exportação (RE legado). */
     public static final String DOC_KIND_RE = "REGISTRO_EXPORTACAO";
 
@@ -170,7 +190,19 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
-        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_RE)) {
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_CERT)) {
+            return new AiPromptSpec(
+                    "Você extrai dados de um certificado de exportação digitalizado (fitossanitário, origem, "
+                            + "sanitário, qualidade, halal, kosher, orgânico, fumigação ou análise laboratorial). "
+                            + "Extraia SOMENTE o que está escrito no documento. NÃO invente, deduza nem complete "
+                            + "valores ausentes: use null para o que não constar ou estiver ilegível. Datas em ISO "
+                            + "(yyyy-MM-dd); NCM só com dígitos; país pelo código ISO2 quando possível. "
+                            + "certificateType deve ser um de: FITOSSANITARIO, ORIGEM, QUALIDADE, "
+                            + "ANALISE_LABORATORIAL, HALAL, KOSHER, ORGANICO, SANITARIO, FUMIGACAO, ou null.",
+                    "Extraia os dados do certificado anexado. Campos ausentes devem ser null:\n" + safeInput,
+                    CERT_RESPONSE_SCHEMA,
+                    version + "-cert");
+        }        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_RE)) {
             return new AiPromptSpec(
                     "Voc\u00ea extrai dados de um Registro de Exporta\u00e7\u00e3o (RE) legado digitalizado. "
                             + "Extraia SOMENTE o que est\u00e1 escrito no documento. N\u00c3O invente, "

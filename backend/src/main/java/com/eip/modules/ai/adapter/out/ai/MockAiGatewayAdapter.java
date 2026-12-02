@@ -36,6 +36,11 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
             "{\"invoiceNumber\":\"INV-2024-0001\",\"totalAmount\":4500,\"currency\":\"USD\","
                     + "\"incoterm\":\"FOB\",\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,\"unitPrice\":4.5}]}";
 
+    /** Resposta canônica para docKind CERTIFICADO_EXPORTACAO. */
+    private static final String MOCK_CERT_JSON = "{\"certificateNumber\":\"FITO-2026-000123\",\"certificateType\":\"FITOSSANITARIO\","
+            + "\"issuingAuthority\":\"MAPA\",\"issueDate\":\"2026-11-20\",\"expiryDate\":\"2027-05-20\","
+            + "\"productName\":\"Soja em graos\",\"ncm\":\"12019000\",\"destinationCountry\":\"CN\","
+            + "\"exporterName\":\"Exportadora Demo Ltda\",\"importerName\":\"Demo Trading Co\",\"lotNumber\":null}";
     /** Resposta canônica para docKind REGISTRO_EXPORTACAO (RE legado). */
     private static final String MOCK_RE_JSON =
             "{\"reNumber\":\"25/0012345-001\",\"originalDate\":\"2025-03-14\","
@@ -78,7 +83,8 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
                                   AiPromptSpec prompt, StorageRef storageRef) {
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
-        String output = input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON : MOCK_INVOICE_JSON;
+        String output = input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
+                : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON : MOCK_INVOICE_JSON;
         long outputTokens = Math.max(1, output.length());
         return AiResult.of(output, model.provider(), model.model(), 2 /* ocrPages */,
                 promptTokens, outputTokens, 0, promptTokens + outputTokens, "STOP", 0);

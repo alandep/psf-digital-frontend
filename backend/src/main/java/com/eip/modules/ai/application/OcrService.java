@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.eip.modules.ai.application.extraction.CommercialInvoiceDto;
 import com.eip.modules.ai.application.extraction.InvoiceLineDto;
+import com.eip.modules.ai.application.extraction.CertificadoExportacaoDto;
 import com.eip.modules.ai.application.extraction.RegistroExportacaoDto;
 import com.eip.modules.ai.domain.model.AiExecutionPolicy;
 import com.eip.modules.ai.domain.model.AiLedgerEntry;
@@ -110,7 +111,12 @@ public class OcrService implements OcrExtractionUseCase {
             Object extraction;
             int completenessScore;
             List<String> discrepancies;
-            if (DefaultAiPromptRegistry.DOC_KIND_RE.equals(cmd.docKind())) {
+            if (DefaultAiPromptRegistry.DOC_KIND_CERT.equals(cmd.docKind())) {
+                CertificadoExportacaoDto cert = extractionValidator.validateCertificado(result.output());
+                extraction = cert;
+                completenessScore = certCompletenessScore(cert);
+                discrepancies = detectCertDiscrepancies(cert);
+            } else if (DefaultAiPromptRegistry.DOC_KIND_RE.equals(cmd.docKind())) {
                 RegistroExportacaoDto re = extractionValidator.validateRegistroExportacao(result.output());
                 extraction = re;
                 completenessScore = reCompletenessScore(re);
@@ -276,4 +282,32 @@ public class OcrService implements OcrExtractionUseCase {
                 + ",\"outputUnits\":" + result.outputUnits()
                 + ",\"ocrPages\":" + result.ocrPages() + "}";
     }
-}
+
+    /** Completude do certificado: numero, tipo, orgao, emissao, validade e produto (pesos iguais). */
+    static int certCompletenessScore(CertificadoExportacaoDto d) {
+        String[] f = {d.certificateNumber(), d.certificateType(), d.issuingAuthority(), d.issueDate(),
+                d.expiryDate(), d.productName()};
+        int filled = 0;
+        for (String s : f) {
+            if (s != null && !s.isBlank()) {
+                filled++;
+            }
+        }
+        return Math.round(100f * filled / f.length);
+    }
+
+    static List<String> detectCertDiscrepancies(CertificadoExportacaoDto d) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            if (d.issueDate() != null && d.expiryDate() != null
+                    && java.time.LocalDate.parse(d.expiryDate()).isBefore(java.time.LocalDate.parse(d.issueDate()))) {
+                out.add("Validade anterior à data de emissão.");
+            }
+        } catch (java.time.format.DateTimeParseException e) {
+            out.add("Datas do certificado ilegíveis ou fora do formato ISO.");
+        }
+        if (d.ncm() != null && !d.ncm().replaceAll("\\D", "").matches("\\d{8}")) {
+            out.add("NCM extraído não tem 8 dígitos.");
+        }
+        return out;
+    }}
