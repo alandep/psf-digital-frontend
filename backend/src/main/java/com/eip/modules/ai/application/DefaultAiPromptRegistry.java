@@ -186,10 +186,48 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               }
             }""";
 
+    /** docKind do OCR de Packing List. */
+    public static final String DOC_KIND_PACK = "PACKING_LIST";
+
+    /** Schema do {@code PackingListDto}. */
+    private static final String PACK_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "reference": { "type": "string" },
+                "totalGrossWeightKg": { "type": "number" },
+                "totalNetWeightKg": { "type": "number" },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sku": { "type": "string" },
+                      "quantity": { "type": "number" },
+                      "grossWeightKg": { "type": "number" },
+                      "netWeightKg": { "type": "number" }
+                    },
+                    "required": ["sku", "quantity", "grossWeightKg", "netWeightKg"]
+                  }
+                }
+              },
+              "required": ["reference", "totalGrossWeightKg", "totalNetWeightKg", "lines"]
+            }""";
+
     @Override
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_PACK)) {
+            return new AiPromptSpec(
+                    "Você extrai dados de um Packing List (romaneio de embarque) digitalizado. "
+                            + "Extraia SOMENTE o que está escrito no documento. NÃO invente, deduza nem complete "
+                            + "valores ausentes. Pesos em quilos (kg), com ponto decimal.",
+                    "Extraia a referência, os pesos totais bruto e líquido e as linhas (sku, quantity, "
+                            + "grossWeightKg, netWeightKg) do packing list anexado:\n" + safeInput,
+                    PACK_RESPONSE_SCHEMA,
+                    version + "-pack");
+        }
         if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_CERT)) {
             return new AiPromptSpec(
                     "Você extrai dados de um certificado de exportação digitalizado (fitossanitário, origem, "

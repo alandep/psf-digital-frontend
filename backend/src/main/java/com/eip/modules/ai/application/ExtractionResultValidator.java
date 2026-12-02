@@ -119,6 +119,28 @@ public class ExtractionResultValidator {
         return dto;
     }
 
+    /** Valida a extracao de Packing List (docKind conhecido pelo chamador). */
+    public com.eip.modules.ai.application.extraction.PackingListDto validatePackingList(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de packing list invalida: resposta vazia");
+        }
+        com.eip.modules.ai.application.extraction.PackingListDto dto;
+        try {
+            dto = objectMapper.readValue(json, com.eip.modules.ai.application.extraction.PackingListDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de packing list invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+        Set<ConstraintViolation<com.eip.modules.ai.application.extraction.PackingListDto>> violations =
+                validator.validate(dto);
+        if (!violations.isEmpty()) {
+            String details = violations.stream().map(v -> v.getPropertyPath() + " " + v.getMessage()).sorted()
+                    .collect(Collectors.joining("; "));
+            throw new BusinessRuleException("Extracao de packing list invalida: " + details);
+        }
+        return dto;
+    }
+
     /**
      * Best-effort shape check: the JSON parses into an object that carries an
      * {@code "invoiceNumber"} field. Anything else is treated as non-invoice.

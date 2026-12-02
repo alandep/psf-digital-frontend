@@ -52,6 +52,11 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
                     + "\"quantity\":1000,\"unit\":\"KG\",\"value\":4500,\"netWeightKg\":1000,"
                     + "\"grossWeightKg\":1020,\"lot\":\"L-001\"}]}";
 
+    /** Resposta canônica para docKind PACKING_LIST. */
+    private static final String MOCK_PACK_JSON = "{\"reference\":\"PL-2026-0001\",\"totalGrossWeightKg\":1020,"
+            + "\"totalNetWeightKg\":1000,\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,"
+            + "\"grossWeightKg\":1020,\"netWeightKg\":1000}]}";
+
     @Override
     public AiResult run(AiModel model, AiRequest request, AiExecutionPolicy policy, AiPromptSpec prompt) {
         String input = request.input() != null ? request.input() : "";
@@ -84,7 +89,8 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
         String output = input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
-                : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON : MOCK_INVOICE_JSON;
+                : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON
+                : input.contains("docKind=PACKING_LIST") ? MOCK_PACK_JSON : MOCK_INVOICE_JSON;
         long outputTokens = Math.max(1, output.length());
         return AiResult.of(output, model.provider(), model.model(), 2 /* ocrPages */,
                 promptTokens, outputTokens, 0, promptTokens + outputTokens, "STOP", 0);

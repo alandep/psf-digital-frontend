@@ -1,8 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
+import { Observable, Subject, takeUntil, debounceTime } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -18,51 +17,41 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-
-import { PackingListMockService } from '../../../../services/packingListMockService';
-import { ExportService } from '../../../../services/exportService';
-import { PackingList, PackingListStatus, PackingListMetrics, PackingListFilters } from '../../../../types/packing-list';
-import { PackingListDetailDialogComponent, PackingListDetailDialogData } from './packing-list-detail-dialog/packing-list-detail-dialog.component';
+import { PACKING_LISTS_SERVICE } from '../../../services/packing-lists/packing-lists-service.token';
+import { apiErrorMessage } from '../../../services/finance/finance-utils';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
+import {
+  PackingList, PackingListDownload, PackingListFilters, PackingListMetrics, PackingListOption, PackingListOptions,
+  PackingListStatus
+} from '../../../../types/packing-list';
+import {
+  PackingListDetailDialogComponent, PackingListDetailDialogData
+} from './packing-list-detail-dialog/packing-list-detail-dialog.component';
+import { PackingListNewDialogComponent } from './packing-list-new-dialog/packing-list-new-dialog.component';
+import { PackingListFormDialogComponent, PackingListFormDialogData } from './packing-list-form-dialog/packing-list-form-dialog.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import { STATUS_FALLBACK_LABEL, fmtWeight, isoDate, saveBlob, statusClass } from './packing-list-utils';
 
 @Component({
   selector: 'app-packing-list',
   standalone: true,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatDividerModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatDialogModule,
-    HasPermissionDirective
+    CommonModule, ReactiveFormsModule, MatCardModule, MatButtonModule, MatIconModule, MatTableModule,
+    MatPaginatorModule, MatSortModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatChipsModule,
+    MatSnackBarModule, MatProgressBarModule, MatTooltipModule, MatDividerModule, MatDatepickerModule,
+    MatDialogModule, HasPermissionDirective
   ],
+  providers: PT_BR_DATE_PROVIDERS,
   templateUrl: './packing-list.component.html',
   styleUrls: ['./packing-list.component.scss']
 })
 export class PackingListComponent implements OnInit, OnDestroy, AfterViewInit {
-
-  private service = inject(PackingListMockService);
-  private exportService = inject(ExportService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
-  private destroy$ = new Subject<void>();
+  private readonly service = inject(PACKING_LISTS_SERVICE);
+  private readonly fb = inject(FormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroy$ = new Subject<void>();
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
@@ -70,8 +59,10 @@ export class PackingListComponent implements OnInit, OnDestroy, AfterViewInit {
   dataSource = new MatTableDataSource<PackingList>([]);
   selectedItem: PackingList | null = null;
   metrics: PackingListMetrics | null = null;
+  options: PackingListOptions | null = null;
   isLoading = false;
-
+  loadError = '';
+  exporting = false;
   filterForm!: FormGroup;
 
   displayedColumns: string[] = [
@@ -79,22 +70,22 @@ export class PackingListComponent implements OnInit, OnDestroy, AfterViewInit {
     'totalGrossWeight', 'totalNetWeight', 'status', 'actions'
   ];
 
-  statuses: { value: PackingListStatus; label: string }[] = [];
-  buyers: string[] = [];
+  get statuses(): PackingListOption[] { return this.options?.status ?? []; }
+  get buyers(): PackingListOption[] {
+    return (this.options?.compradores ?? []).map((c) => typeof c === 'string' ? { value: c, label: c } : c);
+  }
 
   ngOnInit(): void {
     this.filterForm = this.fb.group({
-      searchText: [''],
-      status: [''],
-      buyer: [''],
-      dateStart: [null],
-      dateEnd: [null]
+      q: [''], status: [''], comprador: [''],
+      inicio: [null as Date | null], fim: [null as Date | null]
     });
-    this.statuses = this.service.getStatuses();
-    this.buyers = this.service.getBuyers();
+    this.loadOptions();
     this.loadData();
     this.loadMetrics();
-    this.setupFilterListeners();
+    this.filterForm.valueChanges
+      .pipe(debounceTime(300), takeUntil(this.destroy$))
+      .subscribe(() => this.loadData());
   }
 
   ngAfterViewInit(): void {
@@ -107,121 +98,108 @@ export class PackingListComponent implements OnInit, OnDestroy, AfterViewInit {
     this.destroy$.complete();
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(takeUntil(this.destroy$), debounceTime(300), distinctUntilChanged())
-      .subscribe(() => this.applyFilters());
+  private currentFilters(): PackingListFilters {
+    const v = this.filterForm.value;
+    return {
+      q: v.q, status: v.status, comprador: v.comprador,
+      inicio: isoDate(v.inicio) ?? undefined, fim: isoDate(v.fim) ?? undefined
+    };
+  }
+
+  get hasFilters(): boolean {
+    return Object.values(this.currentFilters()).some((x) => !!x);
+  }
+
+  private loadOptions(): void {
+    this.service.opcoes().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (o) => (this.options = o),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar as opções dos filtros'), 'error')
+    });
   }
 
   loadData(): void {
     this.isLoading = true;
-    this.service.getPackingLists()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.dataSource.data = data;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar packing lists', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
-        }
-      });
+    this.loadError = '';
+    this.service.listar(this.currentFilters()).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data) => { this.dataSource.data = data; this.isLoading = false; },
+      error: (err) => {
+        this.dataSource.data = [];
+        this.loadError = apiErrorMessage(err, 'Erro ao carregar packing lists');
+        this.isLoading = false;
+      }
+    });
   }
 
   loadMetrics(): void {
-    this.service.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(m => this.metrics = m);
-  }
-
-  applyFilters(): void {
-    const filters: PackingListFilters = {
-      searchText: this.filterForm.value.searchText || '',
-      status: this.filterForm.value.status || '',
-      buyer: this.filterForm.value.buyer || '',
-      dateStart: this.filterForm.value.dateStart,
-      dateEnd: this.filterForm.value.dateEnd
-    };
-    this.service.getPackingLists(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(data => this.dataSource.data = data);
+    this.service.metricas().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (m) => (this.metrics = m),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar métricas'), 'error')
+    });
   }
 
   clearFilters(): void {
-    this.filterForm.reset({ searchText: '', status: '', buyer: '', dateStart: null, dateEnd: null });
+    this.filterForm.reset({ q: '', status: '', comprador: '', inicio: null, fim: null });
+  }
+
+  private refresh(): void {
+    this.loadData();
+    this.loadMetrics();
+    this.loadOptions();
   }
 
   selectItem(item: PackingList): void {
     this.selectedItem = item;
-    const dialogRef = this.dialog.open(PackingListDetailDialogComponent, {
-      width: '720px',
-      maxWidth: '92vw',
-      maxHeight: '90vh',
-      autoFocus: false,
+    this.dialog.open(PackingListDetailDialogComponent, {
+      width: '1100px', maxWidth: '95vw', maxHeight: '90vh', autoFocus: false,
       panelClass: 'packing-list-detail-dialog-panel',
-      data: { item, statuses: this.statuses } as PackingListDetailDialogData,
+      data: { item, options: this.options } as PackingListDetailDialogData
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((result) => {
+      this.selectedItem = null;
+      if (result === 'refresh') this.refresh();
     });
+  }
 
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
-        this.selectedItem = null;
+  createPackingList(): void {
+    this.dialog.open(PackingListNewDialogComponent, { autoFocus: false })
+      .afterClosed().pipe(takeUntil(this.destroy$)).subscribe((pl: PackingList | undefined) => {
+        if (!pl) return;
+        this.showMessage(`Packing list ${pl.packingListNumber} criada`, 'success');
+        this.refresh();
+        this.dialog.open(PackingListFormDialogComponent, {
+          width: '1100px', maxWidth: '95vw', maxHeight: '92vh', autoFocus: false,
+          data: { item: pl, options: this.options } as PackingListFormDialogData
+        }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((r: PackingList | undefined) => {
+          if (r) {
+            this.showMessage(`Packing list ${r.packingListNumber} salva`, 'success');
+            this.refresh();
+          }
+        });
       });
   }
 
-  exportCSV(): void {
-    const columns = [
-      { key: 'packingListNumber', label: 'Número' },
-      { key: 'linkedInvoice', label: 'Invoice' },
-      { key: 'exporter', label: 'Exportador' },
-      { key: 'buyer', label: 'Comprador' },
-      { key: 'totalPackages', label: 'Volumes' },
-      { key: 'totalGrossWeight', label: 'Peso Bruto (kg)' },
-      { key: 'totalNetWeight', label: 'Peso Líquido (kg)' },
-      { key: 'status', label: 'Status' }
-    ];
-    this.exportService.exportToCSV(this.dataSource.filteredData, columns, 'packing-lists');
-    this.snackBar.open('Exportação CSV concluída!', 'OK', { duration: 2000 });
+  exportCSV(): void { this.exportar(this.service.relatorioCsv(this.currentFilters()), 'Erro ao gerar o relatório CSV'); }
+  exportPDF(): void { this.exportar(this.service.relatorioPdf(this.currentFilters()), 'Erro ao gerar o relatório PDF'); }
+
+  private exportar(obs: Observable<PackingListDownload>, msg: string): void {
+    this.exporting = true;
+    obs.pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => { this.exporting = false; saveBlob(d); },
+      error: (err) => { this.exporting = false; this.showMessage(apiErrorMessage(err, msg), 'error'); }
+    });
   }
 
-  exportPDF(): void {
-    const columns = [
-      { key: 'packingListNumber', label: 'Número' },
-      { key: 'linkedInvoice', label: 'Invoice' },
-      { key: 'buyer', label: 'Comprador' },
-      { key: 'totalPackages', label: 'Volumes' },
-      { key: 'totalGrossWeight', label: 'Peso Bruto' },
-      { key: 'status', label: 'Status' }
-    ];
-    this.exportService.exportToPDF('Relatório Packing Lists', this.dataSource.filteredData, columns, 'packing-lists-report');
+  getStatusLabel(item: PackingList): string {
+    return item.statusLabel ?? this.statuses.find((s) => s.value === item.status)?.label
+      ?? STATUS_FALLBACK_LABEL[item.status as PackingListStatus] ?? item.status;
   }
 
-  getStatusLabel(status: PackingListStatus): string {
-    const map: Record<PackingListStatus, string> = {
-      'RASCUNHO': 'Rascunho',
-      'PENDENTE_VALIDACAO': 'Pendente Validação',
-      'VALIDADO': 'Validado',
-      'APROVADO': 'Aprovado',
-      'VINCULADO_EMBARQUE': 'Vinculado Embarque',
-      'FINALIZADO': 'Finalizado'
-    };
-    return map[status] || status;
-  }
+  getStatusColor(status: PackingListStatus): string { return statusClass(status); }
+  formatWeight(value: number): string { return fmtWeight(value); }
 
-  getStatusColor(status: PackingListStatus): string {
-    const map: Record<PackingListStatus, string> = {
-      'RASCUNHO': 'status-draft',
-      'PENDENTE_VALIDACAO': 'status-pending',
-      'VALIDADO': 'status-validated',
-      'APROVADO': 'status-approved',
-      'VINCULADO_EMBARQUE': 'status-linked',
-      'FINALIZADO': 'status-finished'
-    };
-    return map[status] || '';
-  }
-
-  formatWeight(value: number): string {
-    return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value) + ' kg';
+  private showMessage(message: string, type: 'success' | 'error' | 'info' = 'info'): void {
+    this.snackBar.open(message, 'Fechar', {
+      duration: type === 'error' ? 5000 : 3000,
+      panelClass: [`snackbar-${type}`]
+    });
   }
 }

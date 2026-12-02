@@ -10,10 +10,13 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button *appHasPermission="'documentos/packing-list:export'" (click)="exportCSV()">
+        <button mat-raised-button *appHasPermission="'documentos/packing-list:create'" (click)="createPackingList()">
+          <mat-icon>add</mat-icon> Nova Packing List
+        </button>
+        <button mat-raised-button *appHasPermission="'documentos/packing-list:export'" (click)="exportCSV()" [disabled]="exporting">
           <mat-icon>download</mat-icon> CSV
         </button>
-        <button mat-raised-button *appHasPermission="'documentos/packing-list:export'" (click)="exportPDF()">
+        <button mat-raised-button *appHasPermission="'documentos/packing-list:export'" (click)="exportPDF()" [disabled]="exporting">
           <mat-icon>picture_as_pdf</mat-icon> PDF
         </button>
       </div>
@@ -65,7 +68,7 @@
     <form [formGroup]="filterForm" class="filter-row">
       <mat-form-field appearance="outline" class="filter-field search-field">
         <mat-label>Buscar</mat-label>
-        <input matInput formControlName="searchText" placeholder="Número, invoice, exportador...">
+        <input matInput formControlName="q" placeholder="Número, invoice, exportador...">
         <mat-icon matSuffix>search</mat-icon>
       </mat-form-field>
       <mat-form-field appearance="outline" class="filter-field">
@@ -77,24 +80,24 @@
       </mat-form-field>
       <mat-form-field appearance="outline" class="filter-field">
         <mat-label>Comprador</mat-label>
-        <mat-select formControlName="buyer">
+        <mat-select formControlName="comprador">
           <mat-option value="">Todos</mat-option>
-          <mat-option *ngFor="let b of buyers" [value]="b">{{ b }}</mat-option>
+          <mat-option *ngFor="let b of buyers" [value]="b.value">{{ b.label }}</mat-option>
         </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline" class="filter-field">
         <mat-label>Data Inicial</mat-label>
-        <input matInput [matDatepicker]="dateStartPicker" formControlName="dateStart">
+        <input matInput [matDatepicker]="dateStartPicker" formControlName="inicio">
         <mat-datepicker-toggle matIconSuffix [for]="dateStartPicker"></mat-datepicker-toggle>
         <mat-datepicker #dateStartPicker></mat-datepicker>
       </mat-form-field>
       <mat-form-field appearance="outline" class="filter-field">
         <mat-label>Data Final</mat-label>
-        <input matInput [matDatepicker]="dateEndPicker" formControlName="dateEnd">
+        <input matInput [matDatepicker]="dateEndPicker" formControlName="fim">
         <mat-datepicker-toggle matIconSuffix [for]="dateEndPicker"></mat-datepicker-toggle>
         <mat-datepicker #dateEndPicker></mat-datepicker>
       </mat-form-field>
-      <button mat-icon-button matTooltip="Limpar filtros" (click)="clearFilters()">
+      <button mat-icon-button matTooltip="Limpar filtros" type="button" (click)="clearFilters()">
         <mat-icon>clear</mat-icon>
       </button>
     </form>
@@ -102,7 +105,16 @@
 
   <!-- Table -->
   <mat-card class="table-card">
-    <mat-progress-bar *ngIf="isLoading" mode="indeterminate"></mat-progress-bar>
+    <mat-progress-bar *ngIf="isLoading || exporting" mode="indeterminate"></mat-progress-bar>
+    <div class="state-box" *ngIf="isLoading && dataSource.data.length === 0">Carregando packing lists...</div>
+    <div class="state-box state-error" *ngIf="loadError">
+      <mat-icon>error_outline</mat-icon> {{ loadError }}
+      <button mat-button type="button" (click)="loadData()">Tentar novamente</button>
+    </div>
+    <div class="state-box" *ngIf="!isLoading && !loadError && dataSource.data.length === 0">
+      <mat-icon>inbox</mat-icon>
+      {{ hasFilters ? 'Nenhuma packing list encontrada com os filtros aplicados.' : 'Nenhuma packing list cadastrada.' }}
+    </div>
     <div class="table-wrapper">
       <table mat-table [dataSource]="dataSource" matSort class="full-width-table">
         <ng-container matColumnDef="packingListNumber">
@@ -137,7 +149,7 @@
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
           <td mat-cell *matCellDef="let row">
             <span class="status-chip" [ngClass]="getStatusColor(row.status)">
-              {{ getStatusLabel(row.status) }}
+              {{ getStatusLabel(row) }}
             </span>
           </td>
         </ng-container>

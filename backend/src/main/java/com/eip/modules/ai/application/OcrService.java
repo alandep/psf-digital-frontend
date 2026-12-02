@@ -116,6 +116,12 @@ public class OcrService implements OcrExtractionUseCase {
                 extraction = cert;
                 completenessScore = certCompletenessScore(cert);
                 discrepancies = detectCertDiscrepancies(cert);
+            } else if (DefaultAiPromptRegistry.DOC_KIND_PACK.equals(cmd.docKind())) {
+                com.eip.modules.ai.application.extraction.PackingListDto pack =
+                        extractionValidator.validatePackingList(result.output());
+                extraction = pack;
+                completenessScore = 100;
+                discrepancies = new ArrayList<>();
             } else if (DefaultAiPromptRegistry.DOC_KIND_RE.equals(cmd.docKind())) {
                 RegistroExportacaoDto re = extractionValidator.validateRegistroExportacao(result.output());
                 extraction = re;
