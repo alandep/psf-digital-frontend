@@ -1,7 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Observable, Subject, takeUntil, debounceTime } from 'rxjs';
 
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,16 +15,20 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
-import { BillOfLadingMockService } from '../../../../services/billOfLadingMockService';
-import { ExportService } from '../../../../services/exportService';
-import { BillOfLading, BLType, BLStatus, BLMetrics, BLFilters } from '../../../../types/bill-of-lading';
+import { BILLS_OF_LADING_SERVICE } from '../../../services/bills-of-lading/bills-of-lading-service.token';
+import { apiErrorMessage } from '../../../services/finance/finance-utils';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
+import {
+  BillOfLading, BLDownload, BLFilters, BLMetrics, BLOption, BLOptions, BLStatus
+} from '../../../../types/bill-of-lading';
 import { BlDetailDialogComponent, BlDetailDialogData } from './bl-detail-dialog/bl-detail-dialog.component';
 import { BlFormDialogComponent, BlFormDialogData } from './bl-form-dialog/bl-form-dialog.component';
+import { BlNewDialogComponent } from './bl-new-dialog/bl-new-dialog.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
-
+import { STATUS_FALLBACK_LABEL, fmtDate, isoDate, podeEditar, saveBlob } from './bl-utils';
 @Component({
   selector: 'app-bill-of-lading',
   standalone: true,
@@ -43,51 +47,58 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
     MatTooltipModule,
     MatSnackBarModule,
     MatDatepickerModule,
-    MatNativeDateModule,
     MatDialogModule,
+    MatProgressBarModule,
     HasPermissionDirective
   ],
+  providers: PT_BR_DATE_PROVIDERS,
   templateUrl: './bill-of-lading.component.html',
   styleUrls: ['./bill-of-lading.component.scss']
 })
 export class BillOfLadingComponent implements OnInit, OnDestroy, AfterViewInit {
 
-  private service = inject(BillOfLadingMockService);
-  private exportService = inject(ExportService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
-  private destroy$ = new Subject<void>();
+  private readonly service = inject(BILLS_OF_LADING_SERVICE);
+  private readonly fb = inject(FormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroy$ = new Subject<void>();
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
   dataSource = new MatTableDataSource<BillOfLading>([]);
   metrics: BLMetrics | null = null;
+  options: BLOptions | null = null;
   selectedBL: BillOfLading | null = null;
   filterForm!: FormGroup;
+  isLoading = false;
+  loadError = '';
+  exporting = false;
 
   displayedColumns: string[] = [
     'blNumber', 'type', 'shipper', 'consignee', 'vessel', 'voyage',
     'portLoading', 'portDischarge', 'containers', 'status', 'issueDate', 'actions'
   ];
 
-  types: { value: BLType; label: string }[] = [];
-  statuses: { value: BLStatus; label: string }[] = [];
+  fmtDate = fmtDate;
+
+  get types(): BLOption[] { return this.options?.tipos ?? []; }
+  get statuses(): BLOption[] { return this.options?.status ?? []; }
 
   ngOnInit(): void {
     this.filterForm = this.fb.group({
       searchText: [''],
       type: [''],
       status: [''],
-      dateStart: [null],
-      dateEnd: [null]
+      dateStart: [null as Date | null],
+      dateEnd: [null as Date | null]
     });
-    this.types = this.service.getTypes();
-    this.statuses = this.service.getStatuses();
+    this.loadOptions();
     this.loadData();
     this.loadMetrics();
-    this.setupFilterListeners();
+    this.filterForm.valueChanges
+      .pipe(debounceTime(300), takeUntil(this.destroy$))
+      .subscribe(() => this.loadData());
   }
 
   ngAfterViewInit(): void {
@@ -100,154 +111,112 @@ export class BillOfLadingComponent implements OnInit, OnDestroy, AfterViewInit {
     this.destroy$.complete();
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(takeUntil(this.destroy$), debounceTime(300), distinctUntilChanged())
-      .subscribe(filters => this.loadData(filters));
+  private currentFilters(): BLFilters {
+    const v = this.filterForm.value;
+    return {
+      q: v.searchText, tipo: v.type, status: v.status,
+      inicio: isoDate(v.dateStart) ?? undefined, fim: isoDate(v.dateEnd) ?? undefined
+    };
   }
 
-  private loadData(filters?: any): void {
-    this.service.getBillsOfLading(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(data => {
-        this.dataSource.data = data;
-      });
+  get hasFilters(): boolean {
+    return Object.values(this.currentFilters()).some((x) => !!x);
+  }
+
+  clearFilters(): void {
+    this.filterForm.reset({ searchText: '', type: '', status: '', dateStart: null, dateEnd: null });
+  }
+
+  private loadOptions(): void {
+    this.service.opcoes().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (o) => (this.options = o),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar as opções dos filtros'))
+    });
+  }
+
+  loadData(): void {
+    this.isLoading = true;
+    this.loadError = '';
+    this.service.listar(this.currentFilters()).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (data) => { this.dataSource.data = data; this.isLoading = false; },
+      error: (err) => {
+        this.dataSource.data = [];
+        this.loadError = apiErrorMessage(err, 'Erro ao carregar Bills of Lading');
+        this.isLoading = false;
+      }
+    });
   }
 
   private loadMetrics(): void {
-    this.service.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(m => this.metrics = m);
+    this.service.metricas().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (m) => (this.metrics = m),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar métricas'))
+    });
   }
 
-  getStatusLabel(status: BLStatus): string {
-    return this.statuses.find(s => s.value === status)?.label || status;
+  private refresh(): void {
+    this.loadData();
+    this.loadMetrics();
   }
+
+  getStatusLabel(bl: BillOfLading): string {
+    return bl.statusLabel ?? this.statuses.find((s) => s.value === bl.status)?.label
+      ?? STATUS_FALLBACK_LABEL[bl.status as BLStatus] ?? bl.status;
+  }
+
+  canEdit(bl: BillOfLading): boolean { return podeEditar(bl.status); }
 
   viewDetails(bl: BillOfLading): void {
     this.selectedBL = bl;
-    const dialogRef = this.dialog.open(BlDetailDialogComponent, {
-      width: '760px',
-      maxWidth: '92vw',
-      maxHeight: '90vh',
-      autoFocus: false,
+    this.dialog.open(BlDetailDialogComponent, {
+      width: '1100px', maxWidth: '95vw', maxHeight: '90vh', autoFocus: false,
       panelClass: 'bl-detail-dialog-panel',
-      data: { bl, statuses: this.statuses } as BlDetailDialogData,
+      data: { bl, options: this.options } as BlDetailDialogData
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((result) => {
+      this.selectedBL = null;
+      if (result === 'refresh') this.refresh();
     });
-
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(result => {
-        this.selectedBL = null;
-        if (result === 'edit') {
-          this.editBL(bl);
-        }
-      });
   }
 
   editBL(bl: BillOfLading): void {
-    const dialogRef = this.dialog.open(BlFormDialogComponent, {
-      width: '880px',
-      maxWidth: '92vw',
-      maxHeight: '90vh',
-      autoFocus: false,
-      panelClass: 'bl-form-dialog-panel',
-      data: { mode: 'edit', bl, types: this.types, statuses: this.statuses } as BlFormDialogData,
-    });
+    this.abrirFormulario(bl);
+  }
 
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result: Partial<BillOfLading> | undefined) => {
-        if (!result) {
-          return;
-        }
-        const data = this.dataSource.data.slice();
-        const index = data.findIndex(item => item.id === bl.id);
-        if (index !== -1) {
-          data[index] = { ...data[index], ...result, updatedAt: new Date() } as BillOfLading;
-          this.dataSource.data = data;
-          this.snackBar.open(`BL ${result.blNumber} atualizado com sucesso!`, 'OK', { duration: 3000 });
-        }
-      });
+  private abrirFormulario(bl: BillOfLading): void {
+    this.dialog.open(BlFormDialogComponent, {
+      width: '1000px', maxWidth: '95vw', maxHeight: '92vh', autoFocus: false,
+      panelClass: 'bl-form-dialog-panel',
+      data: { bl, options: this.options } as BlFormDialogData
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((r: BillOfLading | undefined) => {
+      if (r) {
+        this.showMessage(`BL ${r.blNumber} salvo`);
+        this.refresh();
+      }
+    });
   }
 
   openNewBLDialog(): void {
-    const dialogRef = this.dialog.open(BlFormDialogComponent, {
-      width: '880px',
-      maxWidth: '92vw',
-      maxHeight: '90vh',
-      autoFocus: false,
-      panelClass: 'bl-form-dialog-panel',
-      data: { mode: 'create', types: this.types, statuses: this.statuses } as BlFormDialogData,
-    });
-
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result: Partial<BillOfLading> | undefined) => {
-        if (!result) {
-          return;
-        }
-        const now = new Date();
-        const generatedId = `bl-${Date.now()}`;
-        const generatedNumber = `BL-2025-${String(this.dataSource.data.length + 1).padStart(5, '0')}`;
-        const newBL: BillOfLading = {
-          id: generatedId,
-          blNumber: result.blNumber || generatedNumber,
-          type: result.type || 'OBL',
-          shipper: result.shipper || '',
-          consignee: result.consignee || '',
-          notifyParty: result.notifyParty || '',
-          vessel: result.vessel || '',
-          voyage: result.voyage || '',
-          portLoading: result.portLoading || '',
-          portDischarge: result.portDischarge || '',
-          placeDelivery: result.placeDelivery || result.portDischarge || '',
-          containers: result.containers || [],
-          description: result.description || '',
-          grossWeight: result.grossWeight || 0,
-          measurement: result.measurement || 0,
-          freightTerms: result.freightTerms || 'PREPAID',
-          status: result.status || 'DRAFT',
-          issueDate: result.issueDate || now,
-          shippedOnBoard: null,
-          linkedExportId: result.linkedExportId || '',
-          linkedInvoiceId: result.linkedInvoiceId || '',
-          createdAt: now,
-          updatedAt: now,
-          createdBy: 'admin@empresa.com',
-          observations: result.observations || '',
-        };
-        this.dataSource.data = [newBL, ...this.dataSource.data];
-        this.snackBar.open(`BL ${newBL.blNumber} criado com sucesso!`, 'OK', { duration: 3000 });
+    this.dialog.open(BlNewDialogComponent, { autoFocus: false })
+      .afterClosed().pipe(takeUntil(this.destroy$)).subscribe((bl: BillOfLading | undefined) => {
+        if (!bl) return;
+        this.showMessage(`BL ${bl.blNumber} criado`);
+        this.refresh();
+        this.abrirFormulario(bl);
       });
   }
 
-  exportCSV(): void {
-    const columns = [
-      { key: 'blNumber', label: 'BL Number' },
-      { key: 'type', label: 'Tipo' },
-      { key: 'shipper', label: 'Shipper' },
-      { key: 'consignee', label: 'Consignee' },
-      { key: 'vessel', label: 'Vessel' },
-      { key: 'voyage', label: 'Voyage' },
-      { key: 'portLoading', label: 'Porto Embarque' },
-      { key: 'portDischarge', label: 'Porto Descarga' },
-      { key: 'status', label: 'Status' },
-      { key: 'issueDate', label: 'Data Emissão' },
-    ];
-    this.exportService.exportToCSV(this.dataSource.filteredData, columns, 'bills-of-lading');
-    this.snackBar.open('CSV exportado com sucesso!', 'OK', { duration: 3000 });
+  exportCSV(): void { this.exportar(this.service.relatorioCsv(this.currentFilters()), 'Erro ao gerar o relatório CSV'); }
+  exportPDF(): void { this.exportar(this.service.relatorioPdf(this.currentFilters()), 'Erro ao gerar o relatório PDF'); }
+
+  private exportar(obs: Observable<BLDownload>, msg: string): void {
+    this.exporting = true;
+    obs.pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => { this.exporting = false; saveBlob(d); },
+      error: (err) => { this.exporting = false; this.showMessage(apiErrorMessage(err, msg)); }
+    });
   }
 
-  exportPDF(): void {
-    const columns = [
-      { key: 'blNumber', label: 'BL Number' },
-      { key: 'type', label: 'Tipo' },
-      { key: 'shipper', label: 'Shipper' },
-      { key: 'consignee', label: 'Consignee' },
-      { key: 'vessel', label: 'Vessel' },
-      { key: 'status', label: 'Status' },
-    ];
-    this.exportService.exportToPDF('Bills of Lading', this.dataSource.filteredData, columns, 'bills-of-lading');
+  private showMessage(message: string): void {
+    this.snackBar.open(message, 'Fechar', { duration: 4000 });
   }
 }

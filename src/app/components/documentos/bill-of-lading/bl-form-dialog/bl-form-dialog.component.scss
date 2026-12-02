@@ -141,3 +141,20 @@ $primary-dark: #1565c0;
   .dialog-footer { padding: 12px 20px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: #fdecea;
+  color: #b71c1c;
+  border-radius: 4px;
+}
+
+.chip-error {
+  color: #d32f2f;
+  font-size: 0.8rem;
+  margin-top: -8px;
+}

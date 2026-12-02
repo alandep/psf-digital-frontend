@@ -85,17 +85,20 @@
 
         <mat-form-field appearance="outline">
           <mat-label>Data Inicial</mat-label>
-          <input matInput [matDatepicker]="dateStartPicker" formControlName="dateStart">
+          <input matInput [matDatepicker]="dateStartPicker" formControlName="dateStart" placeholder="dd/mm/aaaa">
           <mat-datepicker-toggle matIconSuffix [for]="dateStartPicker"></mat-datepicker-toggle>
           <mat-datepicker #dateStartPicker></mat-datepicker>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Data Final</mat-label>
-          <input matInput [matDatepicker]="dateEndPicker" formControlName="dateEnd">
+          <input matInput [matDatepicker]="dateEndPicker" formControlName="dateEnd" placeholder="dd/mm/aaaa">
           <mat-datepicker-toggle matIconSuffix [for]="dateEndPicker"></mat-datepicker-toggle>
           <mat-datepicker #dateEndPicker></mat-datepicker>
         </mat-form-field>
+        <button mat-icon-button matTooltip="Limpar filtros" type="button" (click)="clearFilters()">
+          <mat-icon>clear</mat-icon>
+        </button>
       </form>
     </mat-card-content>
   </mat-card>
@@ -105,13 +108,23 @@
     <div class="table-header">
       <h3>Bills of Lading</h3>
       <div class="export-actions">
-        <button mat-icon-button *appHasPermission="'documentos/bill-of-lading:export'" (click)="exportCSV()" matTooltip="Exportar CSV">
+        <button mat-icon-button *appHasPermission="'documentos/bill-of-lading:export'" (click)="exportCSV()" [disabled]="exporting" matTooltip="Exportar CSV">
           <mat-icon>download</mat-icon>
         </button>
-        <button mat-icon-button *appHasPermission="'documentos/bill-of-lading:export'" (click)="exportPDF()" matTooltip="Exportar PDF">
+        <button mat-icon-button *appHasPermission="'documentos/bill-of-lading:export'" (click)="exportPDF()" [disabled]="exporting" matTooltip="Exportar PDF">
           <mat-icon>picture_as_pdf</mat-icon>
         </button>
       </div>
+    </div>
+    <mat-progress-bar *ngIf="isLoading || exporting" mode="indeterminate"></mat-progress-bar>
+    <div class="state-box" *ngIf="isLoading && dataSource.data.length === 0">Carregando Bills of Lading...</div>
+    <div class="state-box state-error" *ngIf="loadError">
+      <mat-icon>error_outline</mat-icon> {{ loadError }}
+      <button mat-button type="button" (click)="loadData()">Tentar novamente</button>
+    </div>
+    <div class="state-box" *ngIf="!isLoading && !loadError && dataSource.data.length === 0">
+      <mat-icon>inbox</mat-icon>
+      {{ hasFilters ? 'Nenhum BL encontrado com os filtros aplicados.' : 'Nenhum BL cadastrado.' }}
     </div>
     <mat-card-content>
       <table mat-table [dataSource]="dataSource" matSort class="full-width-table">
@@ -159,19 +172,19 @@
 
         <ng-container matColumnDef="containers">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Containers</th>
-          <td mat-cell *matCellDef="let row">{{ row.containers.length }}</td>
+          <td mat-cell *matCellDef="let row">{{ row.containers?.length ?? 0 }}</td>
         </ng-container>
 
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
           <td mat-cell *matCellDef="let row">
-            <span class="status-badge" [ngClass]="row.status">{{ getStatusLabel(row.status) }}</span>
+            <span class="status-badge" [ngClass]="row.status">{{ getStatusLabel(row) }}</span>
           </td>
         </ng-container>
 
         <ng-container matColumnDef="issueDate">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Data Emissão</th>
-          <td mat-cell *matCellDef="let row">{{ row.issueDate | date:'dd/MM/yyyy' }}</td>
+          <td mat-cell *matCellDef="let row">{{ fmtDate(row.issueDate) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
@@ -181,7 +194,7 @@
               <button mat-icon-button matTooltip="Ver detalhes" (click)="$event.stopPropagation(); viewDetails(row)">
                 <mat-icon>visibility</mat-icon>
               </button>
-              <button mat-icon-button matTooltip="Editar" (click)="$event.stopPropagation(); editBL(row)">
+              <button mat-icon-button matTooltip="Editar" [disabled]="!canEdit(row)" (click)="$event.stopPropagation(); editBL(row)">
                 <mat-icon>edit</mat-icon>
               </button>
             </div>

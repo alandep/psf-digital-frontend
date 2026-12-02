@@ -214,10 +214,54 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               "required": ["reference", "totalGrossWeightKg", "totalNetWeightKg", "lines"]
             }""";
 
+    /** docKind do OCR de Bill of Lading. */
+    public static final String DOC_KIND_BL = "BILL_OF_LADING";
+
+    /** Schema do {@code BillOfLadingDto}: todos os campos anulaveis. */
+    private static final String BL_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "blNumber": { "type": "string", "nullable": true },
+                "type": { "type": "string", "nullable": true },
+                "shipper": { "type": "string", "nullable": true },
+                "consignee": { "type": "string", "nullable": true },
+                "notifyParty": { "type": "string", "nullable": true },
+                "vessel": { "type": "string", "nullable": true },
+                "voyage": { "type": "string", "nullable": true },
+                "portLoading": { "type": "string", "nullable": true },
+                "portDischarge": { "type": "string", "nullable": true },
+                "placeDelivery": { "type": "string", "nullable": true },
+                "containers": { "type": "array", "nullable": true, "items": { "type": "string" } },
+                "description": { "type": "string", "nullable": true },
+                "grossWeightKg": { "type": "number", "nullable": true },
+                "measurementM3": { "type": "number", "nullable": true },
+                "freightTerms": { "type": "string", "nullable": true },
+                "issueDate": { "type": "string", "nullable": true },
+                "shippedOnBoard": { "type": "string", "nullable": true },
+                "observations": { "type": "string", "nullable": true }
+              }
+            }""";
+
     @Override
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_BL)) {
+            return new AiPromptSpec(
+                    "Você extrai dados de um Bill of Lading (conhecimento de embarque marítimo) digitalizado. "
+                            + "Extraia SOMENTE o que está escrito no documento. NÃO invente, deduza nem complete "
+                            + "valores ausentes: use null para o que não constar ou estiver ilegível. Datas em ISO "
+                            + "(yyyy-MM-dd). Containers exatamente no formato lido (ex.: MSKU1234567), um por item "
+                            + "da lista. Peso bruto em kg e medição em m³, com ponto decimal. type deve ser OBL "
+                            + "(Original Bill of Lading), SWB (Sea Waybill), TBL (Telex Release) ou null. "
+                            + "freightTerms deve ser PREPAID, COLLECT ou null.",
+                    "Extraia os dados do Bill of Lading anexado (número, tipo, shipper, consignee, notify party, "
+                            + "navio, viagem, portos, containers, carga, peso, medição, frete e datas). "
+                            + "Campos ausentes devem ser null:\n" + safeInput,
+                    BL_RESPONSE_SCHEMA,
+                    version + "-bl");
+        }
         if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_PACK)) {
             return new AiPromptSpec(
                     "Você extrai dados de um Packing List (romaneio de embarque) digitalizado. "

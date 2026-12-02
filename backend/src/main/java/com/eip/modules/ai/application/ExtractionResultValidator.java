@@ -141,6 +141,19 @@ public class ExtractionResultValidator {
         return dto;
     }
 
+    /** Valida a extracao de Bill of Lading (todos os campos opcionais; docKind conhecido pelo chamador). */
+    public com.eip.modules.ai.application.extraction.BillOfLadingDto validateBillOfLading(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de BL invalida: resposta vazia");
+        }
+        try {
+            return objectMapper.readValue(json, com.eip.modules.ai.application.extraction.BillOfLadingDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de BL invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
+
     /**
      * Best-effort shape check: the JSON parses into an object that carries an
      * {@code "invoiceNumber"} field. Anything else is treated as non-invoice.

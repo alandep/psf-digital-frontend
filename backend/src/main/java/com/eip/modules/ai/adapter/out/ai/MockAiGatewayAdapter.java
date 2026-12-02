@@ -52,6 +52,15 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
                     + "\"quantity\":1000,\"unit\":\"KG\",\"value\":4500,\"netWeightKg\":1000,"
                     + "\"grossWeightKg\":1020,\"lot\":\"L-001\"}]}";
 
+    /** Resposta canônica para docKind BILL_OF_LADING (2 containers ISO 6346 válidos). */
+    private static final String MOCK_BL_JSON = "{\"blNumber\":\"MSCU1234567\",\"type\":\"OBL\","
+            + "\"shipper\":\"Exportadora Brasil Ltda\",\"consignee\":\"Global Imports Inc\","
+            + "\"notifyParty\":\"Global Imports Inc\",\"vessel\":\"MSC Aurora\",\"voyage\":\"123E\","
+            + "\"portLoading\":\"Santos\",\"portDischarge\":\"Hamburgo\",\"placeDelivery\":\"Hamburgo\","
+            + "\"containers\":[\"CSQU3054383\",\"MSKU9070323\"],\"description\":\"Cafe verde em graos\","
+            + "\"grossWeightKg\":40800,\"measurementM3\":66,\"freightTerms\":\"PREPAID\","
+            + "\"issueDate\":\"2026-11-20\",\"shippedOnBoard\":\"2026-11-19\",\"observations\":null}";
+
     /** Resposta canônica para docKind PACKING_LIST. */
     private static final String MOCK_PACK_JSON = "{\"reference\":\"PL-2026-0001\",\"totalGrossWeightKg\":1020,"
             + "\"totalNetWeightKg\":1000,\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,"
@@ -88,7 +97,8 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
                                   AiPromptSpec prompt, StorageRef storageRef) {
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
-        String output = input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
+        String output = input.contains("docKind=BILL_OF_LADING") ? MOCK_BL_JSON
+                : input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
                 : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON
                 : input.contains("docKind=PACKING_LIST") ? MOCK_PACK_JSON : MOCK_INVOICE_JSON;
         long outputTokens = Math.max(1, output.length());

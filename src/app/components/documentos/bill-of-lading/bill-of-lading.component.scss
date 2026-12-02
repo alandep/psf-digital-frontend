@@ -305,3 +305,16 @@ $teal: #009688;
     grid-template-columns: 1fr;
   }
 }
+
+.state-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: #616161;
+
+  &.state-error {
+    color: #d32f2f;
+  }
+}

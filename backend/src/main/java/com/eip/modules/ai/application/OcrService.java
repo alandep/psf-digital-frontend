@@ -116,6 +116,12 @@ public class OcrService implements OcrExtractionUseCase {
                 extraction = cert;
                 completenessScore = certCompletenessScore(cert);
                 discrepancies = detectCertDiscrepancies(cert);
+            } else if (DefaultAiPromptRegistry.DOC_KIND_BL.equals(cmd.docKind())) {
+                com.eip.modules.ai.application.extraction.BillOfLadingDto bl =
+                        extractionValidator.validateBillOfLading(result.output());
+                extraction = bl;
+                completenessScore = blCompletenessScore(bl);
+                discrepancies = detectBlDiscrepancies(bl);
             } else if (DefaultAiPromptRegistry.DOC_KIND_PACK.equals(cmd.docKind())) {
                 com.eip.modules.ai.application.extraction.PackingListDto pack =
                         extractionValidator.validatePackingList(result.output());
@@ -287,6 +293,44 @@ public class OcrService implements OcrExtractionUseCase {
                 + "\",\"inputUnits\":" + result.inputUnits()
                 + ",\"outputUnits\":" + result.outputUnits()
                 + ",\"ocrPages\":" + result.ocrPages() + "}";
+    }
+
+    /** Completude do BL: numero, shipper, consignee, navio, portos, peso bruto e emissao (pesos iguais). */
+    static int blCompletenessScore(com.eip.modules.ai.application.extraction.BillOfLadingDto d) {
+        String[] f = {d.blNumber(), d.shipper(), d.consignee(), d.vessel(), d.portLoading(), d.portDischarge(),
+                d.grossWeightKg() == null ? null : "x", d.issueDate()};
+        int filled = 0;
+        for (String s : f) {
+            if (s != null && !s.isBlank()) {
+                filled++;
+            }
+        }
+        return Math.round(100f * filled / f.length);
+    }
+
+    /** Divergencias do BL: containers fora do padrao ISO 6346, embarque a bordo apos a emissao, peso &lt;= 0. */
+    static List<String> detectBlDiscrepancies(com.eip.modules.ai.application.extraction.BillOfLadingDto d) {
+        List<String> out = new java.util.ArrayList<>();
+        if (d.containers() != null) {
+            for (String c : d.containers()) {
+                String n = c == null ? "" : c.replaceAll("[\\s\\-.]", "").toUpperCase();
+                if (!n.matches("[A-Z]{4}\\d{7}")) {
+                    out.add("Container \"" + c + "\" fora do padrão ISO 6346 (4 letras + 7 dígitos).");
+                }
+            }
+        }
+        try {
+            if (d.issueDate() != null && d.shippedOnBoard() != null
+                    && java.time.LocalDate.parse(d.shippedOnBoard()).isAfter(java.time.LocalDate.parse(d.issueDate()))) {
+                out.add("Embarque a bordo posterior à data de emissão.");
+            }
+        } catch (java.time.format.DateTimeParseException e) {
+            out.add("Datas do BL ilegíveis ou fora do formato ISO.");
+        }
+        if (d.grossWeightKg() != null && d.grossWeightKg().signum() <= 0) {
+            out.add("Peso bruto menor ou igual a zero.");
+        }
+        return out;
     }
 
     /** Completude do certificado: numero, tipo, orgao, emissao, validade e produto (pesos iguais). */
