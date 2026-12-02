@@ -1,4 +1,4 @@
-<!-- Main Container -->
+﻿<!-- Main Container -->
 <div class="re-container">
 
   <!-- Loading Bar -->
@@ -33,7 +33,7 @@
           <mat-icon>receipt_long</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.totalREs || 0 }}</div>
+          <div class="kpi-value">{{ metrics?.total || 0 }}</div>
           <div class="kpi-label">Total REs</div>
         </div>
       </mat-card-content>
@@ -45,7 +45,7 @@
           <mat-icon>download_done</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.importedCount || 0 }}</div>
+          <div class="kpi-value">{{ metrics?.importados || 0 }}</div>
           <div class="kpi-label">Importados</div>
         </div>
       </mat-card-content>
@@ -57,7 +57,7 @@
           <mat-icon>swap_horiz</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.convertedCount || 0 }}</div>
+          <div class="kpi-value">{{ metrics?.convertidos || 0 }}</div>
           <div class="kpi-label">Convertidos</div>
         </div>
       </mat-card-content>
@@ -69,7 +69,7 @@
           <mat-icon>hourglass_top</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.pendingCount || 0 }}</div>
+          <div class="kpi-value">{{ metrics?.pendentes || 0 }}</div>
           <div class="kpi-label">Pendentes</div>
         </div>
       </mat-card-content>
@@ -81,7 +81,7 @@
           <mat-icon>insights</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.avgMigrationScore || 0 }}%</div>
+          <div class="kpi-value">{{ metrics?.scoreMigracaoMedio || 0 }}%</div>
           <div class="kpi-label">Score Migração Médio</div>
         </div>
       </mat-card-content>
@@ -105,7 +105,7 @@
           <!-- Exporter Filter -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Exportador</mat-label>
-            <mat-select formControlName="exporterName">
+            <mat-select formControlName="exportador">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let e of exporters" [value]="e">{{ e }}</mat-option>
             </mat-select>
@@ -114,16 +114,16 @@
           <!-- Country Filter -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>País Destino</mat-label>
-            <mat-select formControlName="destinationCountry">
+            <mat-select formControlName="pais">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let c of countries" [value]="c">{{ c }}</mat-option>
+              <mat-option *ngFor="let c of paises" [value]="c.value">{{ labelOf(c) }}</mat-option>
             </mat-select>
           </mat-form-field>
 
           <!-- Product Filter -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Produto</mat-label>
-            <mat-select formControlName="productName">
+            <mat-select formControlName="produto">
               <mat-option value="">Todos</mat-option>
               <mat-option *ngFor="let p of productsList" [value]="p">{{ p }}</mat-option>
             </mat-select>
@@ -134,7 +134,7 @@
           <!-- Date Start -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Data Início</mat-label>
-            <input matInput [matDatepicker]="dateStart" formControlName="dateStart">
+            <input matInput [matDatepicker]="dateStart" formControlName="inicio">
             <mat-datepicker-toggle matIconSuffix [for]="dateStart"></mat-datepicker-toggle>
             <mat-datepicker #dateStart></mat-datepicker>
           </mat-form-field>
@@ -142,7 +142,7 @@
           <!-- Date End -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Data Fim</mat-label>
-            <input matInput [matDatepicker]="dateEnd" formControlName="dateEnd">
+            <input matInput [matDatepicker]="dateEnd" formControlName="fim">
             <mat-datepicker-toggle matIconSuffix [for]="dateEnd"></mat-datepicker-toggle>
             <mat-datepicker #dateEnd></mat-datepicker>
           </mat-form-field>
@@ -150,10 +150,10 @@
           <!-- Linked DUE Filter -->
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Vinculação DU-E</mat-label>
-            <mat-select formControlName="linkedDue">
+            <mat-select formControlName="vinculoDue">
               <mat-option value="">Todos</mat-option>
-              <mat-option value="COM_DUE">Com DU-E vinculada</mat-option>
-              <mat-option value="SEM_DUE">Sem DU-E vinculada</mat-option>
+              <mat-option value="COM">Com DU-E vinculada</mat-option>
+              <mat-option value="SEM">Sem DU-E vinculada</mat-option>
             </mat-select>
           </mat-form-field>
 
@@ -173,12 +173,12 @@
     <div class="grid-toolbar">
       <h2>Registros de Exportação</h2>
       <div class="grid-actions">
-        <span class="results-count">{{ filteredRegistros.length }} registros encontrados</span>
+        <span class="results-count">{{ registros.length }} registros encontrados</span>
       </div>
     </div>
 
     <div class="table-container">
-      <table mat-table [dataSource]="filteredRegistros" class="re-table">
+      <table mat-table [dataSource]="registros" class="re-table">
 
         <!-- RE Number Column -->
         <ng-container matColumnDef="reNumber">
@@ -204,12 +204,6 @@
         <ng-container matColumnDef="destinationCountry">
           <th mat-header-cell *matHeaderCellDef>Destino</th>
           <td mat-cell *matCellDef="let re">{{ re.destinationCountry }}</td>
-        </ng-container>
-
-        <!-- Product Column -->
-        <ng-container matColumnDef="productName">
-          <th mat-header-cell *matHeaderCellDef>Produto</th>
-          <td mat-cell *matCellDef="let re">{{ re.productName }}</td>
         </ng-container>
 
         <!-- Status Column -->
@@ -280,7 +274,12 @@
     </div>
 
     <!-- Empty State -->
-    <div class="empty-state" *ngIf="filteredRegistros.length === 0 && !isLoading">
+    <div class="empty-state" *ngIf="loadError && !isLoading" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>{{ loadError }}</p>
+      <button mat-stroked-button color="primary" (click)="loadREs()">Tentar novamente</button>
+    </div>
+    <div class="empty-state" *ngIf="registros.length === 0 && !isLoading && !loadError">
       <mat-icon>search_off</mat-icon>
       <p>Nenhum registro de exportação encontrado com os filtros aplicados</p>
       <button mat-stroked-button color="primary" (click)="clearFilters()">Limpar Filtros</button>
@@ -288,3 +287,4 @@
   </mat-card>
 
 </div>
+

@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import com.eip.modules.ai.application.extraction.CommercialInvoiceDto;
+import com.eip.modules.ai.application.extraction.RegistroExportacaoDto;
 import com.eip.platform.error.BusinessRuleException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -72,6 +73,37 @@ public class ExtractionResultValidator {
             throw new BusinessRuleException(
                     "Extracao de invoice invalida: " + details);
         }
+    }
+
+    /**
+     * Valida a extração de um Registro de Exportação. O docKind é conhecido pelo
+     * chamador, então o JSON é sempre interpretado como RE (campos ausentes são
+     * permitidos; números negativos e JSON inválido são rejeitados).
+     *
+     * @return o DTO validado
+     * @throws BusinessRuleException quando o JSON é inválido ou viola as restrições
+     */
+    public RegistroExportacaoDto validateRegistroExportacao(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de RE invalida: resposta vazia");
+        }
+        RegistroExportacaoDto dto;
+        try {
+            dto = objectMapper.readValue(json, RegistroExportacaoDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException(
+                    "Extracao de RE invalida: JSON nao pode ser interpretado ("
+                            + ex.getOriginalMessage() + ")");
+        }
+        Set<ConstraintViolation<RegistroExportacaoDto>> violations = validator.validate(dto);
+        if (!violations.isEmpty()) {
+            String details = violations.stream()
+                    .map(v -> v.getPropertyPath() + " " + v.getMessage())
+                    .sorted()
+                    .collect(Collectors.joining("; "));
+            throw new BusinessRuleException("Extracao de RE invalida: " + details);
+        }
+        return dto;
     }
 
     /**

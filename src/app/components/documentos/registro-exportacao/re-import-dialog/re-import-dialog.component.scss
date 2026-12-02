@@ -1,0 +1,17 @@
+.import-body { min-width: min(920px, 85vw); max-height: 75vh; }
+.tab-pad { padding: 16px 4px; display: block; }
+.hint { color: #5f6b7a; margin: 0 0 12px; }
+.upload-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.file-name { font-weight: 500; }
+.error-text { color: #c62828; }
+.ok-list { list-style: none; padding: 0; margin: 8px 0; }
+.ok-list li { display: flex; align-items: center; gap: 6px; color: #2e7d32; }
+.table-scroll { overflow-x: auto; }
+.err-table { width: 100%; border-collapse: collapse; }
+.err-table th, .err-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e0e0e0; }
+fieldset { border: 1px solid #e0e4ea; border-radius: 8px; margin: 0 0 16px; padding: 8px 16px 12px; }
+legend { font-weight: 600; padding: 0 8px; color: #2c4a7c; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.item-card { border: 1px dashed #c9d1dc; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }

@@ -127,10 +127,61 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               "required": ["incoterm", "origin", "destination", "product", "quantity", "unit"]
             }""";
 
+    /** docKind do OCR de Registro de Exportação (RE legado). */
+    public static final String DOC_KIND_RE = "REGISTRO_EXPORTACAO";
+
+    /** Schema do {@code RegistroExportacaoDto}: todos os campos anuláveis, nada obrigatório. */
+    private static final String RE_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "reNumber": { "type": "string", "nullable": true },
+                "originalDate": { "type": "string", "nullable": true },
+                "exporterName": { "type": "string", "nullable": true },
+                "exporterCnpj": { "type": "string", "nullable": true },
+                "clientName": { "type": "string", "nullable": true },
+                "destinationCountry": { "type": "string", "nullable": true },
+                "incoterm": { "type": "string", "nullable": true },
+                "portOrigin": { "type": "string", "nullable": true },
+                "transportMode": { "type": "string", "nullable": true },
+                "operationNature": { "type": "string", "nullable": true },
+                "currency": { "type": "string", "nullable": true },
+                "totalValue": { "type": "number", "nullable": true },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "productName": { "type": "string", "nullable": true },
+                      "ncm": { "type": "string", "nullable": true },
+                      "quantity": { "type": "number", "nullable": true },
+                      "unit": { "type": "string", "nullable": true },
+                      "value": { "type": "number", "nullable": true },
+                      "netWeightKg": { "type": "number", "nullable": true },
+                      "grossWeightKg": { "type": "number", "nullable": true },
+                      "lot": { "type": "string", "nullable": true }
+                    }
+                  }
+                }
+              }
+            }""";
+
     @Override
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_RE)) {
+            return new AiPromptSpec(
+                    "Voc\u00ea extrai dados de um Registro de Exporta\u00e7\u00e3o (RE) legado digitalizado. "
+                            + "Extraia SOMENTE o que est\u00e1 escrito no documento. N\u00c3O invente, "
+                            + "deduza nem complete valores ausentes: use null para qualquer campo "
+                            + "que n\u00e3o conste ou esteja ileg\u00edvel. Datas em ISO (yyyy-MM-dd); "
+                            + "CNPJ apenas com d\u00edgitos; pa\u00eds por nome ou c\u00f3digo ISO conforme o documento.",
+                    "Extraia os dados do Registro de Exporta\u00e7\u00e3o anexado (cabe\u00e7alho e itens). "
+                            + "Campos ausentes devem ser null:\n" + safeInput,
+                    RE_RESPONSE_SCHEMA,
+                    version + "-re");
+        }
         return switch (task) {
             case NCM_CLASSIFICATION -> new AiPromptSpec(
                     "Você é um classificador fiscal. Classifique o produto na NCM e devolva "

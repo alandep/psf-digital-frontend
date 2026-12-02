@@ -1,114 +1,86 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+﻿import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Router } from '@angular/router';
+import { Subject, takeUntil, debounceTime } from 'rxjs';
 
-// Angular Material Components
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatSortModule } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatBadgeModule } from '@angular/material/badge';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 
-// Services and Types
-import { RegistroExportacaoMockService } from '../../../../services/registroExportacaoMockService';
-import {
-  RegistroExportacao, REStatus,
-  REFilters, REMetrics
-} from '../../../../types/registro-exportacao';
+import { RE_SERVICE } from '../../../services/re/re-service.token';
+import { REFERENCIAS_SERVICE } from '../../../services/referencias/referencias-service.token';
+import { RefOption, refLabel } from '../../../services/referencias/referencias.types';
+import { apiErrorMessage } from '../../../services/finance/finance-utils';
+import { REFilters, REMetrics, REOptions, REStatus, REStatusOption, RegistroExportacao } from '../../../../types/registro-exportacao';
 import { ReDetailDialogComponent, ReDetailDialogData } from './re-detail-dialog/re-detail-dialog.component';
+import { ReImportDialogComponent } from './re-import-dialog/re-import-dialog.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import { isoDate, saveBlob } from '../due/due-utils';
+import { reScoreColor, reStatusColor, reStatusIcon } from './re-utils';
 
 @Component({
   selector: 'app-registro-exportacao',
   standalone: true,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatBadgeModule,
-    MatTabsModule,
-    MatListModule,
-    MatMenuModule,
-    MatSnackBarModule,
-    MatProgressSpinnerModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatDividerModule,
-    MatDialogModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
+    CommonModule, ReactiveFormsModule, MatCardModule, MatButtonModule, MatIconModule, MatTableModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatMenuModule, MatSnackBarModule,
+    MatProgressBarModule, MatTooltipModule, MatDialogModule, MatDatepickerModule, MatNativeDateModule,
     HasPermissionDirective,
   ],
   templateUrl: './registro-exportacao.component.html',
   styleUrls: ['./registro-exportacao.component.scss']
 })
 export class RegistroExportacaoComponent implements OnInit, OnDestroy {
+  private readonly reService = inject(RE_SERVICE);
+  private readonly refs = inject(REFERENCIAS_SERVICE);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
 
-  // Services
-  private reService = inject(RegistroExportacaoMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
-
-  // Data State
   registros: RegistroExportacao[] = [];
-  filteredRegistros: RegistroExportacao[] = [];
   selectedRE: RegistroExportacao | null = null;
   metrics: REMetrics | null = null;
-
-  // UI State
   isLoading = false;
+  busyId: string | null = null;
+  loadError = '';
 
-  // Forms
   filterForm!: FormGroup;
+  labelOf = refLabel;
 
-  // Table Configuration
   displayedColumns = [
     'reNumber', 'exporterName', 'clientName', 'destinationCountry',
-    'productName', 'status', 'migrationScore', 'linkedDueNumber', 'actions'
+    'status', 'migrationScore', 'linkedDueNumber', 'actions'
   ];
 
-  // Filter Options
   exporters: string[] = [];
-  countries: string[] = [];
-  statuses: { value: REStatus; label: string }[] = [];
   productsList: string[] = [];
+  paises: RefOption[] = [];
+  statuses: REStatusOption[] = [];
 
-  private destroy$ = new Subject<void>();
+  private readonly destroy$ = new Subject<void>();
 
   ngOnInit(): void {
-    this.initializeForms();
+    this.filterForm = this.formBuilder.group({
+      q: [''], status: [''], exportador: [''], pais: [''], produto: [''],
+      inicio: [null as Date | null], fim: [null as Date | null], vinculoDue: [''],
+    });
     this.loadFilterOptions();
     this.loadREs();
     this.loadMetrics();
-    this.setupFilterSubscription();
+    this.filterForm.valueChanges.pipe(debounceTime(300), takeUntil(this.destroy$)).subscribe(() => this.loadREs());
   }
 
   ngOnDestroy(): void {
@@ -116,170 +88,146 @@ export class RegistroExportacaoComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  // ================================
-  // INITIALIZATION
-  // ================================
+  // ---------- Carga ----------
 
-  private initializeForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      status: [''],
-      exporterName: [''],
-      destinationCountry: [''],
-      productName: [''],
-      dateStart: [null],
-      dateEnd: [null],
-      linkedDue: [''],
+  private loadFilterOptions(): void {
+    this.reService.opcoes().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (o: REOptions) => {
+        this.exporters = o.exportadores ?? [];
+        this.productsList = o.produtos ?? [];
+        this.statuses = o.status ?? [];
+      },
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar opções dos filtros'), 'error')
+    });
+    this.refs.paises().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (p) => (this.paises = p),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar países'), 'error')
     });
   }
 
-  private loadFilterOptions(): void {
-    this.exporters = this.reService.getExporters();
-    this.countries = this.reService.getCountries();
-    this.statuses = this.reService.getStatuses();
-    this.productsList = this.reService.getProducts_list();
+  currentFilters(): REFilters {
+    const v = this.filterForm.value;
+    return {
+      q: v.q, status: v.status, exportador: v.exportador, pais: v.pais, produto: v.produto,
+      inicio: isoDate(v.inicio), fim: isoDate(v.fim), vinculoDue: v.vinculoDue
+    };
   }
-
-  private setupFilterSubscription(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        takeUntil(this.destroy$)
-      )
-      .subscribe(() => {
-        this.applyFilters();
-      });
-  }
-
-  // ================================
-  // DATA LOADING
-  // ================================
 
   loadREs(): void {
     this.isLoading = true;
-    this.reService.getREs()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (registros) => {
-          this.registros = registros;
-          this.filteredRegistros = registros;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.showMessage('Erro ao carregar Registros de Exportação', 'error');
-          this.isLoading = false;
-        }
-      });
+    this.loadError = '';
+    this.reService.listar(this.currentFilters()).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (registros) => { this.registros = registros ?? []; this.isLoading = false; },
+      error: (err) => {
+        this.loadError = apiErrorMessage(err, 'Erro ao carregar Registros de Exportação');
+        this.isLoading = false;
+      }
+    });
   }
 
   loadMetrics(): void {
-    this.reService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (metrics) => { this.metrics = metrics; },
-        error: () => {}
-      });
+    this.reService.metricas().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (m) => (this.metrics = m),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar métricas'), 'error')
+    });
   }
 
-  applyFilters(): void {
-    const filters: REFilters = this.filterForm.value;
-    this.isLoading = true;
-    this.reService.getREs(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (registros) => {
-          this.filteredRegistros = registros;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.showMessage('Erro ao aplicar filtros', 'error');
-          this.isLoading = false;
-        }
-      });
+  private refreshAll(): void {
+    this.loadREs();
+    this.loadMetrics();
   }
 
   clearFilters(): void {
-    this.filterForm.reset();
-    this.loadREs();
+    this.filterForm.reset({ q: '', status: '', exportador: '', pais: '', produto: '', inicio: null, fim: null, vinculoDue: '' });
   }
 
-  // ================================
-  // RE SELECTION & ACTIONS
-  // ================================
+  // ---------- Ações ----------
 
   selectRE(re: RegistroExportacao): void {
     this.selectedRE = re;
-    const dialogRef = this.dialog.open(ReDetailDialogComponent, {
-      width: '1050px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      autoFocus: false,
+    this.dialog.open(ReDetailDialogComponent, {
+      width: '1050px', maxWidth: '95vw', maxHeight: '90vh', autoFocus: false,
       panelClass: 're-detail-dialog-panel',
       data: { re, statuses: this.statuses } as ReDetailDialogData,
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((result) => {
+      this.selectedRE = null;
+      if (result === 'refresh') this.refreshAll();
     });
-
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result) => {
-        this.selectedRE = null;
-        if (result === 'refresh') {
-          this.loadREs();
-          this.loadMetrics();
-        }
-      });
   }
 
   importRE(): void {
-    this.reService.importRE({})
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (re) => {
-          this.showMessage(`RE ${re.reNumber} importado com sucesso`, 'success');
-          this.loadREs();
-          this.loadMetrics();
-        },
-        error: () => this.showMessage('Erro ao importar RE', 'error')
+    this.dialog.open(ReImportDialogComponent, { maxWidth: '95vw', maxHeight: '92vh', autoFocus: false })
+      .afterClosed().pipe(takeUntil(this.destroy$)).subscribe((r) => {
+        if (r === 'refresh') this.refreshAll();
       });
   }
 
+  canValidate(re: RegistroExportacao): boolean {
+    return re.status !== 'CONVERTIDO' && re.status !== 'ARQUIVADO';
+  }
+
+  canConvert(re: RegistroExportacao): boolean {
+    return re.status === 'VALIDADO' && !re.linkedDueId;
+  }
+
+  canArchive(re: RegistroExportacao): boolean {
+    return re.status !== 'ARQUIVADO';
+  }
+
+  validar(re: RegistroExportacao): void {
+    this.busyId = re.id;
+    this.reService.validar(re.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (r) => {
+        this.busyId = null;
+        this.showMessage(`RE ${r.reNumber}: ${r.statusLabel || r.status}`, r.status === 'DIVERGENTE' ? 'info' : 'success');
+        this.refreshAll();
+      },
+      error: (err) => { this.busyId = null; this.showMessage(apiErrorMessage(err, 'Erro ao validar o RE'), 'error'); }
+    });
+  }
+
+  converter(re: RegistroExportacao): void {
+    this.busyId = re.id;
+    this.reService.converter(re.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (res) => {
+        this.busyId = null;
+        this.refreshAll();
+        this.snackBar.open(`DU-E ${res.dueNumber} criada como rascunho`, 'Abrir DU-E', { duration: 10000 })
+          .onAction().pipe(takeUntil(this.destroy$))
+          .subscribe(() => this.router.navigate(['/home-logged/documentos/due']));
+      },
+      error: (err) => { this.busyId = null; this.showMessage(apiErrorMessage(err, 'Erro ao converter para DU-E'), 'error'); }
+    });
+  }
+
+  arquivar(re: RegistroExportacao): void {
+    if (!window.confirm(`Arquivar o RE ${re.reNumber}? Um RE arquivado não pode mais ser editado.`)) return;
+    this.busyId = re.id;
+    this.reService.arquivar(re.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: () => { this.busyId = null; this.showMessage('RE arquivado', 'success'); this.refreshAll(); },
+      error: (err) => { this.busyId = null; this.showMessage(apiErrorMessage(err, 'Erro ao arquivar o RE'), 'error'); }
+    });
+  }
+
+  pdf(re: RegistroExportacao): void {
+    this.reService.pdf(re.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => saveBlob(d.blob, d.filename),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao baixar o PDF'), 'error')
+    });
+  }
+
   exportPDF(): void {
-    this.showMessage('Exportando relatório PDF...', 'info');
+    this.reService.relatorioPdf(this.currentFilters()).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => saveBlob(d.blob, d.filename),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao gerar o relatório PDF'), 'error')
+    });
   }
 
-  // ================================
-  // UTILITY METHODS (grid presentation)
-  // ================================
+  // ---------- Apresentação ----------
 
-  getStatusColor(status: REStatus): string {
-    switch (status) {
-      case 'CONVERTIDO': return 'green';
-      case 'VALIDADO': return 'blue';
-      case 'IMPORTADO': return 'purple';
-      case 'PENDENTE': return 'orange';
-      case 'DIVERGENTE': return 'red';
-      case 'ARQUIVADO': return 'grey';
-      default: return 'grey';
-    }
-  }
-
-  getStatusIcon(status: REStatus): string {
-    switch (status) {
-      case 'CONVERTIDO': return 'check_circle';
-      case 'VALIDADO': return 'verified';
-      case 'IMPORTADO': return 'download_done';
-      case 'PENDENTE': return 'hourglass_top';
-      case 'DIVERGENTE': return 'warning';
-      case 'ARQUIVADO': return 'archive';
-      default: return 'circle';
-    }
-  }
-
-  getScoreColor(score: number): string {
-    if (score >= 80) return 'green';
-    if (score >= 60) return 'yellow';
-    return 'red';
-  }
+  getStatusColor(status: REStatus): string { return reStatusColor(status); }
+  getStatusIcon(status: REStatus): string { return reStatusIcon(status); }
+  getScoreColor(score: number | null | undefined): string { return reScoreColor(score); }
 
   private showMessage(message: string, type: 'success' | 'error' | 'info' = 'info'): void {
     this.snackBar.open(message, 'Fechar', {
@@ -288,3 +236,5 @@ export class RegistroExportacaoComponent implements OnInit, OnDestroy {
     });
   }
 }
+
+

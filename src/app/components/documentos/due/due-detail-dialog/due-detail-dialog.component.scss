@@ -662,6 +662,21 @@ $grey: #9e9e9e;
   }
 }
 
+// === FORM EDIÇÃO (Partes / Logística / Valores) ===
+.form-group-title {
+  margin: 12px 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #555;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 20px;
+}
+@media (max-width: 1024px) { .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+
 // === RESPONSIVE ===
 @media (max-width: 1200px) {
   .detail-grid {

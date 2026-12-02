@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.eip.modules.ai.application.extraction.CommercialInvoiceDto;
 import com.eip.modules.ai.application.extraction.InvoiceLineDto;
+import com.eip.modules.ai.application.extraction.RegistroExportacaoDto;
 import com.eip.modules.ai.domain.model.AiExecutionPolicy;
 import com.eip.modules.ai.domain.model.AiLedgerEntry;
 import com.eip.modules.ai.domain.model.AiModel;
@@ -106,13 +107,24 @@ public class OcrService implements OcrExtractionUseCase {
 
             // A extração é validada ANTES de qualquer persistência: uma invoice
             // inválida lança erro aqui (→ 422), reusando o validador existente.
-            extractionValidator.validateInvoice(result.output());
+            Object extraction;
+            int completenessScore;
+            List<String> discrepancies;
+            if (DefaultAiPromptRegistry.DOC_KIND_RE.equals(cmd.docKind())) {
+                RegistroExportacaoDto re = extractionValidator.validateRegistroExportacao(result.output());
+                extraction = re;
+                completenessScore = reCompletenessScore(re);
+                discrepancies = detectReDiscrepancies(re);
+            } else {
+                extractionValidator.validateInvoice(result.output());
+                CommercialInvoiceDto invoice = parseInvoice(result.output());
+                extraction = invoice;
+                completenessScore = completenessScore(invoice);
+                discrepancies = detectDiscrepancies(invoice);
+            }
+            boolean needsReview = completenessScore < REVIEW_THRESHOLD;
 
             // Desserializa a extração para compor a view e calcular a completude.
-            CommercialInvoiceDto extraction = parseInvoice(result.output());
-            int completenessScore = completenessScore(extraction);
-            boolean needsReview = completenessScore < REVIEW_THRESHOLD;
-            List<String> discrepancies = detectDiscrepancies(extraction);
 
             // FinOps: provider_cost é calculado aqui, na camada de aplicação, a
             // partir da fonte de preços versionada — nunca no adapter Vertex.
@@ -200,6 +212,60 @@ public class OcrService implements OcrExtractionUseCase {
             discrepancies.add("Valor total diverge da soma das linhas.");
         }
         return discrepancies;
+    }
+
+    /** Completude do RE: 8 campos-chave de cabecalho + itens com NCM e quantidade. */
+    static int reCompletenessScore(RegistroExportacaoDto dto) {
+        int total = 9;
+        int present = 0;
+        for (String s : new String[] {dto.reNumber(), dto.exporterName(), dto.exporterCnpj(),
+                dto.destinationCountry(), dto.incoterm(), dto.portOrigin(), dto.currency()}) {
+            if (s != null && !s.isBlank()) {
+                present++;
+            }
+        }
+        if (dto.totalValue() != null) {
+            present++;
+        }
+        if (dto.lines() != null && !dto.lines().isEmpty()) {
+            present++;
+        }
+        return present * 100 / total;
+    }
+
+    /** Divergencias do RE: sem itens, itens sem NCM/quantidade e soma dos itens vs total. */
+    static List<String> detectReDiscrepancies(RegistroExportacaoDto dto) {
+        List<String> out = new ArrayList<>();
+        if (dto.lines() == null || dto.lines().isEmpty()) {
+            out.add("Documento sem linhas de itens.");
+            return out;
+        }
+        BigDecimal sum = BigDecimal.ZERO;
+        boolean allValues = true;
+        int i = 0;
+        for (RegistroExportacaoDto.Line l : dto.lines()) {
+            i++;
+            if (l.ncm() == null || l.ncm().isBlank()) {
+                out.add("Item " + i + " sem NCM.");
+            }
+            if (l.quantity() == null) {
+                out.add("Item " + i + " sem quantidade.");
+            }
+            if (l.value() == null) {
+                allValues = false;
+            } else {
+                sum = sum.add(l.value());
+            }
+            if (l.netWeightKg() != null && l.grossWeightKg() != null
+                    && l.netWeightKg().compareTo(l.grossWeightKg()) > 0) {
+                out.add("Item " + i + " com peso liquido maior que o bruto.");
+            }
+        }
+        if (allValues && dto.totalValue() != null
+                && dto.totalValue().subtract(sum).abs().compareTo(AMOUNT_TOLERANCE) > 0) {
+            out.add("Valor total diverge da soma das linhas.");
+        }
+        return out;
     }
 
     private static String usagePayload(AiTask task, AiResult result) {

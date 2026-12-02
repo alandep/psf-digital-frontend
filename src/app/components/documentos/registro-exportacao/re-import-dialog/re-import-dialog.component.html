@@ -1,0 +1,170 @@
+<h2 mat-dialog-title>Importar RE</h2>
+<mat-dialog-content class="import-body">
+  <mat-tab-group animationDuration="150ms">
+    <mat-tab label="Importar arquivo">
+      <div class="tab-pad">
+        <p class="hint">
+          Envie o arquivo do ERP (CSV, XLSX ou JSON) ou o documento digitalizado do RE (PDF, PNG ou JPEG), até 15 MB.
+          Documentos passam por OCR.
+        </p>
+        <div class="upload-row">
+          <input #fileInput type="file" hidden accept=".csv,.xlsx,.json,.pdf,.png,.jpg,.jpeg"
+                 (change)="onFileSelected($event)">
+          <button mat-raised-button color="primary" type="button" (click)="fileInput.click()" [disabled]="uploading">
+            <mat-icon>upload_file</mat-icon> Selecionar arquivo
+          </button>
+          <button mat-stroked-button type="button" (click)="downloadModelo()" [disabled]="downloadingModelo">
+            <mat-icon>download</mat-icon> Baixar modelo CSV
+          </button>
+          @if (fileName) { <span class="file-name">{{ fileName }}</span> }
+        </div>
+        @if (uploading) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+        @if (uploadError) { <p class="error-text" role="alert">{{ uploadError }}</p> }
+
+        @if (result) {
+          <section class="result" aria-live="polite">
+            <p>
+              <strong>{{ result.importados.length }}</strong> RE(s) importado(s) e
+              <strong>{{ result.erros.length }}</strong> linha(s) com erro.
+            </p>
+            @if (result.importados.length) {
+              <ul class="ok-list">
+                @for (r of result.importados; track r.id) {
+                  <li><mat-icon>check_circle</mat-icon> {{ r.reNumber }} — {{ r.exporterName }}</li>
+                }
+              </ul>
+            }
+            @if (result.erros.length) {
+              <div class="table-scroll">
+                <table class="err-table">
+                  <thead><tr><th scope="col">Linha</th><th scope="col">Mensagem</th></tr></thead>
+                  <tbody>
+                    @for (e of result.erros; track $index) {
+                      <tr><td>{{ e.linha ?? '-' }}</td><td>{{ e.mensagem }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Cadastro manual">
+      <form [formGroup]="form" class="tab-pad" (ngSubmit)="saveManual()">
+        <fieldset>
+          <legend>Identificação</legend>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Número do RE</mat-label>
+              <input matInput formControlName="reNumber" maxlength="30">
+              <mat-hint>Opcional</mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Data original</mat-label>
+              <input matInput type="date" formControlName="originalDate">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Natureza da operação</mat-label>
+              <input matInput formControlName="operationNature" maxlength="80">
+            </mat-form-field>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Partes</legend>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Exportador</mat-label>
+              <input matInput formControlName="exporterName" required maxlength="120">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>CNPJ do exportador</mat-label>
+              <input matInput appMask="cnpj" inputmode="numeric" formControlName="exporterCnpj" required>
+              @if (form.controls['exporterCnpj'].hasError('cnpj')) { <mat-error>CNPJ inválido</mat-error> }
+            </mat-form-field>
+            <app-ref-autocomplete label="Cliente (importador)" formControlName="clientName" [required]="true"
+                                  [options]="clientes" [loading]="loadingRefs"></app-ref-autocomplete>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Logística</legend>
+          <div class="grid">
+            <app-ref-autocomplete label="País destino" formControlName="destinationCountry" [required]="true"
+                                  [options]="paises" [loading]="loadingRefs"></app-ref-autocomplete>
+            <app-ref-autocomplete label="Porto de origem" formControlName="portOrigin" [required]="true"
+                                  [options]="portos" [loading]="loadingRefs"></app-ref-autocomplete>
+            <app-ref-select label="Incoterm" formControlName="incoterm" [required]="true" [options]="incoterms"></app-ref-select>
+            <app-ref-select label="Modal de transporte" formControlName="transportMode" [required]="true" [options]="modais"></app-ref-select>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Valores</legend>
+          <div class="grid">
+            <app-ref-select label="Moeda" formControlName="currency" [required]="true" [options]="moedas"></app-ref-select>
+            <mat-form-field appearance="outline">
+              <mat-label>Valor total</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="totalValue" required>
+            </mat-form-field>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Itens</legend>
+          <div formArrayName="itens">
+            @for (item of itens.controls; track item; let i = $index) {
+              <div class="item-card" [formGroupName]="i">
+                <div class="grid">
+                  <app-ref-autocomplete label="Produto" formControlName="productName" [required]="true"
+                                        [options]="produtos" [loading]="loadingRefs"></app-ref-autocomplete>
+                  <mat-form-field appearance="outline">
+                    <mat-label>NCM</mat-label>
+                    <input matInput formControlName="ncm" maxlength="8" inputmode="numeric" required>
+                    @if (item.get('ncm')?.hasError('pattern')) { <mat-error>NCM deve ter 8 dígitos</mat-error> }
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Quantidade</mat-label>
+                    <input matInput type="number" min="0" step="0.001" formControlName="quantity" required>
+                  </mat-form-field>
+                  <app-ref-select label="Unidade" formControlName="unit" [required]="true" [options]="unidades"></app-ref-select>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Valor</mat-label>
+                    <input matInput type="number" min="0" step="0.01" formControlName="value" required>
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Peso líquido (kg)</mat-label>
+                    <input matInput type="number" min="0" step="0.001" formControlName="netWeightKg">
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Peso bruto (kg)</mat-label>
+                    <input matInput type="number" min="0" step="0.001" formControlName="grossWeightKg">
+                  </mat-form-field>
+                  <mat-form-field appearance="outline">
+                    <mat-label>Lote</mat-label>
+                    <input matInput formControlName="lot" maxlength="40">
+                  </mat-form-field>
+                </div>
+                <button mat-button color="warn" type="button" (click)="removeItem(i)" [disabled]="itens.length === 1">
+                  <mat-icon>delete</mat-icon> Remover item
+                </button>
+              </div>
+            }
+          </div>
+          <button mat-stroked-button type="button" (click)="addItem()"><mat-icon>add</mat-icon> Adicionar item</button>
+        </fieldset>
+
+        @if (saveError) { <p class="error-text" role="alert">{{ saveError }}</p> }
+        @if (saving) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+      </form>
+    </mat-tab>
+  </mat-tab-group>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="close()">{{ changed ? 'Concluir' : 'Cancelar' }}</button>
+  <button mat-raised-button color="primary" type="button" (click)="saveManual()" [disabled]="saving">
+    <mat-icon>save</mat-icon> Salvar RE manual
+  </button>
+</mat-dialog-actions>

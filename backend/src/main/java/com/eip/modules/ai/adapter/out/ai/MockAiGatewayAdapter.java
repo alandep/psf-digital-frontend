@@ -36,6 +36,17 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
             "{\"invoiceNumber\":\"INV-2024-0001\",\"totalAmount\":4500,\"currency\":\"USD\","
                     + "\"incoterm\":\"FOB\",\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,\"unitPrice\":4.5}]}";
 
+    /** Resposta canônica para docKind REGISTRO_EXPORTACAO (RE legado). */
+    private static final String MOCK_RE_JSON =
+            "{\"reNumber\":\"25/0012345-001\",\"originalDate\":\"2025-03-14\","
+                    + "\"exporterName\":\"Exportadora Demo Ltda\",\"exporterCnpj\":\"11222333000181\","
+                    + "\"clientName\":\"Demo Trading Co\",\"destinationCountry\":\"CN\","
+                    + "\"incoterm\":\"FOB\",\"portOrigin\":\"BRSSZ\",\"transportMode\":\"MARITIMO\","
+                    + "\"operationNature\":\"Venda\",\"currency\":\"USD\",\"totalValue\":4500,"
+                    + "\"lines\":[{\"productName\":\"Cafe verde em graos\",\"ncm\":\"09011110\","
+                    + "\"quantity\":1000,\"unit\":\"KG\",\"value\":4500,\"netWeightKg\":1000,"
+                    + "\"grossWeightKg\":1020,\"lot\":\"L-001\"}]}";
+
     @Override
     public AiResult run(AiModel model, AiRequest request, AiExecutionPolicy policy, AiPromptSpec prompt) {
         String input = request.input() != null ? request.input() : "";
@@ -67,7 +78,7 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
                                   AiPromptSpec prompt, StorageRef storageRef) {
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
-        String output = MOCK_INVOICE_JSON;
+        String output = input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON : MOCK_INVOICE_JSON;
         long outputTokens = Math.max(1, output.length());
         return AiResult.of(output, model.provider(), model.model(), 2 /* ocrPages */,
                 promptTokens, outputTokens, 0, promptTokens + outputTokens, "STOP", 0);

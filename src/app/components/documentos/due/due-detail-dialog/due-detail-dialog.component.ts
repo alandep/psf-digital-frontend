@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 
@@ -24,6 +24,12 @@ import {
 } from '../../../../../types/due';
 import { dueScoreColor, dueStatusColor, dueStatusIcon, saveBlob } from '../due-utils';
 import { HasPermissionDirective } from '../../../../directives/has-permission.directive';
+import { REFERENCIAS_SERVICE } from '../../../../services/referencias/referencias-service.token';
+import { RefOption } from '../../../../services/referencias/referencias.types';
+import { cnpjValidator } from '../../../../shared/validators/br-document.validators';
+import { InputMaskDirective } from '../../../../shared/directives/input-mask.directive';
+import { RefAutocompleteComponent } from '../../../../shared/components/ref-autocomplete/ref-autocomplete.component';
+import { RefSelectComponent } from '../../../../shared/components/ref-autocomplete/ref-select.component';
 
 export interface DueDetailDialogData {
   due: DUE;
@@ -60,6 +66,7 @@ const DOC_STATUS_LABEL: Record<string, string> = {
     MatDialogModule, MatButtonModule, MatIconModule, MatTabsModule, MatTooltipModule,
     MatSnackBarModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatCheckboxModule,
     MatProgressBarModule, HasPermissionDirective,
+    InputMaskDirective, RefAutocompleteComponent, RefSelectComponent,
   ],
   templateUrl: './due-detail-dialog.component.html',
   styleUrls: ['./due-detail-dialog.component.scss']
@@ -70,6 +77,7 @@ export class DueDetailDialogComponent implements OnInit, OnDestroy {
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly refs = inject(REFERENCIAS_SERVICE);
   private readonly data = inject<DueDetailDialogData>(MAT_DIALOG_DATA);
   private readonly destroy$ = new Subject<void>();
 
@@ -128,11 +136,54 @@ export class DueDetailDialogComponent implements OnInit, OnDestroy {
     { key: 'currency', label: 'Moeda' }, { key: 'totalValue', label: 'Valor total', type: 'number' },
   ];
 
+  // Cadastros de referência (combos)
+  loadingRefs = true;
+  paises: RefOption[] = [];
+  clientes: RefOption[] = [];
+  portosOrigem: RefOption[] = [];
+  portosDestino: RefOption[] = [];
+  incoterms: RefOption[] = [];
+  modais: RefOption[] = [];
+  moedas: RefOption[] = [];
+  unidades: RefOption[] = [];
+
   productColumns = ['Produto', 'NCM', 'Qtd', 'Unid', 'Preço unit.', 'Valor total', 'Peso líq. (kg)', 'Peso bruto (kg)'];
 
   ngOnInit(): void {
     this.buildForm();
+    this.loadRefs();
     this.loadAll();
+  }
+
+  /** Porto: o valor gravado é o nome (formato já usado pela DU-E); o código UN/LOCODE aparece no rótulo. */
+  private static byName(l: RefOption[]): RefOption[] {
+    return l.map((p) => ({ value: p.nome, nome: p.nome, codigo: p.codigo }));
+  }
+
+  private loadRefs(): void {
+    const fail = (err: unknown) =>
+      this.snackBar.open(apiErrorMessage(err, 'Erro ao carregar cadastros de referência'), 'Fechar', { duration: 5000 });
+    const load = (o: import('rxjs').Observable<RefOption[]>, set: (v: RefOption[]) => void) =>
+      o.pipe(takeUntil(this.destroy$)).subscribe({ next: set, error: fail });
+    load(this.refs.paises(), (v) => { this.paises = v; this.loadDestinoPorts(); });
+    load(this.refs.portos('ORIGEM'), (v) => (this.portosOrigem = DueDetailDialogComponent.byName(v)));
+    load(this.refs.importadores(), (v) => (this.clientes = v));
+    load(this.refs.incoterms(), (v) => (this.incoterms = v));
+    load(this.refs.modais(), (v) => (this.modais = v));
+    load(this.refs.unidades(), (v) => (this.unidades = v));
+    load(this.refs.moedas(), (v) => { this.moedas = v; this.loadingRefs = false; });
+    this.form.get('destinationCountry')?.valueChanges.pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.loadDestinoPorts());
+  }
+
+  /** Portos de destino filtrados pelo país escolhido (ISO2), quando houver. */
+  private loadDestinoPorts(): void {
+    const nome = this.form.get('destinationCountry')?.value as string | null;
+    const iso = this.paises.find((p) => p.value === nome)?.codigo ?? undefined;
+    this.refs.portos('DESTINO', iso || undefined).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (v) => (this.portosDestino = DueDetailDialogComponent.byName(v)),
+      error: (err) => this.snackBar.open(apiErrorMessage(err, 'Erro ao carregar portos'), 'Fechar', { duration: 5000 })
+    });
   }
 
   ngOnDestroy(): void {
@@ -145,10 +196,10 @@ export class DueDetailDialogComponent implements OnInit, OnDestroy {
   private buildForm(): void {
     const d = this.due;
     this.form = this.fb.group({
-      exporterName: [d.exporterName], exporterCnpj: [d.exporterCnpj], importerName: [d.importerName],
+      exporterName: [d.exporterName], exporterCnpj: [d.exporterCnpj, [cnpjValidator()]], importerName: [d.importerName],
       destinationCountry: [d.destinationCountry], portOrigin: [d.portOrigin], portDestination: [d.portDestination],
       incoterm: [d.incoterm], transportMode: [d.transportMode], contractNumber: [d.contractNumber],
-      invoiceNumber: [d.invoiceNumber], currency: [d.currency], totalValue: [d.totalValue],
+      invoiceNumber: [d.invoiceNumber], currency: [d.currency], totalValue: [d.totalValue, [Validators.min(0)]],
     });
   }
 
@@ -251,6 +302,8 @@ export class DueDetailDialogComponent implements OnInit, OnDestroy {
       linkedLots: [], netWeightKg: 0, grossWeightKg: 0
     }];
   }
+
+  unidadeConhecida(u: string): boolean { return this.unidades.some((o) => o.value === u); }
 
   removeProduct(i: number): void {
     this.products = this.products.filter((_, idx) => idx !== i);

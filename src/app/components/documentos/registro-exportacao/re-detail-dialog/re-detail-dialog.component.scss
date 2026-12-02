@@ -572,3 +572,25 @@ $grey: #9e9e9e;
     padding: 16px;
   }
 }
+
+.hero-light { color: white; border-color: rgba(255, 255, 255, 0.6); }
+.error-text { color: #c62828; margin: 0 0 12px; }
+.inline-alert {
+  display: flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 16px;
+  border-radius: 8px; background: #fff3e0; color: #e65100;
+  span { flex: 1; }
+}
+.info-grid, .edit-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 20px;
+}
+.info-item { display: flex; flex-direction: column; gap: 2px; }
+.info-label { font-size: 0.75rem; color: #777; }
+.info-value { font-size: 0.95rem; color: #222; word-break: break-word; }
+.validate-action { gap: 8px; }
+.credit-note { font-size: 0.8rem; color: #777; }
+.insights-meta {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  font-size: 0.8rem; color: #777;
+}
+@media (max-width: 1024px) { .info-grid, .edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .info-grid, .edit-grid { grid-template-columns: 1fr; } }
