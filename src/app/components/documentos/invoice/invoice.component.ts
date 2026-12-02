@@ -1,117 +1,89 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Observable, Subject, takeUntil, debounceTime } from 'rxjs';
 
-// Angular Material Components
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatSortModule } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatBadgeModule } from '@angular/material/badge';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 
-// Services and Types
-import { InvoiceMockService } from '../../../../services/invoiceMockService';
+import { INVOICES_SERVICE } from '../../../services/invoices/invoices-service.token';
+import { apiErrorMessage } from '../../../services/finance/finance-utils';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
 import {
-  Invoice,
-  InvoiceStatus,
-  InvoiceFilters,
-  InvoiceMetrics,
+  Invoice, InvoiceDownload, InvoiceFilters, InvoiceMetrics, InvoiceOptions
 } from '../../../../types/invoice';
 import { InvoiceDetailDialogComponent, InvoiceDetailDialogData } from './invoice-detail-dialog/invoice-detail-dialog.component';
+import { InvoiceFormDialogComponent, InvoiceFormDialogData } from './invoice-form-dialog/invoice-form-dialog.component';
+import { InvoiceNewDialogComponent } from './invoice-new-dialog/invoice-new-dialog.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import {
+  fmtMoney, isoDate, podeEditar, saveBlob, scoreColor, statusColor, statusIcon
+} from './invoice-utils';
 
 @Component({
   selector: 'app-invoice',
   standalone: true,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatBadgeModule,
-    MatTabsModule,
-    MatListModule,
-    MatMenuModule,
-    MatSnackBarModule,
-    MatProgressSpinnerModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatDividerModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatDialogModule,
-    HasPermissionDirective,
+    CommonModule, ReactiveFormsModule, MatCardModule, MatButtonModule, MatIconModule, MatTableModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatMenuModule, MatSnackBarModule, MatProgressBarModule,
+    MatTooltipModule, MatDatepickerModule, MatDialogModule, HasPermissionDirective,
   ],
+  providers: PT_BR_DATE_PROVIDERS,
   templateUrl: './invoice.component.html',
   styleUrls: ['./invoice.component.scss']
 })
 export class InvoiceComponent implements OnInit, OnDestroy {
+  private readonly service = inject(INVOICES_SERVICE);
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
 
-  // Services
-  private invoiceService = inject(InvoiceMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
-
-  // Data State
   invoices: Invoice[] = [];
-  filteredInvoices: Invoice[] = [];
   selectedInvoice: Invoice | null = null;
   metrics: InvoiceMetrics | null = null;
+  options: InvoiceOptions | null = null;
 
-  // UI State
   isLoading = false;
+  loadError = '';
+  exporting = false;
 
-  // Forms
   filterForm!: FormGroup;
 
-  // Table Configuration
   displayedColumns = [
     'invoiceNumber', 'buyerName', 'buyerCountry', 'totalValue',
     'currency', 'status', 'completionPercentage', 'aiDocScore', 'actions'
   ];
 
-  // Filter Options
-  statuses: { value: InvoiceStatus; label: string }[] = [];
-  buyers: string[] = [];
-  countries: string[] = [];
-  currencies: string[] = [];
-  ports: string[] = [];
+  statusColor = statusColor;
+  statusIcon = statusIcon;
+  scoreColor = scoreColor;
+  fmtMoney = fmtMoney;
+  podeEditar = podeEditar;
 
   private destroy$ = new Subject<void>();
 
   ngOnInit(): void {
-    this.initializeForms();
-    this.loadFilterOptions();
+    this.filterForm = this.formBuilder.group({
+      q: [''], status: [''], comprador: [''], pais: [''], moeda: [''], porto: [''],
+      inicio: [null as Date | null], fim: [null as Date | null],
+    });
+    this.loadOptions();
     this.loadInvoices();
     this.loadMetrics();
-    this.setupFilterSubscription();
+    this.filterForm.valueChanges
+      .pipe(debounceTime(300), takeUntil(this.destroy$))
+      .subscribe(() => this.loadInvoices());
   }
 
   ngOnDestroy(): void {
@@ -119,187 +91,125 @@ export class InvoiceComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  // ================================
-  // INITIALIZATION
-  // ================================
-
-  private initializeForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      status: [''],
-      buyerName: [''],
-      buyerCountry: [''],
-      currency: [''],
-      portOrigin: [''],
-      dateStart: [null],
-      dateEnd: [null],
+  private loadOptions(): void {
+    this.service.opcoes().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (o) => (this.options = o),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar as opções dos filtros'), 'error')
     });
   }
 
-  private loadFilterOptions(): void {
-    this.statuses = this.invoiceService.getStatuses();
-    this.buyers = this.invoiceService.getBuyers();
-    this.countries = this.invoiceService.getCountries();
-    this.currencies = this.invoiceService.getCurrencies();
-    this.ports = this.invoiceService.getPorts();
+  private currentFilters(): InvoiceFilters {
+    const v = this.filterForm.value;
+    return {
+      q: v.q, status: v.status, comprador: v.comprador, pais: v.pais, moeda: v.moeda, porto: v.porto,
+      inicio: isoDate(v.inicio), fim: isoDate(v.fim)
+    };
   }
 
-  private setupFilterSubscription(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        takeUntil(this.destroy$)
-      )
-      .subscribe(() => {
-        this.applyFilters();
-      });
+  get hasFilters(): boolean {
+    return Object.values(this.currentFilters()).some((x) => !!x);
   }
-
-  // ================================
-  // DATA LOADING
-  // ================================
 
   loadInvoices(): void {
     this.isLoading = true;
-    this.invoiceService.getInvoices()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (invoices) => {
-          this.invoices = invoices;
-          this.filteredInvoices = invoices;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.showMessage('Erro ao carregar invoices', 'error');
-          this.isLoading = false;
-        }
-      });
+    this.loadError = '';
+    this.service.listar(this.currentFilters()).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (list) => { this.invoices = list; this.isLoading = false; },
+      error: (err) => {
+        this.loadError = apiErrorMessage(err, 'Erro ao carregar invoices');
+        this.isLoading = false;
+      }
+    });
   }
 
   loadMetrics(): void {
-    this.invoiceService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (metrics) => { this.metrics = metrics; },
-        error: () => {}
-      });
-  }
-
-  applyFilters(): void {
-    const filters: InvoiceFilters = this.filterForm.value;
-    this.isLoading = true;
-    this.invoiceService.getInvoices(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (invoices) => {
-          this.filteredInvoices = invoices;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.showMessage('Erro ao aplicar filtros', 'error');
-          this.isLoading = false;
-        }
-      });
+    this.service.metricas().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (m) => (this.metrics = m),
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao carregar métricas'), 'error')
+    });
   }
 
   clearFilters(): void {
-    this.filterForm.reset();
-    this.loadInvoices();
+    this.filterForm.reset({ q: '', status: '', comprador: '', pais: '', moeda: '', porto: '' });
   }
 
-  // ================================
-  // INVOICE SELECTION & ACTIONS
-  // ================================
+  private refresh(): void {
+    this.loadInvoices();
+    this.loadMetrics();
+    this.loadOptions();
+  }
 
   selectInvoice(inv: Invoice): void {
     this.selectedInvoice = inv;
-    const dialogRef = this.dialog.open(InvoiceDetailDialogComponent, {
-      width: '1100px',
-      maxWidth: '95vw',
-      maxHeight: '90vh',
-      autoFocus: false,
+    this.dialog.open(InvoiceDetailDialogComponent, {
+      width: '1100px', maxWidth: '95vw', maxHeight: '90vh', autoFocus: false,
       panelClass: 'invoice-detail-dialog-panel',
-      data: { invoice: inv, statuses: this.statuses } as InvoiceDetailDialogData,
+      data: { invoice: inv, options: this.options } as InvoiceDetailDialogData,
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((result) => {
+      this.selectedInvoice = null;
+      if (result === 'refresh') this.refresh();
     });
-
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((result) => {
-        this.selectedInvoice = null;
-        if (result === 'refresh') {
-          this.loadInvoices();
-          this.loadMetrics();
-        }
-      });
   }
 
   createInvoice(): void {
-    this.invoiceService.createInvoice({})
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (inv) => {
-          this.showMessage(`Invoice ${inv.invoiceNumber} criada com sucesso`, 'success');
-          this.loadInvoices();
-          this.loadMetrics();
-        },
-        error: () => this.showMessage('Erro ao criar invoice', 'error')
+    this.dialog.open(InvoiceNewDialogComponent, { autoFocus: false })
+      .afterClosed().pipe(takeUntil(this.destroy$)).subscribe((inv: Invoice | undefined) => {
+        if (!inv) return;
+        this.showMessage(`Invoice ${inv.invoiceNumber} criada`, 'success');
+        this.refresh();
+        this.editInvoice(inv);
       });
   }
 
-  exportPDF(): void {
-    this.showMessage('Exportando relatório PDF...', 'info');
+  editInvoice(inv: Invoice): void {
+    this.dialog.open(InvoiceFormDialogComponent, {
+      width: '1100px', maxWidth: '95vw', maxHeight: '92vh', autoFocus: false,
+      data: { invoice: inv, options: this.options } as InvoiceFormDialogData
+    }).afterClosed().pipe(takeUntil(this.destroy$)).subscribe((r: Invoice | undefined) => {
+      if (r) {
+        this.showMessage(`Invoice ${r.invoiceNumber} salva`, 'success');
+        this.refresh();
+      }
+    });
   }
 
-  exportDOCX(): void {
-    this.showMessage('Exportando relatório DOCX...', 'info');
+  aprovar(inv: Invoice): void {
+    this.service.mudarStatus(inv.id, { status: 'APROVADA' }).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (r) => { this.showMessage(`Invoice ${r.invoiceNumber} aprovada`, 'success'); this.refresh(); },
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao aprovar a invoice'), 'error')
+    });
   }
 
-  // ================================
-  // UTILITY METHODS
-  // ================================
-
-  formatCurrency(value: number, currency: string): string {
-    return `${currency} ${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  duplicar(inv: Invoice): void {
+    this.service.duplicar(inv.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (r) => { this.showMessage(`Invoice ${r.invoiceNumber} criada como cópia`, 'success'); this.refresh(); },
+      error: (err) => this.showMessage(apiErrorMessage(err, 'Erro ao duplicar a invoice'), 'error')
+    });
   }
 
-  getStatusColor(status: InvoiceStatus): string {
-    switch (status) {
-      case 'RASCUNHO': return 'grey';
-      case 'GERADA': return 'blue';
-      case 'EDITADA': return 'orange';
-      case 'VALIDADA': return 'purple';
-      case 'APROVADA': return 'green';
-      case 'ENVIADA': return 'teal';
-      case 'UTILIZADA': return 'indigo';
-      case 'ARQUIVADA': return 'brown';
-      default: return 'grey';
-    }
+  pdf(inv: Invoice): void { this.baixar(this.service.pdf(inv.id), 'Erro ao gerar o PDF'); }
+  docx(inv: Invoice): void { this.baixar(this.service.docx(inv.id), 'Erro ao gerar o DOCX'); }
+
+  exportPDF(): void { this.exportar(this.service.relatorioPdf(this.currentFilters()), 'Erro ao gerar o relatório PDF'); }
+  exportDOCX(): void { this.exportar(this.service.relatorioDocx(this.currentFilters()), 'Erro ao gerar o relatório DOCX'); }
+
+  private baixar(obs: Observable<InvoiceDownload>, msg: string): void {
+    obs.pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => saveBlob(d),
+      error: (err) => this.showMessage(apiErrorMessage(err, msg), 'error')
+    });
   }
 
-  getStatusIcon(status: InvoiceStatus): string {
-    switch (status) {
-      case 'RASCUNHO': return 'edit_note';
-      case 'GERADA': return 'description';
-      case 'EDITADA': return 'edit';
-      case 'VALIDADA': return 'fact_check';
-      case 'APROVADA': return 'check_circle';
-      case 'ENVIADA': return 'send';
-      case 'UTILIZADA': return 'task_alt';
-      case 'ARQUIVADA': return 'archive';
-      default: return 'circle';
-    }
+  private exportar(obs: Observable<InvoiceDownload>, msg: string): void {
+    this.exporting = true;
+    obs.pipe(takeUntil(this.destroy$)).subscribe({
+      next: (d) => { this.exporting = false; saveBlob(d); },
+      error: (err) => { this.exporting = false; this.showMessage(apiErrorMessage(err, msg), 'error'); }
+    });
   }
 
-  getStatusLabel(status: InvoiceStatus): string {
-    const found = this.statuses.find(s => s.value === status);
-    return found ? found.label : status;
-  }
-
-  getScoreColor(score: number): string {
-    if (score >= 80) return 'green';
-    if (score >= 60) return 'yellow';
-    return 'red';
+  statusLabel(inv: Invoice): string {
+    return inv.statusLabel ?? this.options?.status.find((s) => s.value === inv.status)?.label ?? inv.status;
   }
 
   private showMessage(message: string, type: 'success' | 'error' | 'info' = 'info'): void {

@@ -17,6 +17,12 @@ public final class CertViews {
             LocalDate issueDate, LocalDate expiryDate, String exportId, String dueId, String linkedExportId,
             String linkedLoteNumber, String linkedDueNumber, int aiComplianceScore, String rejectionRisk,
             String notes, String renewedFrom, OffsetDateTime createdAt, OffsetDateTime updatedAt, long version) {
+        // Alias com o nome usado pelo frontend.
+        @com.fasterxml.jackson.annotation.JsonProperty("complianceScore")
+        public int complianceScore() {
+            return aiComplianceScore;
+        }
+
     }
 
     /** Corpo de POST/PUT. Nomes enviados sao ignorados quando ha id correspondente. */
@@ -28,6 +34,37 @@ public final class CertViews {
 
     public record CertMetricsView(long totalCertificates, long validCount, long expiredCount, long pendingCount,
             long expiringSoonCount, int avgComplianceScore) {
+        // Aliases com os nomes usados pelo frontend (CertificadoMetrics).
+        @com.fasterxml.jackson.annotation.JsonProperty("total")
+        public long total() {
+            return totalCertificates;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("validos")
+        public long validos() {
+            return validCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("vencidos")
+        public long vencidos() {
+            return expiredCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("pendentes")
+        public long pendentes() {
+            return pendingCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("vencendo30")
+        public long vencendo30() {
+            return expiringSoonCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("scoreMedio")
+        public int scoreMedio() {
+            return avgComplianceScore;
+        }
+
     }
 
     public record Option(String value, String label) {

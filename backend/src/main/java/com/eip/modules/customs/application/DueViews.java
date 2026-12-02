@@ -24,6 +24,17 @@ public final class DueViews {
     public record DueProductView(String id, String dueId, String productName, String ncm, BigDecimal quantity,
             String unit, BigDecimal unitPrice, BigDecimal totalValue, List<String> linkedLots,
             BigDecimal netWeight, BigDecimal grossWeight) {
+        // Aliases usados pelo frontend (DueProduct).
+        @com.fasterxml.jackson.annotation.JsonProperty("netWeightKg")
+        public BigDecimal netWeightKg() {
+            return netWeight;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("grossWeightKg")
+        public BigDecimal grossWeightKg() {
+            return grossWeight;
+        }
+
     }
 
     public record DueAttributeView(String id, String dueId, String ncm, String attributeName,
@@ -49,6 +60,37 @@ public final class DueViews {
 
     public record DueMetricsView(long totalDues, long draftCount, long sentCount, long approvedCount,
             long rejectedCount, int avgComplianceScore) {
+        // Aliases usados pelo frontend (DueMetrics).
+        @com.fasterxml.jackson.annotation.JsonProperty("total")
+        public long total() {
+            return totalDues;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("rascunhos")
+        public long rascunhos() {
+            return draftCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("enviadas")
+        public long enviadas() {
+            return sentCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("aprovadas")
+        public long aprovadas() {
+            return approvedCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("rejeitadas")
+        public long rejeitadas() {
+            return rejectedCount;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("scoreMedio")
+        public int scoreMedio() {
+            return avgComplianceScore;
+        }
+
     }
 
     public record StatusOption(String value, String label) {
@@ -105,7 +147,8 @@ public final class DueViews {
     }
 
     public record ItemCommand(String productName, String ncm, BigDecimal quantity, String unit,
-            BigDecimal unitPrice, BigDecimal totalValue, BigDecimal netWeight, BigDecimal grossWeight,
+            BigDecimal unitPrice, BigDecimal totalValue, @com.fasterxml.jackson.annotation.JsonAlias("netWeightKg") BigDecimal netWeight,
+            @com.fasterxml.jackson.annotation.JsonAlias("grossWeightKg") BigDecimal grossWeight,
             List<String> linkedLots) {
     }
 
