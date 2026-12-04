@@ -9,8 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.eip.modules.logistics.domain.port.in.RegistrosLogisticosUseCase;
 import com.eip.modules.logistics.domain.port.in.RegistrosLogisticosUseCase.NavioView;
-import com.eip.modules.logistics.domain.port.in.RegistrosLogisticosUseCase.PortoView;
-import com.eip.modules.logistics.domain.port.in.RegistrosLogisticosUseCase.TransportadoraView;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,18 +21,6 @@ import lombok.RequiredArgsConstructor;
 public class RegistrosBffController {
 
     private final RegistrosLogisticosUseCase useCase;
-
-    @GetMapping("/portos")
-    @PreAuthorize("@rbac.can('logistica/embarque','view')")
-    public List<PortoView> portos() {
-        return useCase.portos();
-    }
-
-    @GetMapping("/transportadoras")
-    @PreAuthorize("@rbac.can('logistica/embarque','view')")
-    public List<TransportadoraView> transportadoras() {
-        return useCase.transportadoras();
-    }
 
     @GetMapping("/navios")
     @PreAuthorize("@rbac.can('logistica/embarque','view')")

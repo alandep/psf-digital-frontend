@@ -12,8 +12,6 @@ import {
   AiModelRouteView,
   NcmClassifyRequest,
   NcmClassificationResult,
-  TransportSimRequest,
-  TransportSimResult,
   NlCreateRequest,
   ExportDraft,
   OcrRequest,
@@ -173,19 +171,6 @@ export class AiMockAdapter implements IAiService {
       ]
     };
     return of(result).pipe(delay(600));
-  }
-
-  // Simulação de transporte (Req 15): recomendação determinística para a rota.
-  simularTransporte(_req: TransportSimRequest): Observable<TransportSimResult> {
-    const result: TransportSimResult = {
-      carrier: 'Transportadora Mock',
-      modal: 'Rodoviário',
-      route: 'Rondonópolis → Santos',
-      rationale: 'Melhor custo/prazo para a rota.',
-      estimatedTransitDays: 4,
-      estimatedCost: 12500
-    };
-    return of(result).pipe(delay(700));
   }
 
   // Criação por linguagem natural (Req 16): rascunho determinístico derivado

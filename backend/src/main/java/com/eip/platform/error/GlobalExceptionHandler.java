@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +36,12 @@ public class GlobalExceptionHandler {
                 .toList();
         ApiError body = ApiError.of("VALIDATION_ERROR",
                 "Falha de validacao dos dados enviados", correlationId(), fieldErrors);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        ApiError body = ApiError.of("MALFORMED_REQUEST", "Corpo da requisicao invalido.", correlationId());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 

@@ -1,10 +1,9 @@
-import { Component, OnInit, Inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
-
-// Angular Material imports
-import { MatCardModule } from '@angular/material/card';
+import { AbstractControl, FormArray, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,859 +12,330 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatGridListModule } from '@angular/material/grid-list';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTableModule } from '@angular/material/table';
 
 import { LOGISTICS_SERVICE } from '../../../../services/logistics/logistics-service.token';
-import { ILogisticsService } from '../../../../services/logistics/logistics-service.interface';
-import { Embarque, Container, Rota, PortoInfo } from '../../../../../types/embarque';
+import { embarqueErrorMessage } from '../../../../services/logistics/logistics-http.service';
+import { LogisticsRegistrosHttpService, NavioRegistro } from '../../../../services/logistics/logistics-registros-http.service';
+import { ReferenciasHttpService } from '../../../../services/referencias/referencias-http.service';
+import { RefOption } from '../../../../services/referencias/referencias.types';
+import { BILLS_OF_LADING_SERVICE } from '../../../../services/bills-of-lading/bills-of-lading-service.token';
+import { AuthProfileService } from '../../../../../services/authProfileService';
+import { HasPermissionDirective } from '../../../../directives/has-permission.directive';
+import { RefAutocompleteComponent } from '../../../../shared/components/ref-autocomplete/ref-autocomplete.component';
+import { RefSelectComponent } from '../../../../shared/components/ref-autocomplete/ref-select.component';
+import { PT_BR_DATE_PROVIDERS } from '../../../../shared/date/pt-br-date-adapter';
+import { isoToBrText } from '../../../../shared/date/date-utils';
+import { Embarque, EmbarqueFinanceiroConvertido, ShipmentStatus } from '../../../../../types/embarque';
+import { EmbarqueDocumentacaoTabComponent } from '../tabs/embarque-documentacao-tab.component';
+import { EmbarqueIaTabComponent } from '../tabs/embarque-ia-tab.component';
+import { EmbarqueAuditoriaTabComponent } from '../tabs/embarque-auditoria-tab.component';
+import {
+  MODAIS, STATUS_EMBARQUE_LABEL, STATUS_TRACKING_LABEL, TIPOS_CONTAINER, TIPOS_FRETE, TRANSICOES, UNIDADES,
+  abaDoCampo, buildContainerGroup, buildEmbarqueForm, fieldPath, formatMoney, numOrNull, patchEmbarque,
+  toEmbarqueInput, toRefOptions
+} from './embarque-form.model';
 
-// Interface para logs de auditoria
-interface AuditLogChange {
-  field: string;
-  old_value: string | null;
-  new_value: string;
-}
-
-interface AuditLog {
-  id: number;
-  action: string;
-  description: string;
-  user: string;
-  user_name: string;
-  timestamp: Date;
-  details: string;
-  ip_address?: string;
-  user_agent?: string;
-  browser_info?: string;
-  changes?: AuditLogChange[];
-}
+type ErroApi = Error & {
+  status?: number; code?: string; correlationId?: string;
+  errors?: { field?: string; message?: string }[];
+};
 
 @Component({
   selector: 'app-embarque-form',
   standalone: true,
   imports: [
-    CommonModule, 
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatTabsModule,
-    MatProgressSpinnerModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatCheckboxModule,
-    MatSlideToggleModule,
-    MatExpansionModule,
-    MatChipsModule,
-    MatDividerModule,
-    MatTooltipModule,
-    MatMenuModule,
-    MatGridListModule,
-    MatProgressBarModule,
-    MatTableModule
+    CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule,
+    MatSelectModule, MatTabsModule, MatProgressSpinnerModule, MatDatepickerModule, MatSnackBarModule,
+    MatTooltipModule, HasPermissionDirective, RefAutocompleteComponent, RefSelectComponent,
+    EmbarqueDocumentacaoTabComponent, EmbarqueIaTabComponent, EmbarqueAuditoriaTabComponent
   ],
+  providers: PT_BR_DATE_PROVIDERS,
   templateUrl: './embarque-form.component.html',
   styleUrls: ['./embarque-form.component.scss']
 })
 export class EmbarqueFormComponent implements OnInit {
-  embarqueForm!: FormGroup;
+  private readonly svc = inject(LOGISTICS_SERVICE);
+  private readonly registros = inject(LogisticsRegistrosHttpService);
+  private readonly refs = inject(ReferenciasHttpService);
+  private readonly bls = inject(BILLS_OF_LADING_SERVICE);
+  private readonly auth = inject(AuthProfileService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly snack = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly form: FormGroup = buildEmbarqueForm();
+  readonly unidades = UNIDADES;
+  readonly modais = MODAIS;
+  readonly tiposFrete = TIPOS_FRETE;
+  readonly tiposContainer = TIPOS_CONTAINER;
+  readonly statusLabel = STATUS_EMBARQUE_LABEL;
+  readonly trackingLabel = STATUS_TRACKING_LABEL;
+
+  embarqueId: string | null = null;
+  embarque: Embarque | null = null;
+  financeiroConvertido: EmbarqueFinanceiroConvertido | null = null;
   loading = false;
   saving = false;
-  embarqueId: string | null = null;
-  isEditing = false;
-  activeTab = 'geral';
-  activeTabIndex = 0; // Para mat-tab-group
-  
-  embarque: Embarque | null = null;
-  rotas: Rota[] = [];
-  portos: PortoInfo[] = [];
-  
-  // Opções para selects
-  unitOptions = ['MT', 'KG', 'TON'];
-  incotermOptions = ['FOB', 'CIF', 'CFR'];
-  transportModeOptions = ['Marítimo', 'Rodoviário', 'Ferroviário'];
-  freightTypeOptions = ['FCL', 'LCL', 'Bulk'];
-  containerTypeOptions = ['20GP', '40HQ', 'Bulk'];
-  statusOptions = ['Planned', 'Booked', 'In Transit', 'Delivered', 'Delayed'];
-  trackingStatusOptions = ['On Time', 'Delayed', 'Risk'];
-  vigiAgroStatusOptions = ['Pending', 'Approved', 'Rejected'];
+  transicionando = false;
+  selectedTab = 0;
+  erroGeral = '';
+  avisoOpcoes = '';
 
-  // Estado das abas - agora usado para referência, mas mat-tab-group gerencia as tabs
-  tabs = [
-    { id: 'geral', label: 'Geral', icon: 'info' },
-    { id: 'transporte', label: 'Transporte', icon: 'local_shipping' },
-    { id: 'containers', label: 'Containers', icon: 'inventory_2' },
-    { id: 'portos', label: 'Portos & Rota', icon: 'public' },
-    { id: 'datas', label: 'Datas & Tracking', icon: 'event' },
-    { id: 'documentacao', label: 'Documentação', icon: 'description' },
-    { id: 'ia', label: 'IA & Automação', icon: 'smart_toy' },
-    { id: 'financeiro', label: 'Financeiro', icon: 'payments' }
-  ];
+  contratos: RefOption[] = [];
+  exportadores: RefOption[] = [];
+  importadores: RefOption[] = [];
+  commodities: RefOption[] = [];
+  portos: RefOption[] = [];
+  navios: RefOption[] = [];
+  transportadoras: RefOption[] = [];
+  billsOfLading: RefOption[] = [];
+  incoterms: RefOption[] = [];
+  moedas: RefOption[] = [];
+  private naviosRegistro: NavioRegistro[] = [];
 
-  constructor(
-    private fb: FormBuilder,
-    private router: Router,
-    private route: ActivatedRoute,
-    @Inject(LOGISTICS_SERVICE) private embarqueService: ILogisticsService
-  ) {
-    this.createForm();
+  get isEditing(): boolean { return !!this.embarqueId; }
+  get containers(): FormArray<FormGroup> { return this.form.get('containers') as FormArray<FormGroup>; }
+  /** Sem permissão de criar/editar a tela fica em leitura. */
+  get somenteLeitura(): boolean {
+    const tela = this.auth.routeToScreenId('logistica/embarque');
+    return !this.auth.can(tela, this.isEditing ? 'edit' : 'create');
+  }
+  get statusEmbarque(): ShipmentStatus { return this.embarque?.shipmentStatus ?? 'PLANEJADO'; }
+  get transicoesPermitidas(): ShipmentStatus[] { return this.isEditing ? TRANSICOES[this.statusEmbarque] : []; }
+  get moedaAtual(): string { return this.form.get('currency')?.value || 'BRL'; }
+
+  get custoTotal(): number {
+    const f = (k: string) => numOrNull(this.form.get(k)?.value) ?? 0;
+    return Math.round((f('freightCost') + f('insuranceCost') + f('portCharges')) * 100) / 100;
   }
 
-  ngOnInit() {
+  ngOnInit(): void {
     this.embarqueId = this.route.snapshot.paramMap.get('id');
-    this.isEditing = !!this.embarqueId;
-    
-    this.loadAuxiliaryData();
-    
-    if (this.isEditing && this.embarqueId) {
-      this.loadEmbarque(this.embarqueId);
-    }
+    this.carregarOpcoes();
+    if (this.embarqueId) this.carregar(this.embarqueId);
+    if (this.somenteLeitura) this.form.disable({ emitEvent: false });
   }
 
-  createForm() {
-    this.embarqueForm = this.fb.group({
-      // ABA 1 - Geral
-      shipment_number: ['', Validators.required],
-      contract_id: ['', Validators.required],
-      exporter_name: ['', Validators.required],
-      importer_name: ['', Validators.required],
-      commodity: ['', Validators.required],
-      quantity: [null, [Validators.required, Validators.min(0)]],
-      unit: ['MT', Validators.required],
-      incoterm: ['FOB', Validators.required],
+  // --- Carga -----------------------------------------------------------------------------
 
-      // ABA 2 - Transporte
-      transport_mode: ['Marítimo', Validators.required],
-      vessel_name: [''],
-      vessel_imo: [''],
-      shipping_company: [''],
-      booking_number: ['', Validators.required],
-      bill_of_lading: [''],
-      freight_type: ['FCL', Validators.required],
-
-      // ABA 3 - Containers
-      containers: this.fb.array([]),
-
-      // ABA 4 - Portos & Rota
-      port_origin: ['', Validators.required],
-      port_destination: ['', Validators.required],
-      transshipment_port: [''],
-      route_description: [''],
-
-      // ABA 5 - Datas & Tracking
-      etd: [''],
-      eta: [''],
-      ata: [''],
-      delay_days: [0],
-      tracking_url: [''],
-
-      // ABA 6 - Documentação Aduaneira
-      due_number: [''],
-      ruc_number: [''],
-      invoice_number: [''],
-      packing_list_number: [''],
-      certificate_phytosanitary: [''],
-      mapa_clearance: [false],
-      vigiagro_status: ['Pending'],
-
-      // ABA 7 - IA & Automação
-      ai_route_suggestion: [''],
-      ai_port_suggestion: [''],
-      ai_eta_prediction: [''],
-      ai_delay_risk_score: [0],
-      ai_cost_optimization: [0],
-      ai_best_shipping_company: [''],
-      ai_auto_tracking: [true],
-      ai_alert_delay: [false],
-      ai_alert_weather: [false],
-      ai_alert_customs: [false],
-      ai_optimize_route: [false],
-      ai_optimize_cost: [false],
-      ai_optimize_carbon: [false],
-      ai_optimize_time: [false],
-      ai_auto_docs: [false],
-      ai_auto_booking: [false],
-      ai_auto_compliance: [false],
-
-      // ABA 8 - Financeiro
-      freight_cost: [0],
-      insurance_cost: [0],
-      port_charges: [0],
-      total_logistic_cost: [0],
-      payment_status: ['pendente'],
-      payment_due_date: [''],
-      amount_paid: [0],
-      initial_budget: [0],
-      actual_cost: [0],
-      budget_variation: [0],
-      gross_revenue: [0],
-      gross_margin: [0],
-      net_profit: [0],
-
-      // Órgãos Governamentais
-      mapa_required: [false],
-      anvisa_required: [false],
-      anvisa_clearance: [false],
-      ibama_required: [false],
-      ibama_clearance: [false],
-
-      // Automação Documentária
-      auto_generate_invoice: [false],
-      auto_submit_siscomex: [false],
-      auto_notify_client: [false],
-
-      // Status
-      shipment_status: ['Planned'],
-      tracking_status: ['On Time']
+  private carregarOpcoes(): void {
+    const lista = <T>(o: Observable<T[]>) =>
+      o.pipe(catchError((e) => { this.avisoOpcoes = 'Não foi possível carregar algumas listas: ' + embarqueErrorMessage(e); return of([] as T[]); }));
+    forkJoin({
+      contratos: lista(this.svc.opcoesContratos()),
+      exportadores: lista(this.svc.opcoesExportadores()),
+      importadores: lista(this.svc.opcoesImportadores()),
+      commodities: lista(this.svc.opcoesCommodities()),
+      portos: lista(this.svc.opcoesPortos()),
+      navios: lista(this.svc.opcoesNavios()),
+      registros: lista(this.registros.navios()),
+      transportadoras: lista(this.svc.opcoesTransportadoras()),
+      bls: lista(this.bls.listar()),
+      incoterms: lista(this.refs.incoterms()),
+      moedas: lista(this.refs.moedas())
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((r) => {
+      this.contratos = toRefOptions(r.contratos);
+      this.exportadores = toRefOptions(r.exportadores);
+      this.importadores = toRefOptions(r.importadores);
+      this.commodities = toRefOptions(r.commodities);
+      this.portos = toRefOptions(r.portos);
+      this.navios = toRefOptions(r.navios);
+      this.naviosRegistro = r.registros;
+      this.transportadoras = toRefOptions(r.transportadoras);
+      this.billsOfLading = r.bls.map((b) => ({ value: b.id, nome: b.blNumber }));
+      this.incoterms = r.incoterms;
+      this.moedas = r.moedas;
+      const navio = this.form.get('vesselId')!.value as string;
+      if (navio && !this.form.get('vesselImo')!.value) this.preencherImo(navio);
     });
-
-    // Adicionar pelo menos um container
-    this.addContainer();
+    this.form.get('vesselId')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((id: string) => this.preencherImo(id));
   }
 
-  loadAuxiliaryData() {
-    this.embarqueService.getRotas().subscribe((rotas: Rota[]) => {
-      this.rotas = rotas;
-    });
-
-    this.embarqueService.getPortos().subscribe((portos: PortoInfo[]) => {
-      this.portos = portos;
-    });
+  private preencherImo(vesselId: string): void {
+    const n = this.naviosRegistro.find((x) => x.id === vesselId);
+    this.form.get('vesselImo')!.setValue(n?.imo ?? '', { emitEvent: false });
   }
 
-  loadEmbarque(id: string) {
+  private carregar(id: string): void {
     this.loading = true;
-    this.embarqueService.getEmbarqueById(id).subscribe({
-      next: (embarque: Embarque | undefined) => {
-        if (embarque) {
-          this.embarque = embarque;
-          this.populateForm(embarque);
-        } else {
-          this.router.navigate(['/home-logged/logistica/embarque']);
-        }
+    this.svc.getEmbarqueById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (e) => {
+        this.embarque = e;
+        patchEmbarque(this.form, e);
+        if (e.vesselImo === undefined && e.vesselId) this.preencherImo(e.vesselId);
+        if (this.somenteLeitura) this.form.disable({ emitEvent: false });
         this.loading = false;
+        this.carregarFinanceiro(id);
       },
-      error: (error: any) => {
-        console.error('Erro ao carregar embarque:', error);
-        this.router.navigate(['/home-logged/logistica/embarque']);
-        this.loading = false;
-      }
+      error: (e) => { this.loading = false; this.erroGeral = embarqueErrorMessage(e); }
     });
   }
 
-  populateForm(embarque: Embarque) {
-    // Remover containers existentes
-    while (this.containersArray.length !== 0) {
-      this.containersArray.removeAt(0);
-    }
-
-    // Adicionar containers do embarque
-    if (embarque.containers && embarque.containers.length > 0) {
-      embarque.containers.forEach((container: Container) => {
-        this.addContainer(container);
-      });
-    } else {
-      this.addContainer();
-    }
-
-    // Preencher o formulário (exceto containers que já foram tratados)
-    const formData = { ...embarque };
-    delete formData.containers;
-    
-    this.embarqueForm.patchValue(formData);
-  }
-
-  get containersArray(): FormArray {
-    return this.embarqueForm.get('containers') as FormArray;
-  }
-
-  addContainer(container?: Container) {
-    const containerForm = this.fb.group({
-      container_number: [container?.container_number || '', Validators.required],
-      container_type: [container?.container_type || '40HQ', Validators.required],
-      seal_number: [container?.seal_number || ''],
-      tare_weight: [container?.tare_weight || 0],
-      gross_weight: [container?.gross_weight || 0],
-      net_weight: [container?.net_weight || 0],
-      stuffing_date: [container?.stuffing_date ? new Date(container.stuffing_date).toISOString().split('T')[0] : '']
-    });
-
-    this.containersArray.push(containerForm);
-  }
-
-  removeContainer(index: number) {
-    this.containersArray.removeAt(index);
-  }
-
-  onTabChange(tabId: string) {
-    this.activeTab = tabId;
-  }
-
-  onPortOriginChange() {
-    const origem = this.embarqueForm.get('port_origin')?.value;
-    const destino = this.embarqueForm.get('port_destination')?.value;
-    
-    if (origem && destino) {
-      this.generateAIRouteSuggestion(origem, destino);
-    }
-  }
-
-  onPortDestinationChange() {
-    const origem = this.embarqueForm.get('port_origin')?.value;
-    const destino = this.embarqueForm.get('port_destination')?.value;
-    
-    if (origem && destino) {
-      this.generateAIRouteSuggestion(origem, destino);
-    }
-  }
-
-  generateAIRouteSuggestion(origem: string, destino: string) {
-    const commodity = this.embarqueForm.get('commodity')?.value || 'Geral';
-    
-    this.embarqueService.getAIRouteSuggestion(origem, destino, commodity).subscribe({
-      next: (suggestion: any) => {
-        this.embarqueForm.patchValue({
-          ai_route_suggestion: suggestion.rota_recomendada,
-          ai_eta_prediction: new Date(Date.now() + suggestion.tempo_estimado * 24 * 60 * 60 * 1000),
-          ai_delay_risk_score: suggestion.risco_atraso,
-          ai_cost_optimization: suggestion.economia_estimada
-        });
-      },
-      error: (error: any) => {
-        console.error('Erro ao obter sugestão de rota IA:', error);
-      }
+  private carregarFinanceiro(id: string): void {
+    this.svc.getFinanceiro(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (f) => (this.financeiroConvertido = f),
+      error: () => (this.financeiroConvertido = null)
     });
   }
 
-  calculateTotalLogisticCost() {
-    const freight = this.embarqueForm.get('freight_cost')?.value || 0;
-    const insurance = this.embarqueForm.get('insurance_cost')?.value || 0;
-    const port = this.embarqueForm.get('port_charges')?.value || 0;
-    
-    const total = freight + insurance + port;
-    this.embarqueForm.patchValue({ total_logistic_cost: total });
+  // --- Containers ------------------------------------------------------------------------
+
+  adicionarContainer(): void {
+    this.containers.push(buildContainerGroup());
+    this.form.markAsDirty();
   }
 
-  async generateDocuments() {
-    if (!this.embarqueId) return;
-    
-    try {
-      const documents = await this.embarqueService.generateDocuments(this.embarqueId).toPromise();
-      console.log('Documentos gerados:', documents);
-      // TODO: Mostrar documentos gerados em modal ou nova aba
-    } catch (error) {
-      console.error('Erro ao gerar documentos:', error);
-    }
+  removerContainer(i: number): void {
+    this.containers.removeAt(i);
+    this.form.markAsDirty();
   }
 
-  onSubmit() {
-    // Primeiro, verificar se o formulário é válido
-    if (this.embarqueForm.invalid) {
-      this.markFormGroupTouched(this.embarqueForm);
-      this.showFormValidationErrors();
-      return;
-    }
+  // --- Mensagens -------------------------------------------------------------------------
 
-    this.saving = true;
-    const formData = this.embarqueForm.value;
+  ctrl(path: string): AbstractControl | null { return this.form.get(path); }
 
-    // Preparar dados para envio
-    const embarqueData: Partial<Embarque> = {
-      ...formData,
-      container_count: formData.containers?.length || 0
-    };
-
-    const operation = this.isEditing 
-      ? this.embarqueService.updateEmbarque(this.embarqueId!, embarqueData)
-      : this.embarqueService.createEmbarque(embarqueData);
-
-    operation.subscribe({
-      next: (embarque: Embarque) => {
-        this.saving = false;
-        this.router.navigate(['/home-logged/logistica/embarque']);
-      },
-      error: (error: any) => {
-        console.error('Erro ao salvar embarque:', error);
-        this.saving = false;
-      }
-    });
+  mostrarErro(path: string): boolean {
+    const c = this.form.get(path);
+    return !!c && c.invalid && (c.touched || c.dirty);
   }
 
-  // Método para mostrar erros de validação
-  showFormValidationErrors() {
-    console.log('=== VALIDAÇÃO DO FORMULÁRIO ===');
-    console.log('Formulário válido:', this.embarqueForm.valid);
-    console.log('Erros do formulário:', this.embarqueForm.errors);
-    
-    // Verificar cada campo obrigatório
-    const requiredFields = [
-      'shipment_number', 'contract_id', 'exporter_name', 'importer_name',
-      'commodity', 'quantity', 'unit', 'incoterm', 'transport_mode',
-      'booking_number', 'freight_type', 'port_origin', 'port_destination'
-    ];
-
-    const invalidFields: string[] = [];
-    
-    requiredFields.forEach(fieldName => {
-      const field = this.embarqueForm.get(fieldName);
-      if (field && field.invalid) {
-        invalidFields.push(fieldName);
-        console.log(`Campo ${fieldName}: ${field.errors ? JSON.stringify(field.errors) : 'válido'}`);
-      }
-    });
-
-    // Verificar containers (FormArray)
-    const containersArray = this.embarqueForm.get('containers') as FormArray;
-    if (containersArray && containersArray.invalid) {
-      console.log('FormArray containers inválido');
-      containersArray.controls.forEach((control, index) => {
-        if (control.invalid) {
-          console.log(`Container ${index} inválido:`, control.errors);
-          if (control instanceof FormGroup) {
-            Object.keys(control.controls).forEach(controlName => {
-              const containerControl = control.get(controlName);
-              if (containerControl && containerControl.invalid) {
-                console.log(`  - ${controlName}: ${JSON.stringify(containerControl.errors)}`);
-              }
-            });
-          }
-        }
-      });
-    }
-
-    if (invalidFields.length > 0) {
-      console.log('Campos obrigatórios não preenchidos:', invalidFields);
-    }
+  erro(path: string): string {
+    const e = this.form.get(path)?.errors;
+    if (!e) return '';
+    if (e['server']) return String(e['server']);
+    if (e['required']) return 'Campo obrigatório';
+    if (e['positivo']) return 'Informe um valor maior que zero';
+    if (e['min']) return 'O valor não pode ser negativo';
+    if (e['iso6346']) return 'Número inválido (ISO 6346: 4 letras, 7 dígitos e dígito verificador válido)';
+    if (e['brutoDiferente']) return 'O peso bruto deve ser igual a tara + líquido';
+    if (e['matDatepickerParse']) return 'Data inválida (use dd/MM/aaaa)';
+    if (e['antesEtd']) return 'Deve ser igual ou posterior ao ETD';
+    if (e['https']) return 'Informe uma URL https válida';
+    if (e['maxlength']) return `Máximo de ${e['maxlength'].requiredLength} caracteres`;
+    if (e['refInvalid']) return 'Selecione um item da lista';
+    return 'Valor inválido';
   }
 
-  // Método para verificar se o formulário está válido para salvar
-  canSaveForm(): boolean {
-    // Validação básica dos campos obrigatórios
-    const requiredFields = [
-      'shipment_number', 'contract_id', 'exporter_name', 'importer_name',
-      'commodity', 'quantity', 'unit', 'incoterm', 'transport_mode',
-      'booking_number', 'freight_type', 'port_origin', 'port_destination'
-    ];
+  // --- Financeiro ------------------------------------------------------------------------
 
-    // Verificar campos básicos
-    const invalidBasicFields = requiredFields.some(fieldName => {
-      const field = this.embarqueForm.get(fieldName);
-      return field && (field.invalid || !field.value);
-    });
+  money(v: number | null | undefined, moeda?: string | null): string { return formatMoney(v, moeda ?? this.moedaAtual); }
 
-    if (invalidBasicFields) {
-      return false;
-    }
-
-    // Verificar se há pelo menos um container válido
-    const containersArray = this.embarqueForm.get('containers') as FormArray;
-    const hasValidContainer = containersArray && containersArray.length > 0 && 
-      containersArray.controls.some(containerControl => {
-        const containerNumber = containerControl.get('container_number')?.value;
-        const containerType = containerControl.get('container_type')?.value;
-        return containerNumber && containerType;
-      });
-
-    return hasValidContainer;
+  get totalBrl(): string {
+    const f = this.financeiroConvertido;
+    if (!f) return this.isEditing ? 'Sem dados' : 'Disponível após salvar';
+    if (f.totalCostBrl.semDados || f.totalCostBrl.valor == null) return 'Sem dados';
+    return formatMoney(f.totalCostBrl.valor, 'BRL');
   }
 
-  onCancel() {
+  get ptaxInfo(): string {
+    const f = this.financeiroConvertido;
+    if (!f || f.totalCostBrl.semDados) return f?.totalCostBrl.motivo ?? 'Cotação PTAX indisponível';
+    return f.ptaxDate ? `PTAX de ${isoToBrText(f.ptaxDate)}` : '';
+  }
+
+  // --- Ações -----------------------------------------------------------------------------
+
+  cancelar(): void {
     this.router.navigate(['/home-logged/logistica/embarque']);
   }
 
-  private markFormGroupTouched(formGroup: FormGroup | FormArray) {
-    Object.keys(formGroup.controls).forEach(field => {
-      const control = formGroup.get(field);
-      control?.markAsTouched({ onlySelf: true });
-
-      if (control instanceof FormGroup || control instanceof FormArray) {
-        this.markFormGroupTouched(control);
-      }
+  transicionar(destino: ShipmentStatus): void {
+    if (!this.embarqueId || this.transicionando) return;
+    this.transicionando = true;
+    this.erroGeral = '';
+    this.svc.transicionar(this.embarqueId, destino).subscribe({
+      next: (e) => {
+        this.transicionando = false;
+        this.embarque = this.embarque ? { ...this.embarque, shipmentStatus: e.shipmentStatus, version: e.version } : e;
+        this.snack.open(`Status alterado para ${this.statusLabel[e.shipmentStatus]}.`, 'Fechar', { duration: 3500 });
+      },
+      error: (e) => { this.transicionando = false; this.erroGeral = embarqueErrorMessage(e); }
     });
   }
 
-  isFieldInvalid(fieldName: string): boolean {
-    const field = this.embarqueForm.get(fieldName);
-    return !!(field && field.invalid && (field.dirty || field.touched));
-  }
-
-  getFieldError(fieldName: string): string {
-    const field = this.embarqueForm.get(fieldName);
-    if (field && field.errors && (field.dirty || field.touched)) {
-      if (field.errors['required']) return 'Campo obrigatório';
-      if (field.errors['min']) return 'Valor deve ser maior que zero';
-      if (field.errors['email']) return 'Email inválido';
+  salvar(): void {
+    if (this.saving || this.somenteLeitura) return;
+    this.erroGeral = '';
+    this.form.markAllAsTouched();
+    if (this.isEditing && !this.form.get('shipmentNumber')!.value.trim()) {
+      this.form.get('shipmentNumber')!.setErrors({ required: true });
     }
-    return '';
-  }
-
-  // ================================
-  // MÉTODOS MOCK PARA FUNCIONALIDADES AVANÇADAS
-  // ================================
-
-  // Métodos para formatação de data/hora
-  formatDateTime(date?: Date | string): string {
-    if (!date) return 'N/A';
-    const d = new Date(date);
-    return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  }
-
-  // Métodos IA e Automação
-  runAiAnalysis(): void {
-    console.log('Mock: Executando análise completa IA');
-    // TODO: Implementar análise IA completa
-  }
-
-  enableFullAutomation(): void {
-    console.log('Mock: Habilitando automação total');
-    // TODO: Implementar automação total
-  }
-
-  // Métodos Financeiros
-  calculateBudgetVariation(): void {
-    const initial = this.embarqueForm.get('initial_budget')?.value || 0;
-    const actual = this.embarqueForm.get('total_logistic_cost')?.value || 0;
-    const variation = actual - initial;
-    this.embarqueForm.patchValue({ 
-      actual_cost: actual,
-      budget_variation: variation 
+    if (this.form.invalid) {
+      const primeiro = this.primeiroInvalido(this.form, '');
+      if (primeiro) this.selectedTab = abaDoCampo(primeiro);
+      this.erroGeral = 'Corrija os campos destacados antes de salvar.';
+      return;
+    }
+    const input = toEmbarqueInput(this.form, this.isEditing, this.embarque?.version);
+    const req = this.isEditing ? this.svc.updateEmbarque(this.embarqueId!, input) : this.svc.createEmbarque(input);
+    this.saving = true;
+    req.subscribe({
+      next: (e) => {
+        this.saving = false;
+        this.form.markAsPristine();
+        this.snack.open(this.isEditing ? 'Embarque atualizado com sucesso.' : `Embarque ${e.shipmentNumber} criado com sucesso.`,
+          'Fechar', { duration: 3500 });
+        this.router.navigate(['/home-logged/logistica/embarque/detalhes', e.id]);
+      },
+      error: (err) => { this.saving = false; this.tratarErroSalvar(err as ErroApi); }
     });
   }
 
-  getBudgetUsagePercentage(): number {
-    const initial = this.embarqueForm.get('initial_budget')?.value || 1;
-    const actual = this.embarqueForm.get('total_logistic_cost')?.value || 0;
-    return Math.round((actual / initial) * 100);
-  }
-
-  calculateMargins(): void {
-    const revenue = this.embarqueForm.get('gross_revenue')?.value || 0;
-    const cost = this.embarqueForm.get('total_logistic_cost')?.value || 0;
-    const grossMargin = revenue > 0 ? ((revenue - cost) / revenue) * 100 : 0;
-    const netProfit = revenue - cost;
-    
-    this.embarqueForm.patchValue({
-      gross_margin: grossMargin.toFixed(2),
-      net_profit: netProfit
-    });
-  }
-
-  getPercentageOfTotal(field: string): number {
-    const value = this.embarqueForm.get(field)?.value || 0;
-    const total = this.embarqueForm.get('total_logistic_cost')?.value || 1;
-    return (value / total) * 100;
-  }
-
-  isPaymentOverdue(): boolean {
-    const dueDate = this.embarqueForm.get('payment_due_date')?.value;
-    return dueDate ? new Date(dueDate) < new Date() : false;
-  }
-
-  getGrossMargin(): number {
-    return Number(this.embarqueForm.get('gross_margin')?.value) || 0;
-  }
-
-  // Métodos para Documentação e Siscomex
-  getSiscomexStatusColor(statusType: string): string {
-    // Mock implementation
-    const statuses: { [key: string]: string } = {
-      'due_status': 'success',
-      'lpco_status': 'warning'
-    };
-    return statuses[statusType] || 'secondary';
-  }
-
-  checkDueStatus(): void {
-    console.log('Mock: Verificando status DU-E no Siscomex');
-    // TODO: Implementar verificação de status DU-E
-  }
-
-  checkLpcoStatus(): void {
-    console.log('Mock: Verificando status LPCO no Siscomex');
-    // TODO: Implementar verificação de status LPCO
-  }
-
-  getChannelColor(): string {
-    // Mock implementation - retorna cor baseada no canal
-    return 'info';
-  }
-
-  registerOnSiscomex(): void {
-    console.log('Mock: Registrando embarque no Siscomex');
-    // TODO: Implementar registro no Siscomex
-  }
-
-  syncWithSiscomex(): void {
-    console.log('Mock: Sincronizando com Siscomex');
-    // TODO: Implementar sincronização com Siscomex
-  }
-
-  // Métodos para Status de Órgãos
-  getMapaStatusColor(): string {
-    return this.embarqueForm.get('mapa_clearance')?.value ? 'success' : 'warning';
-  }
-
-  getMapaStatus(): string {
-    const required = this.embarqueForm.get('mapa_required')?.value;
-    const cleared = this.embarqueForm.get('mapa_clearance')?.value;
-    
-    if (!required) return 'Não Aplicável';
-    return cleared ? 'Liberado' : 'Pendente';
-  }
-
-  getAnvisaStatusColor(): string {
-    return this.embarqueForm.get('anvisa_clearance')?.value ? 'success' : 'warning';
-  }
-
-  getAnvisaStatus(): string {
-    const required = this.embarqueForm.get('anvisa_required')?.value;
-    const cleared = this.embarqueForm.get('anvisa_clearance')?.value;
-    
-    if (!required) return 'Não Aplicável';
-    return cleared ? 'Liberado' : 'Pendente';
-  }
-
-  getIbamaStatusColor(): string {
-    return this.embarqueForm.get('ibama_clearance')?.value ? 'success' : 'warning';
-  }
-
-  getIbamaStatus(): string {
-    const required = this.embarqueForm.get('ibama_required')?.value;
-    const cleared = this.embarqueForm.get('ibama_clearance')?.value;
-    
-    if (!required) return 'Não Aplicável';
-    return cleared ? 'Liberado' : 'Pendente';
-  }
-
-  // Métodos para Documentos
-  viewDocument(type: string): void {
-    console.log(`Mock: Visualizando documento ${type}`);
-    // TODO: Implementar visualização de documentos
-  }
-
-  uploadDocument(type: string): void {
-    console.log(`Mock: Upload de documento ${type}`);
-    // TODO: Implementar upload de documentos
-  }
-
-  checkCertificateStatus(): void {
-    console.log('Mock: Verificando status do certificado');
-    // TODO: Implementar verificação de certificado
-  }
-
-  // Métodos de Auditoria
-  refreshAuditLog(): void {
-    console.log('Mock: Atualizando log de auditoria');
-    this.loadAuditLogs();
-  }
-
-  exportAuditLog(): void {
-    console.log('Mock: Exportando log de auditoria');
-    // TODO: Implementar exportação de log de auditoria
-  }
-
-  loadMoreAuditLogs(): void {
-    console.log('Mock: Carregando mais logs de auditoria');
-    // TODO: Implementar carregamento de mais logs
-    this.hasMoreAuditLogs = false; // Simular fim dos logs
-  }
-
-  getActionChipClass(action: string): string {
-    switch (action) {
-      case 'CREATE': return 'chip-success';
-      case 'UPDATE': return 'chip-info';
-      case 'DELETE': return 'chip-danger';
-      case 'APPROVE': return 'chip-success';
-      case 'REJECT': return 'chip-warning';
-      case 'EXPORT': return 'chip-primary';
-      default: return 'chip-secondary';
+  private primeiroInvalido(g: AbstractControl, prefixo: string): string | null {
+    const filhos = (g as FormGroup | FormArray).controls as Record<string, AbstractControl> | AbstractControl[] | undefined;
+    if (!filhos) return null;
+    for (const k of Object.keys(filhos)) {
+      const c = (filhos as Record<string, AbstractControl>)[k];
+      const path = prefixo ? `${prefixo}.${k}` : k;
+      if ((c as FormGroup).controls) {
+        const r = this.primeiroInvalido(c, path);
+        if (r) return r;
+      } else if (c.invalid) return path;
     }
+    return null;
   }
 
-  // Propriedades para Auditoria - Mock Data
-  auditLogs: AuditLog[] = [
-    {
-      id: 1,
-      action: 'CREATE',
-      description: 'Embarque criado no sistema',
-      user: 'João Silva',
-      user_name: 'João Silva',
-      timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
-      details: 'Embarque SHIP-2024-001 criado via interface web',
-      ip_address: '192.168.1.100',
-      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      browser_info: 'Chrome 91.0 - Windows 10',
-      changes: [
-        { field: 'Status', old_value: null, new_value: 'Planned' },
-        { field: 'Exportador', old_value: null, new_value: 'ABC Exportadora' }
-      ]
-    },
-    {
-      id: 2,
-      action: 'UPDATE',
-      description: 'Atualizado status do embarque',
-      user: 'Maria Santos',
-      user_name: 'Maria Santos',
-      timestamp: new Date(Date.now() - 1000 * 60 * 30), // 30 min ago
-      details: 'Status alterado de "Planned" para "Booked"',
-      ip_address: '10.0.0.45',
-      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      browser_info: 'Chrome 91.0 - Windows 10',
-      changes: [
-        { field: 'Status', old_value: 'Planned', new_value: 'Booked' },
-        { field: 'Data de Embarque', old_value: '2024-04-10', new_value: '2024-04-12' }
-      ]
-    },
-    {
-      id: 3,
-      action: 'APPROVE',
-      description: 'Documentação aprovada',
-      user: 'Sistema Automático',
-      user_name: 'Sistema Automático',
-      timestamp: new Date(Date.now() - 1000 * 60 * 15), // 15 min ago
-      details: 'DU-E aprovada automaticamente pelo sistema IA',
-      ip_address: 'localhost',
-      user_agent: 'System/1.0',
-      browser_info: 'Sistema Interno',
-      changes: [
-        { field: 'Status DU-E', old_value: 'Pendente', new_value: 'Aprovado' }
-      ]
+  private tratarErroSalvar(err: ErroApi): void {
+    const corr = err.correlationId ? ` (código de correlação: ${err.correlationId})` : '';
+    if (err.status === 409) {
+      const txt = `${err.code ?? ''} ${err.message ?? ''}`;
+      if (/vers|stale|optimistic|alterad/i.test(txt)) {
+        this.erroGeral = `O embarque foi alterado por outra pessoa. Recarregue a página para ver a versão atual e refaça a edição.${corr}`;
+      } else {
+        this.erroGeral = `Já existe um embarque com este número. Informe outro número ou deixe em branco para gerar automaticamente.${corr}`;
+        this.marcarServidor('shipmentNumber', 'Número de embarque já utilizado');
+        this.selectedTab = 0;
+      }
+      return;
     }
-  ];
-
-  hasMoreAuditLogs = true;
-
-  private loadAuditLogs(): void {
-    // Mock implementation - simula carregamento de logs
-    console.log('Mock: Carregando logs de auditoria');
-  }
-
-  // Método formatDate
-  formatDate(date?: Date | string): string {
-    if (!date) return 'N/A';
-    const d = new Date(date);
-    return d.toLocaleDateString('pt-BR');
-  }
-
-  // Método para obter dados do breakdown de custos
-  getCostBreakdownData(): any[] {
-    const freightCost = this.embarqueForm.get('freight_cost')?.value || 0;
-    const insuranceCost = this.embarqueForm.get('insurance_cost')?.value || 0;
-    const portCharges = this.embarqueForm.get('port_charges')?.value || 0;
-    const totalCost = this.embarqueForm.get('total_logistic_cost')?.value || 1;
-
-    return [
-      {
-        item: 'Frete Oceânico',
-        value: freightCost,
-        percentage: (freightCost / totalCost) * 100,
-        status: 'Confirmado',
-        statusColor: 'success'
-      },
-      {
-        item: 'Seguro',
-        value: insuranceCost,
-        percentage: (insuranceCost / totalCost) * 100,
-        status: 'Confirmado',
-        statusColor: 'success'
-      },
-      {
-        item: 'Taxas Portuárias',
-        value: portCharges,
-        percentage: (portCharges / totalCost) * 100,
-        status: 'Estimado',
-        statusColor: 'warning'
-      },
-      {
-        item: 'Total',
-        value: totalCost,
-        percentage: 100,
-        status: 'Calculado',
-        statusColor: 'primary'
+    if (err.status === 422 && Array.isArray(err.errors) && err.errors.length) {
+      let primeiraAba: number | null = null;
+      const sobras: string[] = [];
+      for (const it of err.errors) {
+        const path = it.field ? fieldPath(it.field) : '';
+        if (path && this.marcarServidor(path, it.message ?? 'Valor inválido')) {
+          if (primeiraAba === null) primeiraAba = abaDoCampo(path);
+        } else {
+          sobras.push(it.field ? `${it.field}: ${it.message ?? ''}` : (it.message ?? ''));
+        }
       }
-    ];
+      if (primeiraAba !== null) this.selectedTab = primeiraAba;
+      this.erroGeral = `Há dados inválidos no formulário.${sobras.length ? ' ' + sobras.join('; ') : ''}${corr}`;
+      return;
+    }
+    this.erroGeral = err.message || 'Não foi possível salvar o embarque.';
   }
 
-  // Método para obter dados de rastreamento de documentos
-  getDocumentTrackingData(): any[] {
-    return [
-      {
-        name: 'Invoice',
-        number: this.embarqueForm.get('invoice_number')?.value || '-',
-        status: 'Enviado',
-        statusColor: 'success',
-        uploadDate: this.embarque?.invoice_upload_date ? this.formatDate(this.embarque.invoice_upload_date) : '-',
-        lastCheck: this.embarque?.invoice_last_check ? this.formatDateTime(this.embarque.invoice_last_check) : '-',
-        icon: 'receipt',
-        actionIcon: 'visibility',
-        actionColor: 'primary',
-        actionTooltip: 'Visualizar documento',
-        action: () => this.viewDocument('invoice')
-      },
-      {
-        name: 'Packing List',
-        number: this.embarqueForm.get('packing_list_number')?.value || '-',
-        status: 'Enviado',
-        statusColor: 'success',
-        uploadDate: this.embarque?.packing_upload_date ? this.formatDate(this.embarque.packing_upload_date) : '-',
-        lastCheck: this.embarque?.packing_last_check ? this.formatDateTime(this.embarque.packing_last_check) : '-',
-        icon: 'list_alt',
-        actionIcon: 'visibility',
-        actionColor: 'primary',
-        actionTooltip: 'Visualizar documento',
-        action: () => this.viewDocument('packing')
-      },
-      {
-        name: 'Bill of Lading',
-        number: this.embarqueForm.get('bill_of_lading')?.value || '-',
-        status: 'Pendente',
-        statusColor: 'warn',
-        uploadDate: '-',
-        lastCheck: '-',
-        icon: 'local_shipping',
-        actionIcon: 'upload',
-        actionColor: 'accent',
-        actionTooltip: 'Upload documento',
-        action: () => this.uploadDocument('bl')
-      },
-      {
-        name: 'Certificado Fitossanitário',
-        number: this.embarqueForm.get('certificate_phytosanitary')?.value || '-',
-        status: 'Em Análise',
-        statusColor: 'primary',
-        uploadDate: this.embarque?.certificate_upload_date ? this.formatDate(this.embarque.certificate_upload_date) : '-',
-        lastCheck: this.embarque?.certificate_last_check ? this.formatDateTime(this.embarque.certificate_last_check) : '-',
-        icon: 'eco',
-        actionIcon: 'refresh',
-        actionColor: 'primary',
-        actionTooltip: 'Verificar status',
-        action: () => this.checkCertificateStatus()
-      }
-    ];
-  }
-
-  // Método para verificar se existem alertas financeiros
-  hasFinancialAlerts(): boolean {
-    return this.getBudgetUsagePercentage() > 100 || 
-           this.isPaymentOverdue() || 
-           this.getGrossMargin() < 10;
-  }
-
-  // TrackBy function para performance do ngFor
-  trackByIndex(index: number, item: any): number {
-    return index;
+  private marcarServidor(path: string, msg: string): boolean {
+    const c = this.form.get(path);
+    if (!c) return false;
+    c.setErrors({ ...(c.errors ?? {}), server: msg });
+    c.markAsTouched();
+    // O erro some sozinho: a próxima edição do campo reexecuta os validators e substitui os erros.
+    return true;
   }
 }

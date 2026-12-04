@@ -2,6 +2,10 @@ package com.eip;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import java.util.List;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
@@ -14,6 +18,8 @@ import com.tngtech.archunit.library.freeze.FreezingArchRule;
  */
 @AnalyzeClasses(packages = "com.eip")
 class ArchitectureTests {
+
+    private static final List<String> GUARDED_MODULES = List.of("customs", "reference", "integration", "compliance");
 
     /**
      * Domain purity: module domain code must not know about the Spring framework.
@@ -53,4 +59,28 @@ class ArchitectureTests {
             .that().resideInAPackage("..modules..application..")
             .should().dependOnClassesThat().resideInAPackage("..modules..adapter..")
             .because("adapters must not be referenced by the application layer"));
+
+    /**
+     * Module boundary: {@code logistics} may reach customs, reference, integration
+     * and compliance only through their published {@code api} ports (named
+     * interfaces), never through internal classes (Requirement 27.4).
+     */
+    @ArchTest
+    static final ArchRule logisticsUsesOtherModulesOnlyThroughApiPorts = noClasses()
+            .that().resideInAPackage("com.eip.modules.logistics..")
+            .should().dependOnClassesThat(DescribedPredicate.describe(
+                    "reside in an internal (non-api) package of customs, reference, integration or compliance",
+                    (JavaClass target) -> {
+                        String pkg = target.getPackageName();
+                        boolean guarded = false;
+                        for (String module : GUARDED_MODULES) {
+                            String base = "com.eip.modules." + module;
+                            if (pkg.equals(base) || pkg.startsWith(base + ".")) {
+                                guarded = true;
+                                break;
+                            }
+                        }
+                        return guarded && !pkg.matches("com\\.eip\\.modules\\.[a-z]+\\.api(\\..*)?");
+                    }))
+            .because("logistics must depend on other modules only through their api named interfaces");
 }

@@ -25,7 +25,6 @@ export const environment = {
     export: true,
     subscription: true,
     documents: false,
-    logistics: false,
     finance: true,
     crm: false,
     ai: true,

@@ -1,11 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { TransportadoraOpcao } from '../../../types/transportadoras';
 
 /** GET /bff/logistica/navios (NavioView). */
 export interface NavioRegistro { id: string; name: string; imo?: string | null; }
-/** GET /bff/logistica/transportadoras (TransportadoraView). */
+/** Combo de transportadoras, mapeado de GET /bff/logistica/transportadoras/opcoes (TransportadoraOpcao). */
 export interface TransportadoraRegistro { id: string; name: string; tipo?: string | null; }
 
 /** Leitura fina dos cadastros logísticos reais (navios e transportadoras). */
@@ -16,6 +18,8 @@ export class LogisticsRegistrosHttpService {
 
   navios(): Observable<NavioRegistro[]> { return this.http.get<NavioRegistro[]>(`${this.api}/navios`); }
   transportadoras(): Observable<TransportadoraRegistro[]> {
-    return this.http.get<TransportadoraRegistro[]>(`${this.api}/transportadoras`);
+    return this.http.get<TransportadoraOpcao[]>(`${this.api}/transportadoras/opcoes`).pipe(
+      map((lista) => lista.map((o) => ({ id: o.id, name: o.nome, tipo: null }))),
+    );
   }
 }

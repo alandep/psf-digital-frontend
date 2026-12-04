@@ -6,7 +6,6 @@ export interface RealApiFlags {
   export: boolean;
   subscription: boolean;
   documents: boolean;
-  logistics: boolean;
   finance: boolean;
   crm: boolean;
   ai: boolean;
@@ -34,7 +33,6 @@ export const environment: Environment = {
     export: true,
     subscription: true,
     documents: false,
-    logistics: false,
     finance: true,
     crm: false,
     // Enabled for cloud-profile integration testing

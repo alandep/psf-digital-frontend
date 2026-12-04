@@ -1,48 +1,42 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
-// Angular Material Components
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatSortModule } from '@angular/material/sort';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatBadgeModule } from '@angular/material/badge';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatListModule } from '@angular/material/list';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
-// Services and Types
-import { PortosMockService } from '../../../../services/portosMockService';
+import { PortosHttpService, portoErrorMessage } from '../../../services/logistics/portos-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { AuthProfileService } from '../../../../services/authProfileService';
+import { Indicador } from '../../../../types/indicador';
 import {
-  Porto,
-  PortType,
-  OperationalStatus,
   CongestionLevel,
-  PortInfrastructure,
-  OperationalIndicator,
-  LogisticsRoute,
-  PortShipment,
-  PortAIInsights,
-  PortFilters,
-  PortMetrics,
-  SimulationResult
+  OperationalStatus,
+  PortType,
+  PortoDetalhe,
+  PortoFiltros,
+  PortoKpis,
+  PortoListaItem,
 } from '../../../../types/portos';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
+import { PortoDetalheComponent, PortoDetalheResult } from './porto-detalhe/porto-detalhe.component';
+import { PortoFormDialogComponent } from './porto-form-dialog/porto-form-dialog.component';
+import { PortoSimulacaoComponent } from './porto-simulacao/porto-simulacao.component';
+
+const TELA = 'logistica/portos';
 
 @Component({
   selector: 'app-portos',
@@ -55,228 +49,226 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
     MatIconModule,
     MatTableModule,
     MatPaginatorModule,
-    MatSortModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatChipsModule,
-    MatBadgeModule,
-    MatTabsModule,
-    MatListModule,
     MatSnackBarModule,
-    MatProgressSpinnerModule,
     MatProgressBarModule,
     MatTooltipModule,
-    MatDividerModule,
-    MatExpansionModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    HasPermissionDirective
+    MatDialogModule,
+    HasPermissionDirective,
+    RefAutocompleteComponent,
+    PortoSimulacaoComponent,
   ],
   templateUrl: './portos.component.html',
-  styleUrls: ['./portos.component.scss']
+  styleUrls: ['./portos.component.scss'],
 })
-export class PortosComponent implements OnInit, OnDestroy {
+export class PortosComponent implements OnInit {
+  private readonly svc = inject(PortosHttpService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
+  private readonly auth = inject(AuthProfileService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  // Services
-  private portosService = inject(PortosMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
+  @ViewChild('simulacaoAnchor') simulacaoAnchor?: ElementRef<HTMLElement>;
 
-  // Destroy subject
-  private destroy$ = new Subject<void>();
+  readonly kpis = signal<PortoKpis | null>(null);
+  readonly kpisErro = signal<string | null>(null);
+  readonly itens = signal<PortoListaItem[]>([]);
+  readonly total = signal(0);
+  readonly carregando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly exportando = signal(false);
+  readonly mostrarSimulacao = signal(false);
+  readonly paises = signal<RefOption[]>([]);
 
-  // Data State
-  portos: Porto[] = [];
-  filteredPortos: Porto[] = [];
-  selectedPorto: Porto | null = null;
-  infrastructure: PortInfrastructure | null = null;
-  indicators: OperationalIndicator | null = null;
-  routes: LogisticsRoute[] = [];
-  shipments: PortShipment[] = [];
-  aiInsights: PortAIInsights | null = null;
-  metrics: PortMetrics | null = null;
-  simulationResult: SimulationResult | null = null;
+  page = 0;
+  size = 10;
+  readonly pageSizes = [10, 25, 50];
 
-  // UI State
-  isLoading = false;
-  isDetailOpen = false;
-  isSimulating = false;
-  isSimulationExpanded = true;
+  readonly displayedColumns = ['name', 'unLocode', 'country', 'portType', 'operationalStatus', 'congestionLevel', 'logisticsScore', 'actions'];
 
-  // Forms
-  filterForm!: FormGroup;
-  simulationForm!: FormGroup;
+  readonly portTypes: PortType[] = ['MARÍTIMO', 'FLUVIAL', 'AÉREO', 'FERROVIÁRIO', 'MULTIMODAL'];
+  readonly statuses: OperationalStatus[] = ['OPERACIONAL', 'PARCIAL', 'CONGESTIONADO', 'INOPERANTE', 'MANUTENÇÃO'];
+  readonly congestionLevels: CongestionLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 
-  // Table columns
-  displayedColumns: string[] = ['name', 'unLocode', 'country', 'portType', 'operationalStatus', 'congestionLevel', 'aiLogisticsScore', 'actions'];
-
-  // Dropdown data
-  countries: string[] = [];
-  portTypes: PortType[] = [];
-  statuses: OperationalStatus[] = [];
-  congestionLevels: CongestionLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+  readonly filterForm = new FormGroup({
+    q: new FormControl<string>('', { nonNullable: true }),
+    country: new FormControl<string>('', { nonNullable: true }),
+    portType: new FormControl<PortType | ''>('', { nonNullable: true }),
+    operationalStatus: new FormControl<OperationalStatus | ''>('', { nonNullable: true }),
+    congestionLevel: new FormControl<CongestionLevel | ''>('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadDropdownData();
-    this.loadPortos();
-    this.loadMetrics();
-    this.setupFilterListeners();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      country: [''],
-      portType: [''],
-      operationalStatus: [''],
-      congestionLevel: ['']
+    this.svc.paises().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => this.paises.set(l ?? []),
+      error: () => this.paises.set([]),
     });
 
-    this.simulationForm = this.formBuilder.group({
-      product: ['Soja em Grãos', Validators.required],
-      quantity: [5000, [Validators.required, Validators.min(1)]],
-      origin: ['Rondonópolis - MT', Validators.required],
-      destination: ['Shanghai - China', Validators.required],
-      incoterm: ['FOB', Validators.required],
-      date: [new Date(), Validators.required]
-    });
-  }
+    this.carregarKpis();
+    this.carregarLista();
 
-  private loadDropdownData(): void {
-    this.countries = this.portosService.getCountries();
-    this.portTypes = this.portosService.getPortTypes();
-    this.statuses = this.portosService.getStatuses();
-  }
-
-  private setupFilterListeners(): void {
     this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
-  }
-
-  loadPortos(): void {
-    this.isLoading = true;
-    this.portosService.getPortos()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (portos) => {
-          this.portos = portos;
-          this.filteredPortos = portos;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar portos', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
-        }
+      .pipe(debounceTime(300), distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.page = 0;
+        this.carregarKpis();
+        this.carregarLista();
       });
   }
 
-  loadMetrics(): void {
-    this.portosService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
+  // --- Permissões ---
+
+  get podeCriar(): boolean { return this.permitido('create'); }
+  get podeEditar(): boolean { return this.permitido('edit'); }
+
+  private permitido(acao: 'create' | 'edit'): boolean {
+    return this.auth.can(this.auth.routeToScreenId(TELA), acao);
   }
 
-  applyFilters(): void {
-    const filters: PortFilters = this.filterForm.value;
-    this.portosService.getPortos(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(portos => this.filteredPortos = portos);
+  // --- Dados ---
+
+  private filtros(paginar: boolean): PortoFiltros {
+    const v = this.filterForm.getRawValue();
+    const f: PortoFiltros = {};
+    if (v.q.trim()) f.q = v.q.trim();
+    if (v.country) f.country = v.country;
+    if (v.portType) f.portType = v.portType;
+    if (v.operationalStatus) f.operationalStatus = v.operationalStatus;
+    if (v.congestionLevel) f.congestionLevel = v.congestionLevel;
+    if (paginar) {
+      f.page = this.page;
+      f.size = this.size;
+    }
+    return f;
   }
 
-  clearFilters(): void {
-    this.filterForm.reset({
-      searchText: '',
-      country: '',
-      portType: '',
-      operationalStatus: '',
-      congestionLevel: ''
+  carregarKpis(): void {
+    this.svc.kpis(this.filtros(false)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (k) => { this.kpis.set(k); this.kpisErro.set(null); },
+      error: (e) => { this.kpis.set(null); this.kpisErro.set(portoErrorMessage(e, 'Não foi possível carregar os indicadores de Portos.')); },
     });
   }
 
-  selectPorto(porto: Porto): void {
-    this.selectedPorto = porto;
-    this.isDetailOpen = true;
-    this.loadPortoDetails(porto.id);
+  carregarLista(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.svc.listar(this.filtros(true)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => {
+        this.itens.set(r.items ?? []);
+        this.total.set(r.total ?? 0);
+        this.carregando.set(false);
+      },
+      error: (e) => {
+        this.itens.set([]);
+        this.total.set(0);
+        this.erro.set(portoErrorMessage(e, 'Não foi possível carregar a lista de portos.'));
+        this.carregando.set(false);
+      },
+    });
   }
 
-  private loadPortoDetails(portId: string): void {
-    this.portosService.getInfrastructure(portId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(infra => this.infrastructure = infra);
-
-    this.portosService.getIndicators(portId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(ind => this.indicators = ind);
-
-    this.portosService.getRoutes(portId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(routes => this.routes = routes);
-
-    this.portosService.getShipments(portId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(shipments => this.shipments = shipments);
-
-    this.portosService.getAIInsights(portId)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(insights => this.aiInsights = insights);
+  onPage(e: PageEvent): void {
+    this.page = e.pageIndex;
+    this.size = e.pageSize;
+    this.carregarLista();
   }
 
-  closeDetail(): void {
-    this.isDetailOpen = false;
-    this.selectedPorto = null;
-    this.infrastructure = null;
-    this.indicators = null;
-    this.routes = [];
-    this.shipments = [];
-    this.aiInsights = null;
+  get temFiltros(): boolean {
+    return Object.keys(this.filtros(false)).length > 0;
   }
 
-  createPorto(): void {
-    this.snackBar.open('Funcionalidade de criação de porto em desenvolvimento', 'OK', { duration: 3000 });
+  limparFiltros(): void {
+    const vazio = { q: '', country: '', portType: '', operationalStatus: '', congestionLevel: '' } as const;
+    this.page = 0;
+    this.filterForm.reset(vazio, { emitEvent: false });
+    this.carregarKpis();
+    this.carregarLista();
   }
 
-  simulate(): void {
-    if (this.simulationForm.invalid) {
-      this.snackBar.open('Preencha todos os campos da simulação', 'OK', { duration: 3000 });
-      return;
-    }
-    this.isSimulating = true;
-    this.simulationResult = null;
+  // --- Ações ---
 
-    this.portosService.simulateExport(this.simulationForm.value)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (result) => {
-          this.simulationResult = result;
-          this.isSimulating = false;
-          this.snackBar.open('Simulação concluída com sucesso!', 'OK', { duration: 3000 });
-        },
-        error: () => {
-          this.isSimulating = false;
-          this.snackBar.open('Erro na simulação', 'Fechar', { duration: 3000 });
+  novoPorto(): void {
+    this.abrirFormulario();
+  }
+
+  verDetalhe(p: PortoListaItem): void {
+    this.dialog
+      .open<PortoDetalheComponent, { portId: string; canEdit: boolean }, PortoDetalheResult>(PortoDetalheComponent, {
+        data: { portId: p.id, canEdit: this.podeEditar },
+        width: '960px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((r) => {
+        if (r === 'editar') this.editar(p);
+      });
+  }
+
+  editar(p: PortoListaItem): void {
+    this.svc.obter(p.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (porto) => this.abrirFormulario(porto),
+      error: (e) => this.snack.open(portoErrorMessage(e, 'Não foi possível carregar o porto para edição.'), 'Fechar', { duration: 6000 }),
+    });
+  }
+
+  private abrirFormulario(porto?: PortoDetalhe): void {
+    this.dialog
+      .open<PortoFormDialogComponent, { porto?: PortoDetalhe }, PortoDetalhe>(PortoFormDialogComponent, {
+        data: { porto },
+        width: '900px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((salvo) => {
+        if (salvo) {
+          this.carregarKpis();
+          this.carregarLista();
         }
       });
   }
 
-  exportPDF(): void {
-    this.snackBar.open('Exportando relatório em PDF...', 'OK', { duration: 2000 });
+  simular(): void {
+    this.mostrarSimulacao.set(true);
+    setTimeout(() => this.simulacaoAnchor?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
 
-  // ================================
-  // HELPER METHODS FOR TEMPLATE
-  // ================================
+  exportarPdf(): void {
+    if (this.carregando() || this.exportando()) return;
+    this.exportando.set(true);
+    this.svc.relatorioPdf(this.filtros(false)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'portos.pdf';
+        a.click();
+        URL.revokeObjectURL(url);
+        this.exportando.set(false);
+      },
+      error: (e) => {
+        this.exportando.set(false);
+        this.snack.open(portoErrorMessage(e, 'Não foi possível gerar o relatório em PDF.'), 'Fechar', { duration: 6000 });
+      },
+    });
+  }
+
+  // --- Apresentação ---
+
+  /** Valor do Indicador ou "Sem dados". */
+  ind<T>(i: Indicador<T> | null | undefined, fmt: (v: T) => string = (v) => String(v)): string {
+    if (!i || i.semDados || i.valor === null || i.valor === undefined) return 'Sem dados';
+    return fmt(i.valor);
+  }
+
+  scoreFmt = (v: number): string => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+
+  scoreValor(i: Indicador<number> | null | undefined): number {
+    return !i || i.semDados || i.valor === null || i.valor === undefined ? 0 : i.valor;
+  }
 
   getStatusClass(status: OperationalStatus): string {
     const map: Record<OperationalStatus, string> = {
@@ -284,63 +276,23 @@ export class PortosComponent implements OnInit, OnDestroy {
       'PARCIAL': 'status-parcial',
       'CONGESTIONADO': 'status-congestionado',
       'INOPERANTE': 'status-inoperante',
-      'MANUTENÇÃO': 'status-manutencao'
+      'MANUTENÇÃO': 'status-manutencao',
     };
     return map[status] || '';
   }
 
-  getCongestionClass(level: CongestionLevel): string {
+  getCongestionClass(level: CongestionLevel | null | undefined): string {
     const map: Record<CongestionLevel, string> = {
-      'LOW': 'congestion-low',
-      'MEDIUM': 'congestion-medium',
-      'HIGH': 'congestion-high',
-      'CRITICAL': 'congestion-critical'
+      LOW: 'congestion-low',
+      MEDIUM: 'congestion-medium',
+      HIGH: 'congestion-high',
+      CRITICAL: 'congestion-critical',
     };
-    return map[level] || '';
+    return level ? map[level] || '' : '';
   }
 
   getCongestionLabel(level: CongestionLevel): string {
-    const map: Record<CongestionLevel, string> = {
-      'LOW': 'Baixo',
-      'MEDIUM': 'Moderado',
-      'HIGH': 'Alto',
-      'CRITICAL': 'Crítico'
-    };
+    const map: Record<CongestionLevel, string> = { LOW: 'Baixo', MEDIUM: 'Moderado', HIGH: 'Alto', CRITICAL: 'Crítico' };
     return map[level] || level;
-  }
-
-  getAlertIcon(severity: string): string {
-    const map: Record<string, string> = {
-      'LOW': 'info',
-      'MEDIUM': 'warning',
-      'HIGH': 'error',
-      'CRITICAL': 'dangerous'
-    };
-    return map[severity] || 'info';
-  }
-
-  getAlertClass(severity: string): string {
-    return `alert-${severity.toLowerCase()}`;
-  }
-
-  getShipmentStatusClass(status: string): string {
-    const map: Record<string, string> = {
-      'Programado': 'shipment-programado',
-      'Em Trânsito': 'shipment-transito',
-      'Atracado': 'shipment-atracado',
-      'Descarregado': 'shipment-descarregado',
-      'Liberado': 'shipment-liberado'
-    };
-    return map[status] || '';
-  }
-
-  formatCapacity(value: number): string {
-    if (value >= 1000000) {
-      return (value / 1000000).toFixed(1) + 'M ton';
-    }
-    if (value >= 1000) {
-      return (value / 1000).toFixed(0) + 'K ton';
-    }
-    return value + ' ton';
   }
 }

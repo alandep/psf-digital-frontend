@@ -11,4 +11,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface TransportadoraJpaRepository extends JpaRepository<TransportadoraEntity, UUID> {
 
     List<TransportadoraEntity> findByOrganizationId(UUID organizationId);
+
+    java.util.Optional<TransportadoraEntity> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    boolean existsByOrganizationIdAndCnpj(UUID organizationId, String cnpj);
+
+    boolean existsByOrganizationIdAndCnpjAndIdNot(UUID organizationId, String cnpj, UUID id);
 }

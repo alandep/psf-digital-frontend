@@ -55,6 +55,9 @@ jobs:
           cache: npm
       - name: Install deps
         run: npm ci
+      # Verificação de mocks nas telas Embarques/Portos/Transportadoras (Req. 1.8). Bloqueante.
+      - name: Check no mocks (lint:mocks)
+        run: npm run lint:mocks
       # Build de produção (usa environment.prod.ts: useMockServices=false,
       # bffBaseUrl=https://api.iaexport.com.br). Bloqueante.
       - name: Angular production build

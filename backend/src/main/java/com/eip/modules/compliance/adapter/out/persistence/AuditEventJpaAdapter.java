@@ -28,6 +28,19 @@ public class AuditEventJpaAdapter implements AuditEventRepositoryPort {
         return rows.stream().limit(limit).map(this::toDomain).toList();
     }
 
+    @Override
+    public void registrar(AuditEvent event) {
+        AuditEventEntity e = new AuditEventEntity();
+        e.setId(event.id());
+        e.setOrganizationId(event.organizationId());
+        e.setActorId(event.actorId());
+        e.setAction(event.action());
+        e.setResourceType(event.resourceType());
+        e.setResourceId(event.resourceId());
+        e.setOccurredAt(event.occurredAt());
+        jpa.save(e);
+    }
+
     private AuditEvent toDomain(AuditEventEntity entity) {
         return new AuditEvent(
                 entity.getId(),

@@ -41,4 +41,16 @@ public class ContainerEntity {
 
     @Column(precision = 18, scale = 2)
     private BigDecimal tara;
+
+    @Column(name = "seal_number")
+    private String sealNumber;
+
+    @Column(name = "gross_weight", precision = 18, scale = 3)
+    private BigDecimal grossWeight;
+
+    @Column(name = "net_weight", precision = 18, scale = 3)
+    private BigDecimal netWeight;
+
+    @Column(name = "stuffing_date")
+    private java.time.LocalDate stuffingDate;
 }

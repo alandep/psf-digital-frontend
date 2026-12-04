@@ -257,8 +257,8 @@ export class CertificationDialogComponent implements OnInit, OnDestroy {
       return this.embarques;
     }
     return this.embarques.filter(s =>
-      (s.shipment_number ?? '').toLowerCase().includes(t) ||
-      (s.shipment_id ?? '').toLowerCase().includes(t)
+      (s.shipmentNumber ?? '').toLowerCase().includes(t) ||
+      (s.id ?? '').toLowerCase().includes(t)
     );
   }
 
@@ -283,17 +283,17 @@ export class CertificationDialogComponent implements OnInit, OnDestroy {
 
   /** Seleciona um embarque do catálogo e preenche o shipment_id do formulário. */
   onEmbarqueSelecionado(shipmentId: string): void {
-    const emb = this.embarques.find(x => x.shipment_id === shipmentId);
+    const emb = this.embarques.find(x => x.id === shipmentId);
     if (!emb) {
       return;
     }
 
     this.certificationForm.get('export_integration')?.patchValue({
-      shipment_id: emb.shipment_id
+      shipment_id: emb.id
     });
 
     // Mostra o número (ou id) do embarque selecionado no input do autocomplete.
-    this.embarqueFiltro = emb.shipment_number ?? emb.shipment_id;
+    this.embarqueFiltro = emb.shipmentNumber ?? emb.id;
   }
 
   private initializeForm(): void {

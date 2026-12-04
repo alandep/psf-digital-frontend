@@ -1108,3 +1108,33 @@ $grey: #9e9e9e;
     gap: 12px;
   }
 }
+
+.state-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+
+  &.state-error {
+    background: #fdecea;
+    color: #b71c1c;
+  }
+
+  &.empty-state {
+    flex-direction: column;
+    justify-content: center;
+    color: #607d8b;
+  }
+}
+
+.sem-dados {
+  color: #78909c;
+  font-style: italic;
+}
+
+.kpi-sem-dados {
+  font-size: 1.1rem;
+  color: #78909c;
+}

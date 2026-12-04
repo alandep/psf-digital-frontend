@@ -1,0 +1,798 @@
+{
+  "pbtResults": {
+    "1.15 Escrever teste de propriedade (fast-check) para máscaras": {
+      "status": "passed",
+      "lastRunTimestamp": 1796236801316
+    },
+    "7.18 Escrever teste de propriedade (jqwik) para consistência entre telas": {
+      "status": "passed",
+      "lastRunTimestamp": 1796394229731
+    },
+    "9.3 Escrever teste de propriedade (jqwik) para ida e volta de DTOs": {
+      "status": "passed",
+      "lastRunTimestamp": 1796394230134
+    }
+  },
+  "executionHistory": {
+    "1.1 Adicionar dependências de teste de propriedade": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234515291
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234556120
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234823190
+      }
+    ],
+    "1.2 Criar V51 e o repositório de histórico de alterações": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234515674
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234555838
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234823324
+      }
+    ],
+    "1.3 Criar V54, cache de insights e wrapper de IA": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234515926
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234556497
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234823711
+      }
+    ],
+    "1.5 Definir o vocabulário único de status e as constantes do contrato": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516027
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234557104
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234823910
+      }
+    ],
+    "1.6 Implementar o Motor_Indicadores, parte de embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516123
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234965078
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235914765
+      }
+    ],
+    "1.8 Implementar o Motor_Indicadores, parte de portos e transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516224
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238237515
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238616990
+      }
+    ],
+    "1.10 Criar o tratamento de erros do módulo `logistics`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516475
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234557762
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234824039
+      }
+    ],
+    "1.11 Adicionar regra ArchUnit do módulo `logistics`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516559
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234965296
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235915402
+      }
+    ],
+    "1.12 Frontend: utilitários compartilhados e token de serviço": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516668
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234843641
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234953879
+      }
+    ],
+    "1.16 Criar a verificação automática de mocks": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516762
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234965650
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235915219
+      }
+    ],
+    "2. Checkpoint - Fundações compartilhadas": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516864
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238864051
+      }
+    ],
+    "3.1 Criar V49 (campos do embarque)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234516981
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239547360
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239658413
+      }
+    ],
+    "3.2 Criar V50 (campos do container) e o tipo de container": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234517181
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239547816
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239658632
+      }
+    ],
+    "3.3 Criar V55 (cache de consulta regulatória)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234517323
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239548213
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239658821
+      }
+    ],
+    "3.4 Criar os DTOs do embarque em `camelCase`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234517433
+      }
+    ],
+    "3.5 Reescrever `src/types/embarque.ts` em `camelCase`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234517540
+      }
+    ],
+    "3.6 Backend: gerar o snapshot das chaves JSON dos DTOs de embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234517667
+      }
+    ],
+    "3.7 Frontend: checar as chaves do backend contra os tipos TS de embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234520526
+      }
+    ],
+    "3.8 Publicar `docs/embarques-contract.md`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234521255
+      }
+    ],
+    "3.9 Implementar lista, filtros, resumo e paginação de embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234521401
+      }
+    ],
+    "3.11 Implementar exportação CSV e PDF da lista de embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234521552
+      }
+    ],
+    "3.13 Implementar criação e edição de embarque (abas Geral e Transporte)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234521783
+      }
+    ],
+    "3.14 Implementar containers do embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234521988
+      }
+    ],
+    "3.18 Implementar Portos & Rota, Datas & Tracking e transições de status": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234522141
+      }
+    ],
+    "3.20 Implementar o financeiro do embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234522316
+      }
+    ],
+    "3.22 Implementar documentação do embarque e \"Gerar Documentos\"": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234522514
+      }
+    ],
+    "3.24 Implementar a consulta regulatória somente leitura": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234522739
+      }
+    ],
+    "3.25 Implementar anexos e OCR do embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234522953
+      }
+    ],
+    "3.26 Implementar IA & Automação do embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234523158
+      }
+    ],
+    "3.27 Implementar a auditoria do embarque": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234523370
+      }
+    ],
+    "3.29 Frontend: serviços HTTP reais de embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234523604
+      }
+    ],
+    "3.30 Frontend: lista de embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234523806
+      }
+    ],
+    "3.31 Frontend: formulário de embarque, abas Geral, Transporte e Containers": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234523985
+      }
+    ],
+    "3.32 Frontend: abas Portos & Rota, Datas & Tracking e Financeiro": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524160
+      }
+    ],
+    "3.33 Frontend: abas Documentação, IA & Automação e Auditoria": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524289
+      }
+    ],
+    "3.34 Frontend: remover `EmbarqueMockService` e confirmar ausência de mocks": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524425
+      }
+    ],
+    "4. Checkpoint - Tela Embarques": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524560
+      }
+    ],
+    "5.1 Criar V52 (infraestrutura do porto)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524706
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239548748
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239659749
+      }
+    ],
+    "5.2 Criar `docs/portos-contract.md`, DTOs e tipos TS de portos": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524850
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796240030699
+      }
+    ],
+    "5.3 Backend: gerar o snapshot das chaves JSON dos DTOs de portos": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234524989
+      }
+    ],
+    "5.4 Frontend: checar as chaves do backend contra os tipos TS de portos": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525124
+      }
+    ],
+    "5.5 Implementar KPIs e lista de portos": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525267
+      }
+    ],
+    "5.6 Implementar o detalhe do porto": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525369
+      }
+    ],
+    "5.7 Implementar o cadastro de porto": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525470
+      }
+    ],
+    "5.8 Implementar a exportação PDF de portos": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525594
+      }
+    ],
+    "5.9 Implementar a simulação de exportação": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525713
+      }
+    ],
+    "5.10 Implementar IA & Insights do porto": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525831
+      }
+    ],
+    "5.11 Frontend: `PortosHttpService`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234525975
+      }
+    ],
+    "5.13 Frontend: diálogo de detalhe do porto": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234526233
+      }
+    ],
+    "5.14 Frontend: diálogo \"Novo Porto\"": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234526403
+      }
+    ],
+    "5.15 Frontend: simulação de exportação com IA": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234526596
+      }
+    ],
+    "5.16 Frontend: `portos.component` e remoção de `PortosMockService`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234526793
+      }
+    ],
+    "6. Checkpoint - Tela Portos & Terminais": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234526955
+      }
+    ],
+    "7.1 Criar V53 (cadastro da transportadora)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234527110
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239549246
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796239660483
+      }
+    ],
+    "7.2 Criar `docs/transportadoras-contract.md`, DTOs e tipos TS": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234527312
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796240031975
+      }
+    ],
+    "7.3 Backend: gerar o snapshot das chaves JSON dos DTOs de transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234527495
+      }
+    ],
+    "7.4 Frontend: checar as chaves do backend contra os tipos TS de transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234527662
+      }
+    ],
+    "7.5 Implementar KPIs e lista de transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234527830
+      }
+    ],
+    "7.6 Implementar o detalhe da transportadora": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234529339
+      }
+    ],
+    "7.7 Implementar o cadastro de transportadora": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234530203
+      }
+    ],
+    "7.8 Implementar a exportação PDF de transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234530522
+      }
+    ],
+    "7.9 Implementar a simulação de transporte": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234532181
+      }
+    ],
+    "7.10 Implementar IA & Insights da transportadora": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234532394
+      }
+    ],
+    "7.11 Frontend: `TransportadorasHttpService`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234532566
+      }
+    ],
+    "7.13 Frontend: `transportadora-detail-dialog`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234532731
+      }
+    ],
+    "7.14 Frontend: diálogo \"Nova Transportadora\"": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234532890
+      }
+    ],
+    "7.15 Frontend: simulação de transporte com IA": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533028
+      }
+    ],
+    "7.16 Frontend: `transportadoras.component` e remoção de `TransportadorasMockService`": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533203
+      }
+    ],
+    "8. Checkpoint - Tela Transportadoras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533364
+      }
+    ],
+    "9.1 Criar V56 (seed de desenvolvimento)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533541
+      }
+    ],
+    "9.2 Ligar dashboard principal e Modulo_Customs ao Motor_Indicadores": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533760
+      }
+    ],
+    "9.4 Frontend: limpeza final dos mocks e da flag": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234533944
+      }
+    ],
+    "10. Checkpoint final - Ensure all tests pass": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796234534132
+      }
+    ],
+    "1.4 Escrever teste de propriedade (jqwik) para a guarda anti-alucinação": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235999281
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236052262
+      }
+    ],
+    "1.7 Escrever teste de propriedade (jqwik) para atraso e status de tracking": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235999430
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236053241
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238227060
+      }
+    ],
+    "1.9 Escrever testes de propriedade (jqwik) para congestionamento e determinismo": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235999623
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238617779
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238863926
+      }
+    ],
+    "1.13 Escrever teste de propriedade (fast-check) para formatação de data": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796235999996
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236052614
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238227590
+      }
+    ],
+    "1.14 Escrever teste de propriedade (fast-check) para busca normalizada em Combo_Referencia": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236001786
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236052776
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238227842
+      }
+    ],
+    "1.15 Escrever teste de propriedade (fast-check) para máscaras": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236002643
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796236052969
+      },
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238228007
+      }
+    ],
+    "1. Fundações compartilhadas (Motor_Indicadores, vocabulário, IA, utilitários)": [
+      {
+        "executionId": "6813c374-94c2-4ae6-860c-f8cc7c3e4aab",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796238618539
+      }
+    ]
+  }
+}

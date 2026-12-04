@@ -1,125 +1,142 @@
+// Contrato do módulo de embarques (camelCase). Nomes de campo idênticos aos
+// records Java em backend/.../adapter/in/bff/dto/embarque/. Datas são strings ISO
+// (aaaa-MM-dd; auditoria em Instant ISO-8601).
+
+import type { Indicador } from './indicador';
+
+export type ShipmentStatus = 'PLANEJADO' | 'EM_TRANSITO' | 'ENTREGUE' | 'CANCELADO';
+export type TrackingStatus = 'On Time' | 'Risk' | 'Delayed';
+export type ContainerType = '20GP' | '40HC' | '40HQ' | 'BULK';
+
+export interface Container {
+  id?: string;
+  containerNumber: string;
+  containerType: ContainerType;
+  sealNumber?: string;
+  tareWeight?: number;
+  grossWeight?: number;
+  netWeight?: number;
+  stuffingDate?: string;
+}
+
+export interface EmbarqueDocumentacao {
+  dueId?: string;
+  reId?: string;
+  invoiceId?: string;
+  packingListId?: string;
+  certificateId?: string;
+  billOfLadingId?: string;
+  documentosObrigatorios?: number;
+  documentosPresentes?: number;
+}
+
+export interface EmbarqueIaAutomacao {
+  sugestaoRota?: string;
+  portoSugeridoId?: string;
+  portoSugerido?: string;
+  etaPredito?: string;
+  delayRiskScore?: number;
+  economiaEstimada?: number;
+  melhorTransportadoraId?: string;
+  melhorTransportadora?: string;
+  tamanhoAmostra?: number;
+  semDados: boolean;
+  motivo?: string;
+}
+
+export interface EmbarqueFinanceiro {
+  freightCost?: number;
+  insuranceCost?: number;
+  portCharges?: number;
+  totalCost?: number;
+  currency?: string;
+}
+
+/**
+ * GET|PUT /bff/logistica/embarques/{id}/financeiro (FinanceiroConvertidoDTO): custos de
+ * `EmbarqueFinanceiro` mais o total em BRL. `totalCostBrl` em Sem_Dados quando a PTAX está
+ * indisponível; `totalCost` mantém o valor na moeda original.
+ */
+export interface EmbarqueFinanceiroConvertido extends EmbarqueFinanceiro {
+  totalCostBrl: Indicador<number>;
+  ptaxRate: number | null;
+  /** aaaa-MM-dd, dia da cotação PTAX usada */
+  ptaxDate: string | null;
+  /** aaaa-MM-dd, data pedida em `?data=` (padrão: hoje) */
+  requestedDate: string;
+  version: number;
+}
+
+/** Corpo do PUT /{id}/financeiro (FinanceiroAtualizacaoInput). */
+export interface EmbarqueFinanceiroAtualizacao {
+  freightCost?: number | null;
+  insuranceCost?: number | null;
+  portCharges?: number | null;
+  currency?: string | null;
+  version: number;
+}
+
+export interface EmbarqueAuditoria {
+  createdBy?: string;
+  createdByName?: string;
+  createdAt?: string;
+  updatedBy?: string;
+  updatedByName?: string;
+  updatedAt?: string;
+}
+
 export interface Embarque {
-  shipment_id: string;
-  shipment_number: string;
-  contract_id: string;
-  exporter_name: string;
-  importer_name: string;
+  id: string;
+  shipmentNumber: string;
+  contractId?: string;
+  exporterId: string;
+  exporterName: string;
+  importerId: string;
+  importerName: string;
+  commodityId: string;
   commodity: string;
   quantity: number;
   unit: 'MT' | 'KG' | 'TON';
-  vessel_name?: string;
-  container_count?: number;
-  booking_number?: string;
-  port_origin: string;
-  port_destination: string;
-  departure_date?: Date;
-  arrival_date?: Date;
-  shipment_status: 'Planned' | 'Booked' | 'In Transit' | 'Delivered' | 'Delayed';
-  delay_risk_score?: number;
-  tracking_status: 'On Time' | 'Delayed' | 'Risk';
-  last_update: Date;
-  incoterm?: 'FOB' | 'CIF' | 'CFR';
-
-  // Transporte
-  transport_mode?: 'Marítimo' | 'Rodoviário' | 'Ferroviário';
-  vessel_imo?: string;
-  shipping_company?: string;
-  bill_of_lading?: string;
-  freight_type?: 'FCL' | 'LCL' | 'Bulk';
-
-  // Containers
-  containers?: Container[];
-
-  // Portos & Rota
-  transshipment_port?: string;
-  route_description?: string;
-
-  // Datas & Tracking
-  etd?: Date;
-  eta?: Date;
-  ata?: Date;
-  delay_days?: number;
-  tracking_url?: string;
-
-  // Documentação Aduaneira
-  due_number?: string;
-  ruc_number?: string;
-  invoice_number?: string;
-  packing_list_number?: string;
-  certificate_phytosanitary?: string;
-  mapa_clearance?: boolean;
-  vigiagro_status?: 'Pending' | 'Approved' | 'Rejected';
-
-  // IA & Automação
-  ai_route_suggestion?: string;
-  ai_port_suggestion?: string;
-  ai_eta_prediction?: Date;
-  ai_delay_risk_score?: number;
-  ai_cost_optimization?: number;
-  ai_best_shipping_company?: string;
-  ai_alerts?: any[];
-  ai_auto_tracking?: boolean;
-  ai_success_probability?: string;
-  ai_operational_risk?: string;
-  ai_reliability_score?: string;
-  ai_sustainability_index?: string;
-
-  // Financeiro
-  freight_cost?: number;
-  insurance_cost?: number;
-  port_charges?: number;
-  total_logistic_cost?: number;
-  payment_status?: string;
-  payment_due_date?: Date;
-  amount_paid?: number;
-  initial_budget?: number;
-  actual_cost?: number;
-  budget_variation?: number;
-  gross_revenue?: number;
-  gross_margin?: number;
-  net_profit?: number;
-
-  // Siscomex e Integração Governamental
-  siscomex_due_status?: string;
-  siscomex_lpco_status?: string;
-  customs_channel?: string;
-  
-  // Datas de Upload e Verificação de Documentos
-  invoice_upload_date?: Date;
-  invoice_last_check?: Date;
-  packing_upload_date?: Date;
-  packing_last_check?: Date;
-  certificate_upload_date?: Date;
-  certificate_last_check?: Date;
-
-  // Auditoria
-  created_at: Date;
-  created_by: string;
-  created_by_name?: string;
-  creation_method?: string;
-  updated_at: Date;
-  updated_by: string;
-  updated_by_name?: string;
-  update_type?: string;
-  
-  // Compliance e GDPR
-  gdpr_compliant?: boolean;
-  audit_trail_complete?: boolean;
-  data_retention_compliant?: boolean;
-  data_retention_period?: string;
-  scheduled_deletion_date?: Date;
+  incoterm?: string;
+  transportMode?: 'MARITIMO' | 'RODOVIARIO' | 'FERROVIARIO';
+  vesselId?: string;
+  vesselName?: string;
+  vesselImo?: string;
+  shippingCompanyId?: string;
+  shippingCompany?: string;
+  bookingNumber?: string;
+  billOfLadingId?: string;
+  freightType?: 'FCL' | 'LCL' | 'BULK';
+  containers: Container[];
+  containerCount: number;
+  portOriginId: string;
+  portOriginName: string;
+  portDestinationId: string;
+  portDestinationName: string;
+  transshipmentPortId?: string;
+  routeDescription?: string;
+  etd?: string;
+  eta?: string;
+  ata?: string;
+  delayDays: number;
+  trackingUrl?: string;
+  shipmentStatus: ShipmentStatus;
+  trackingStatus: TrackingStatus;
+  delayRiskScore?: number;
+  documentacao?: EmbarqueDocumentacao;
+  iaAutomacao?: EmbarqueIaAutomacao;
+  financeiro?: EmbarqueFinanceiro;
+  auditoria?: EmbarqueAuditoria;
+  version: number;
 }
 
-export interface Container {
-  container_number: string;
-  container_type: '20GP' | '40HQ' | 'Bulk';
-  seal_number?: string;
-  tare_weight?: number;
-  gross_weight?: number;
-  net_weight?: number;
-  stuffing_date?: Date;
+export interface EmbarqueResumo {
+  total: number;
+  porStatusEmbarque: Record<string, number>;
+  porStatusTracking: Record<string, number>;
+  embarquesAtivos: number;
+  somaQuantidadePorUnidade: Record<string, number>;
 }
-
 export interface Rota {
   id: string;
   nome: string;
@@ -155,4 +172,246 @@ export interface EmbarqueFilters {
 export interface LogisticsDashboard {
   total: number;
   porStatus: { status: string; quantidade: number }[];
+}
+
+// ---------------------------------------------------------------------------
+// DTOs de /bff/logistica/embarques (nomes idênticos aos records Java em
+// adapter/in/bff/dto/embarque, sem o sufixo DTO). Datas: aaaa-MM-dd (LocalDate)
+// ou ISO-8601 (Instant/OffsetDateTime).
+// ---------------------------------------------------------------------------
+
+export type EmbarqueAlertaTipo = 'ETA_VENCIDA' | 'ATRASO' | 'DOCUMENTOS_PENDENTES' | 'CERTIFICADO_VENCIDO';
+
+export interface EmbarqueAlerta {
+  embarqueId: string;
+  shipmentNumber: string;
+  tipo: EmbarqueAlertaTipo;
+  mensagem: string;
+}
+
+/** EmbarqueListaDTO: página + resumo e alertas do conjunto filtrado inteiro. */
+export interface EmbarqueLista {
+  items: Embarque[];
+  resumo: EmbarqueResumo;
+  alertas: EmbarqueAlerta[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** Filtros de GET /embarques (e dos relatórios, sem page/size). Datas aaaa-MM-dd. */
+export interface EmbarqueListaFiltros {
+  shipmentStatus?: ShipmentStatus;
+  trackingStatus?: TrackingStatus;
+  /** UUID do cliente exportador */
+  exportador?: string;
+  /** UUID do produto */
+  commodity?: string;
+  portoOrigem?: string;
+  portoDestino?: string;
+  dataInicio?: string;
+  dataFim?: string;
+  page?: number;
+  size?: number;
+}
+
+/** OpcaoReferenciaDTO: item de combo de /opcoes/*. */
+export interface OpcaoReferencia {
+  id: string;
+  nome: string;
+}
+
+export interface ContainerInput {
+  id?: string;
+  containerNumber: string;
+  containerType: ContainerType;
+  sealNumber?: string;
+  tareWeight?: number;
+  grossWeight?: number;
+  netWeight?: number;
+  stuffingDate?: string;
+}
+
+export interface FinanceiroInput {
+  freightCost?: number | null;
+  insuranceCost?: number | null;
+  portCharges?: number | null;
+  currency?: string | null;
+}
+
+/** EmbarqueInput: corpo de POST e PUT /embarques (version obrigatório no PUT). */
+export interface EmbarqueInput {
+  shipmentNumber?: string;
+  contractId?: string;
+  exporterId: string;
+  importerId: string;
+  commodityId: string;
+  quantity: number;
+  unit: 'MT' | 'KG' | 'TON';
+  incoterm?: string;
+  transportMode?: 'MARITIMO' | 'RODOVIARIO' | 'FERROVIARIO';
+  vesselId?: string;
+  shippingCompanyId?: string;
+  bookingNumber?: string;
+  billOfLadingId?: string;
+  freightType?: 'FCL' | 'LCL' | 'BULK';
+  containers?: ContainerInput[];
+  portOriginId: string;
+  portDestinationId: string;
+  transshipmentPortId?: string;
+  routeDescription?: string;
+  etd?: string;
+  eta?: string;
+  ata?: string;
+  trackingUrl?: string;
+  shipmentStatus?: ShipmentStatus;
+  financeiro?: FinanceiroInput;
+  version?: number;
+}
+
+export interface DocumentoVinculado {
+  tipo: string;
+  id: string | null;
+  numero: string | null;
+  status: string | null;
+  /** aaaa-MM-dd */
+  vigencia: string | null;
+}
+
+/** DocumentacaoDetalheDTO */
+export interface DocumentacaoDetalhe {
+  dueId?: string;
+  reId?: string;
+  invoiceId?: string;
+  packingListId?: string;
+  certificateId?: string;
+  billOfLadingId?: string;
+  documentosObrigatorios?: number;
+  documentosPresentes?: number;
+  documentos: DocumentoVinculado[];
+}
+
+/** DocumentacaoInput: PUT /{id}/documentacao. */
+export interface DocumentacaoInput {
+  dueId?: string | null;
+  reId?: string | null;
+  invoiceId?: string | null;
+  packingListId?: string | null;
+  certificateId?: string | null;
+  billOfLadingId?: string | null;
+}
+
+export interface DocumentoGerado {
+  documento: string;
+  id: string;
+  numero: string | null;
+  status: string | null;
+}
+
+export interface Omitido {
+  documento: string;
+  camposFaltantes: string[];
+}
+
+/** GerarDocumentosResultadoDTO */
+export interface GerarDocumentosResultado {
+  criados: DocumentoGerado[];
+  reutilizados: DocumentoGerado[];
+  omitidos: Omitido[];
+}
+
+export type StatusOficialKind = 'DUE' | 'LPCO' | 'PTAX';
+
+export interface StatusOficialItem {
+  kind: StatusOficialKind;
+  status: string | null;
+  source: string | null;
+  queriedAt: string | null;
+  ambiente: string | null;
+  cached: boolean;
+  estado: string | null;
+  codigoErro: string | null;
+}
+
+/** StatusOficialDTO (GET /{id}/status-oficial), somente leitura. */
+export interface StatusOficial {
+  itens: StatusOficialItem[];
+  statusVigiagro: string | null;
+  liberacaoMapa: string | null;
+}
+
+/** ArquivoDTO */
+export interface Arquivo {
+  id: string;
+  embarqueId: string;
+  docKind: string;
+  fileName: string;
+  mime: string;
+  sizeBytes: number;
+  uploadedBy: string | null;
+  uploadedAt: string;
+  ocrExecutado: boolean;
+}
+
+/** ArquivoDownloadDTO: URL assinada de curta duração. */
+export interface ArquivoDownload {
+  url: string;
+  expiresAt: string;
+}
+
+export interface OcrSugestao {
+  campo: string;
+  valorAtual: string | null;
+  valorSugerido: string | null;
+  confianca: number;
+}
+
+/** OcrResultadoDTO */
+export interface OcrResultado {
+  arquivoId: string;
+  docKind: string;
+  ocrDisponivel: boolean;
+  score: number;
+  needsReview: boolean;
+  discrepancias: string[];
+  sugestoes: OcrSugestao[];
+}
+
+/** OcrAplicarInput: nomes dos campos aceitos pelo usuário. */
+export interface OcrAplicarInput {
+  campos: string[];
+}
+
+/** IaResumoDTO (POST /{id}/ia/resumo). */
+export interface IaResumo {
+  summary: string | null;
+  suggestions: string[];
+  model: string | null;
+  generatedAt: string | null;
+  cached: boolean | null;
+  aiNotice: string | null;
+  delayRiskScore: number | null;
+  delayDays: number | null;
+  trackingStatus: string | null;
+  alertas: EmbarqueAlerta[];
+  iaAutomacao: EmbarqueIaAutomacao | null;
+}
+
+/** EmbarqueAuditoriaBffController.ItemDTO */
+export interface AuditoriaItem {
+  id: string;
+  userId: string | null;
+  userName: string | null;
+  action: string;
+  changedFields: Record<string, unknown>;
+  createdAt: string;
+}
+
+/** EmbarqueAuditoriaBffController.PaginaDTO */
+export interface AuditoriaPagina {
+  items: AuditoriaItem[];
+  total: number;
+  page: number;
+  size: number;
 }

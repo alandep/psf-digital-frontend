@@ -366,8 +366,8 @@
                            aria-label="Embarque">
                     <mat-autocomplete #autoEmbarque="matAutocomplete"
                                       (optionSelected)="onEmbarqueSelecionado($event.option.value)">
-                      <mat-option *ngFor="let s of filtrarEmbarques(embarqueFiltro)" [value]="s.shipment_id">
-                        {{ s.shipment_number }}
+                      <mat-option *ngFor="let s of filtrarEmbarques(embarqueFiltro)" [value]="s.id">
+                        {{ s.shipmentNumber }}
                       </mat-option>
                     </mat-autocomplete>
                     <mat-icon matSuffix>inventory</mat-icon>

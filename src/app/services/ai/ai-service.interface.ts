@@ -9,8 +9,6 @@ import {
   AiModelRouteView,
   NcmClassifyRequest,
   NcmClassificationResult,
-  TransportSimRequest,
-  TransportSimResult,
   NlCreateRequest,
   ExportDraft,
   OcrRequest,
@@ -34,7 +32,6 @@ export interface IAiService {
   uso(): Observable<AiUsageView[]>;
   router(): Observable<AiModelRouteView[]>;
   classificarNcm(req: NcmClassifyRequest): Observable<NcmClassificationResult>;
-  simularTransporte(req: TransportSimRequest): Observable<TransportSimResult>;
   criarPorLinguagemNatural(req: NlCreateRequest): Observable<ExportDraft>;
   ocr(req: OcrRequest): Observable<OcrExtractionResult>;
   // OCR multimodal via upload direto (multipart). O backend armazena o binário

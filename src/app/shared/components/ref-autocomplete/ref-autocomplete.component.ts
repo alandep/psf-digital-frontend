@@ -8,11 +8,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RefOption, refLabel } from '../../../services/referencias/referencias.types';
 
+import { REF_INVALID_MESSAGE, normalizeRef } from './ref-search';
+
 const MAX_VISIBLE = 50;
 
-export function normalizeRef(s: string | null | undefined): string {
-  return (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-}
+export { normalizeRef };
 
 /**
  * Combo com busca local para listas grandes (país, porto, importador, produto).
@@ -47,7 +47,7 @@ export function normalizeRef(s: string | null | undefined): string {
         }
       </mat-autocomplete>
       @if (invalidText) {
-        <mat-error>Selecione um item da lista</mat-error>
+        <mat-error>{{ invalidMessage }}</mat-error>
       }
     </mat-form-field>
   `,
@@ -72,6 +72,7 @@ export class RefAutocompleteComponent implements ControlValueAccessor, Validator
   readonly text = new FormControl<string>('', { nonNullable: true });
   filtered: RefOption[] = [];
   invalidText = false;
+  readonly invalidMessage = REF_INVALID_MESSAGE;
 
   private value = '';
   private typed = false;

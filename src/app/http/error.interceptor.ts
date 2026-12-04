@@ -33,8 +33,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           code?: string;
           correlationId?: string;
           status?: number;
+          errors?: unknown;
           retryAfterSeconds?: number;
         };
+        normalized.errors = body.errors;
         normalized.code = body.code;
         normalized.correlationId = body.correlationId;
         normalized.status = err.status;

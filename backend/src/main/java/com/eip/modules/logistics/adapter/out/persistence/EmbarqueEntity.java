@@ -1,5 +1,6 @@
 package com.eip.modules.logistics.adapter.out.persistence;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -59,6 +60,86 @@ public class EmbarqueEntity {
     private LocalDate eta;
 
     private String modal;
+
+    // --- V49: campos completos do embarque (todos anulaveis) ---
+
+    @Column(name = "shipment_number")
+    private String shipmentNumber;
+
+    @Column(name = "exporter_id")
+    private UUID exporterId;
+
+    @Column(name = "importer_id")
+    private UUID importerId;
+
+    @Column(name = "commodity_id")
+    private UUID commodityId;
+
+    private String commodity;
+
+    private BigDecimal quantity;
+
+    private String unit;
+
+    private String incoterm;
+
+    @Column(name = "shipping_company")
+    private String shippingCompany;
+
+    @Column(name = "booking_number")
+    private String bookingNumber;
+
+    @Column(name = "bill_of_lading_id")
+    private UUID billOfLadingId;
+
+    @Column(name = "freight_type")
+    private String freightType;
+
+    @Column(name = "transshipment_port_id")
+    private UUID transshipmentPortId;
+
+    @Column(name = "route_description")
+    private String routeDescription;
+
+    private LocalDate ata;
+
+    @Column(name = "tracking_url")
+    private String trackingUrl;
+
+    @Column(name = "delay_risk_score")
+    private Integer delayRiskScore;
+
+    @Column(name = "freight_cost")
+    private BigDecimal freightCost;
+
+    @Column(name = "insurance_cost")
+    private BigDecimal insuranceCost;
+
+    @Column(name = "port_charges")
+    private BigDecimal portCharges;
+
+    private String currency;
+
+    @Column(name = "due_id")
+    private UUID dueId;
+
+    @Column(name = "re_id")
+    private UUID reId;
+
+    @Column(name = "invoice_id")
+    private UUID invoiceId;
+
+    @Column(name = "packing_list_id")
+    private UUID packingListId;
+
+    @Column(name = "certificate_id")
+    private UUID certificateId;
+
+    @Column(name = "created_by")
+    private UUID createdBy;
+
+    @Column(name = "updated_by")
+    private UUID updatedBy;
 
     @Version
     private long version;

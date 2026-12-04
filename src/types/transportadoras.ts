@@ -1,3 +1,5 @@
+import type { Indicador } from './indicador';
+
 export type ModalType = 'RODOVIÁRIO' | 'FERROVIÁRIO' | 'MARÍTIMO' | 'FLUVIAL' | 'AÉREO' | 'MULTIMODAL';
 export type CarrierStatus = 'ATIVA' | 'INATIVA' | 'SUSPENSA' | 'HOMOLOGAÇÃO';
 
@@ -18,7 +20,6 @@ export interface Transportadora {
   status: CarrierStatus;
   aiScore: number;
   avgSLA: number;
-  overallRating: number;
   totalDeliveries: number;
   onTimeRate: number;
   costPerTon: number;
@@ -62,7 +63,6 @@ export interface CarrierFleet {
   avgFleetAge: number;
   currentAvailability: number;
   specialEquipment: string[];
-  trackingAvailable: boolean;
   technologies: string[];
 }
 
@@ -71,9 +71,6 @@ export interface TrackingEvent {
   carrierId: string;
   shipmentId: string;
   timestamp: Date;
-  latitude: number;
-  longitude: number;
-  speed: number;
   status: string;
   event: string;
   details: string;
@@ -84,13 +81,7 @@ export interface PerformanceIndicator {
   punctuality: number;
   sla: number;
   avgDeliveryTime: number;
-  damageRate: number;
-  incidentRate: number;
-  returnRate: number;
-  avgResponseTime: number;
-  nps: number | null;
   costPerTon: number;
-  costPerKm: number;
 }
 
 export interface CarrierAIInsights {
@@ -142,8 +133,6 @@ export interface TransportSimulationResult {
   estimatedCost: number;
   estimatedTime: number;
   eta: Date;
-  emissions: number;
-  riskLevel: string;
   availability: string;
   ranking: CarrierRankItem[];
 }
@@ -164,4 +153,221 @@ export interface TransportadoraMetrics {
   avgSLA: number;
   avgCostPerTon: number;
   totalDeliveriesMonth: number;
+}
+
+// ============================================================================
+// Contrato do backend: docs/transportadoras-contract.md
+// Os nomes de campo abaixo são idênticos aos dos records Java em
+// com.eip.modules.logistics.adapter.in.bff.dto.transportadora (camelCase).
+// `Indicador<T>` com `semDados` verdadeiro representa Sem_Dados: nunca há valor estimado.
+// Datas: `aaaa-MM-dd`; instantes: ISO-8601. CNPJ e telefone trafegam só com dígitos.
+// ============================================================================
+
+/** KPIs da tela (GET /bff/logistica/transportadoras/kpis). */
+export interface TransportadoraKpis {
+  totalTransportadoras: number;
+  ativas: number;
+  transportadorasComEntregas: number;
+  scoreMedio: Indicador<number>;
+  slaMedio: Indicador<number>;
+  custoMedioPorTonelada: Indicador<number>;
+}
+
+/** Linha da lista (GET /bff/logistica/transportadoras). */
+export interface TransportadoraListaItem {
+  id: string;
+  razaoSocial: string;
+  nomeFantasia: string;
+  cnpj: string;
+  modalPrincipal: ModalType;
+  country: string;
+  state: string;
+  city: string;
+  status: CarrierStatus;
+  score: Indicador<number>;
+  sla: Indicador<number>;
+  custoPorTonelada: Indicador<number>;
+  totalEntregas: number;
+}
+
+export interface TransportadoraLista {
+  items: TransportadoraListaItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+}
+
+/** Parâmetros de consulta da lista e do PDF (não é DTO). */
+export interface TransportadoraListaParams {
+  q?: string;
+  modalPrincipal?: ModalType;
+  status?: CarrierStatus;
+  state?: string;
+  minScore?: number;
+  maxCostPerTon?: number;
+  page?: number;
+  size?: number;
+}
+
+/** Corpo de POST e PUT /bff/logistica/transportadoras. `version` é obrigatório no PUT. */
+export interface TransportadoraCadastroRequest {
+  razaoSocial: string;
+  nomeFantasia?: string;
+  cnpj: string;
+  modalPrincipal: ModalType;
+  country: string;
+  state?: string;
+  city?: string;
+  address?: string;
+  commercialContact?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  status: CarrierStatus;
+  version?: number;
+}
+
+/** Cadastro devolvido pelo detalhe, POST e PUT. */
+export interface TransportadoraCadastrais {
+  id: string;
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  cnpj: string;
+  modalPrincipal: ModalType;
+  country: string;
+  state: string | null;
+  city: string | null;
+  address: string | null;
+  commercialContact: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  status: CarrierStatus;
+  createdAt: string | null;
+  updatedAt: string | null;
+  version: number;
+}
+
+export interface RotaFrequente {
+  origin: string;
+  destination: string;
+  shipmentCount: number;
+  avgTimeDays: Indicador<number>;
+  avgFreightCost: Indicador<number>;
+}
+
+export interface TransportadoraServicosCobertura {
+  modalPrincipal: ModalType | null;
+  modaisOperados: string[];
+  portos: string[];
+  paises: string[];
+  rotasFrequentes: RotaFrequente[];
+  amostraEmbarques: number;
+}
+
+export interface TransportadoraDesempenho {
+  score: Indicador<number>;
+  punctuality: Indicador<number>;
+  sla: Indicador<number>;
+  avgDeliveryTimeDays: Indicador<number>;
+  costPerTon: Indicador<number>;
+  totalDeliveries: number;
+}
+
+export interface TransportadoraEmbarqueLigado {
+  id: string;
+  shipmentNumber: string;
+  portOriginName: string | null;
+  portDestinationName: string | null;
+  transportMode: string | null;
+  quantity: number | null;
+  unit: string | null;
+  etd: string | null;
+  eta: string | null;
+  ata: string | null;
+  delayDays: number;
+  shipmentStatus: 'PLANEJADO' | 'EM_TRANSITO' | 'ENTREGUE' | 'CANCELADO';
+  trackingStatus: 'On Time' | 'Risk' | 'Delayed';
+}
+
+export interface TransportadoraAlerta {
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  code: string;
+  message: string;
+}
+
+export interface TransportadoraSugestao {
+  action: string;
+  reason: string;
+}
+
+/** Bloco "Gerado por IA", separado dos indicadores calculados. */
+export interface TransportadoraTextoIa {
+  executiveSummary: string | null;
+  suggestions: TransportadoraSugestao[];
+  model: string | null;
+  generatedAt: string | null;
+  cached: boolean;
+  unavailableReason: string | null;
+}
+
+/** GET|POST /bff/logistica/transportadoras/{id}/ia/insights. */
+export interface TransportadoraInsights {
+  score: Indicador<number>;
+  alerts: TransportadoraAlerta[];
+  ia: TransportadoraTextoIa | null;
+}
+
+/** GET /bff/logistica/transportadoras/{id}. */
+export interface TransportadoraDetalhe {
+  cadastrais: TransportadoraCadastrais;
+  servicosCobertura: TransportadoraServicosCobertura;
+  desempenho: TransportadoraDesempenho;
+  embarquesLigados: TransportadoraEmbarqueLigado[];
+  totalEmbarquesLigados: number;
+  iaInsights: TransportadoraInsights;
+}
+
+/** GET /bff/logistica/transportadoras/opcoes (combos de outras telas). */
+export interface TransportadoraOpcao {
+  id: string;
+  nome: string;
+  cnpj: string | null;
+  status: CarrierStatus;
+}
+
+/** POST /bff/logistica/transportadoras/simulacao. */
+export interface TransportadoraSimulacaoRequest {
+  origin: string;
+  destination: string;
+  product: string;
+  quantity: number;
+  modal: ModalType;
+  incoterm?: string;
+  desiredDate: string;
+}
+
+export interface TransportadoraRankingItem {
+  position: number;
+  carrierId: string;
+  carrierName: string;
+  sla: number;
+  costPerTon: Indicador<number>;
+  availability: boolean | null;
+  sampleSize: number;
+}
+
+export interface TransportadoraSimulacaoResultado {
+  semDados: boolean;
+  motivo: string | null;
+  bestCarrierId: string | null;
+  bestCarrier: string | null;
+  estimatedCost: Indicador<number>;
+  estimatedTime: Indicador<number>;
+  eta: string | null;
+  availability: boolean | null;
+  sampleSize: number;
+  ranking: TransportadoraRankingItem[];
+  aiExplanation: string | null;
+  aiUnavailableReason: string | null;
 }

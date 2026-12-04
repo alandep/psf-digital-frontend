@@ -2,6 +2,7 @@ import { AfterViewInit, DestroyRef, Directive, ElementRef, HostListener, Input, 
 import { NgControl } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatCardNumber } from '../payment/card-utils';
+import { maskCnpj, maskCpf, maskTelefone } from './input-mask.functions';
 
 export type MaskType = 'cpf' | 'cnpj' | 'telefone' | 'cep' | 'cartao' | 'validade' | 'cvv';
 
@@ -103,11 +104,11 @@ export class InputMaskDirective implements AfterViewInit {
     const digits = (value || '').replace(/\D/g, '');
     switch (this.maskType) {
       case 'cpf':
-        return this.maskCpf(digits);
+        return maskCpf(digits);
       case 'cnpj':
-        return this.maskCnpj(digits);
+        return maskCnpj(digits);
       case 'telefone':
-        return this.maskTelefone(digits);
+        return maskTelefone(digits);
       case 'cep':
         return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5, 8)}` : digits;
       case 'cartao':
@@ -128,50 +129,5 @@ export class InputMaskDirective implements AfterViewInit {
       s = `0${s}`;
     }
     return s.length > 2 ? `${s.slice(0, 2)}/${s.slice(2)}` : s;
-  }
-
-  private maskCpf(d: string): string {
-    const s = d.slice(0, 11);
-    let out = s;
-    if (s.length > 9) {
-      out = `${s.slice(0, 3)}.${s.slice(3, 6)}.${s.slice(6, 9)}-${s.slice(9)}`;
-    } else if (s.length > 6) {
-      out = `${s.slice(0, 3)}.${s.slice(3, 6)}.${s.slice(6)}`;
-    } else if (s.length > 3) {
-      out = `${s.slice(0, 3)}.${s.slice(3)}`;
-    }
-    return out;
-  }
-
-  private maskCnpj(d: string): string {
-    const s = d.slice(0, 14);
-    let out = s;
-    if (s.length > 12) {
-      out = `${s.slice(0, 2)}.${s.slice(2, 5)}.${s.slice(5, 8)}/${s.slice(8, 12)}-${s.slice(12)}`;
-    } else if (s.length > 8) {
-      out = `${s.slice(0, 2)}.${s.slice(2, 5)}.${s.slice(5, 8)}/${s.slice(8)}`;
-    } else if (s.length > 5) {
-      out = `${s.slice(0, 2)}.${s.slice(2, 5)}.${s.slice(5)}`;
-    } else if (s.length > 2) {
-      out = `${s.slice(0, 2)}.${s.slice(2)}`;
-    }
-    return out;
-  }
-
-  private maskTelefone(d: string): string {
-    const s = d.slice(0, 11);
-    if (s.length === 0) {
-      return '';
-    }
-    if (s.length <= 2) {
-      return `(${s}`;
-    }
-    if (s.length <= 6) {
-      return `(${s.slice(0, 2)}) ${s.slice(2)}`;
-    }
-    if (s.length <= 10) {
-      return `(${s.slice(0, 2)}) ${s.slice(2, 6)}-${s.slice(6)}`;
-    }
-    return `(${s.slice(0, 2)}) ${s.slice(2, 7)}-${s.slice(7)}`;
   }
 }

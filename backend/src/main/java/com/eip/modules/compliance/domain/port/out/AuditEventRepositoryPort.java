@@ -11,4 +11,7 @@ import com.eip.modules.compliance.domain.model.AuditEvent;
 public interface AuditEventRepositoryPort {
 
     List<AuditEvent> listar(UUID org, String resourceType, int limit);
+
+    /** Appends a new event to the audit trail (insert only, never update). */
+    void registrar(AuditEvent event);
 }

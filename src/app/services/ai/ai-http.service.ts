@@ -13,8 +13,6 @@ import {
   AiModelRouteView,
   NcmClassifyRequest,
   NcmClassificationResult,
-  TransportSimRequest,
-  TransportSimResult,
   NlCreateRequest,
   ExportDraft,
   OcrRequest,
@@ -69,10 +67,6 @@ export class AiHttpService implements IAiService {
   // corpo direto, sem JSON.parse manual no front.
   classificarNcm(req: NcmClassifyRequest): Observable<NcmClassificationResult> {
     return this.http.post<NcmClassificationResult>(`${this.api}/ncm/classificar`, req);
-  }
-
-  simularTransporte(req: TransportSimRequest): Observable<TransportSimResult> {
-    return this.http.post<TransportSimResult>(`${this.api}/transporte/simular`, req);
   }
 
   criarPorLinguagemNatural(req: NlCreateRequest): Observable<ExportDraft> {

@@ -1,0 +1,50 @@
+{
+  "Indicador": ["motivo", "semDados", "valor"],
+  "PortoAlerta": ["detectedAt", "message", "severity"],
+  "PortoCadastroRequest": [
+    "annualCapacity", "city", "country", "infraestrutura", "latitude", "longitude", "operatingHours",
+    "operationalStatus", "operator", "portType", "portoReferenciaId", "version"
+  ],
+  "PortoDadosGerais": [
+    "annualCapacity", "city", "country", "id", "lastUpdated", "latitude", "longitude", "name",
+    "operatingHours", "operationalStatus", "operator", "portType", "portoReferenciaId", "unLocode", "version"
+  ],
+  "PortoDetalhe": ["dadosGerais", "infraestrutura"],
+  "PortoDocumento": ["kind", "number", "status"],
+  "PortoEmbarque": [
+    "ata", "bookingNumber", "containerNumbers", "documentos", "eta", "etd", "id", "portId",
+    "shipmentNumber", "shipmentStatus", "trackingStatus", "vesselName"
+  ],
+  "PortoEmbarques": ["ativos", "entreguesRecentes"],
+  "PortoIndicadoresOperacionais": [
+    "avgBerthingTime", "avgClearanceTime", "avgWaitTime", "congestionLevel", "currentOccupancy",
+    "dailyMovement", "lastUpdated", "portId", "sampleSize"
+  ],
+  "PortoInfraestrutura": [
+    "berthCount", "containerYardCapacity", "customsServices", "dailyMovementCapacity", "equipment",
+    "maxDraft", "siloCount", "storageCapacity", "supportedModals", "warehouseCount"
+  ],
+  "PortoInsights": [
+    "aiNotice", "alerts", "cached", "executiveSummary", "generatedAt", "logisticsScore", "model",
+    "portId", "portRanking"
+  ],
+  "PortoKpis": [
+    "embarquesAtivos", "portosCongestionados", "portosOperacionais", "scoreLogisticoMedio", "totalPortos"
+  ],
+  "PortoLista": ["items", "page", "size", "total"],
+  "PortoListaItem": [
+    "annualCapacity", "city", "congestionLevel", "country", "id", "lastUpdated", "logisticsScore",
+    "name", "operationalStatus", "operator", "portType", "unLocode"
+  ],
+  "PortoRankingItem": ["congestionLevel", "logisticsScore", "portId", "portName", "position"],
+  "PortoRotaLogistica": ["avgCost", "avgTime", "destination", "id", "origin", "portId", "shipmentCount"],
+  "PortoSimulacaoAlternativa": [
+    "cost", "delayRate", "port", "portId", "position", "route", "routeId", "sampleSize", "time"
+  ],
+  "PortoSimulacaoRequest": ["date", "destination", "incoterm", "origin", "product", "quantity"],
+  "PortoSimulacaoResposta": ["aiNotice", "explanation", "resultado"],
+  "PortoSimulacaoResultado": [
+    "alternatives", "bestPort", "bestRoute", "delayRate", "estimatedCost", "estimatedTime", "eta",
+    "sampleSize"
+  ]
+}

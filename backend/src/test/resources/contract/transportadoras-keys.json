@@ -1,0 +1,20 @@
+{
+  "RotaFrequente" : [ "origin", "destination", "shipmentCount", "avgTimeDays", "avgFreightCost" ],
+  "TransportadoraAlerta" : [ "severity", "code", "message" ],
+  "TransportadoraCadastrais" : [ "id", "razaoSocial", "nomeFantasia", "cnpj", "modalPrincipal", "country", "state", "city", "address", "commercialContact", "phone", "email", "website", "status", "createdAt", "updatedAt", "version" ],
+  "TransportadoraCadastroRequest" : [ "razaoSocial", "nomeFantasia", "cnpj", "modalPrincipal", "country", "state", "city", "address", "commercialContact", "phone", "email", "website", "status", "version" ],
+  "TransportadoraDesempenho" : [ "score", "punctuality", "sla", "avgDeliveryTimeDays", "costPerTon", "totalDeliveries" ],
+  "TransportadoraDetalhe" : [ "cadastrais", "servicosCobertura", "desempenho", "embarquesLigados", "totalEmbarquesLigados", "iaInsights" ],
+  "TransportadoraEmbarqueLigado" : [ "id", "shipmentNumber", "portOriginName", "portDestinationName", "transportMode", "quantity", "unit", "etd", "eta", "ata", "delayDays", "shipmentStatus", "trackingStatus" ],
+  "TransportadoraInsights" : [ "score", "alerts", "ia" ],
+  "TransportadoraKpis" : [ "totalTransportadoras", "ativas", "transportadorasComEntregas", "scoreMedio", "slaMedio", "custoMedioPorTonelada" ],
+  "TransportadoraLista" : [ "items", "page", "size", "totalElements" ],
+  "TransportadoraListaItem" : [ "id", "razaoSocial", "nomeFantasia", "cnpj", "modalPrincipal", "country", "state", "city", "status", "score", "sla", "custoPorTonelada", "totalEntregas" ],
+  "TransportadoraOpcao" : [ "id", "nome", "cnpj", "status" ],
+  "TransportadoraRankingItem" : [ "position", "carrierId", "carrierName", "sla", "costPerTon", "availability", "sampleSize" ],
+  "TransportadoraServicosCobertura" : [ "modalPrincipal", "modaisOperados", "portos", "paises", "rotasFrequentes", "amostraEmbarques" ],
+  "TransportadoraSimulacaoRequest" : [ "origin", "destination", "product", "quantity", "modal", "incoterm", "desiredDate" ],
+  "TransportadoraSimulacaoResultado" : [ "semDados", "motivo", "bestCarrierId", "bestCarrier", "estimatedCost", "estimatedTime", "eta", "availability", "sampleSize", "ranking", "aiExplanation", "aiUnavailableReason" ],
+  "TransportadoraSugestao" : [ "action", "reason" ],
+  "TransportadoraTextoIa" : [ "executiveSummary", "suggestions", "model", "generatedAt", "cached", "unavailableReason" ]
+}

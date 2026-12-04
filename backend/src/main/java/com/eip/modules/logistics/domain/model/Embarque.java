@@ -111,9 +111,10 @@ public final class Embarque {
      * @throws BusinessRuleException if the shipment is already {@code ENTREGUE}
      */
     public void cancelar() {
-        if (status == EmbarqueStatus.ENTREGUE) {
+        // Mesma matriz de ShipmentStatus: so PLANEJADO e EM_TRANSITO podem ser cancelados.
+        if (!ShipmentStatus.valueOf(status.name()).canTransitionTo(ShipmentStatus.CANCELADO)) {
             throw new BusinessRuleException(
-                    "Embarque ENTREGUE nao pode ser cancelado");
+                    "Embarque " + status + " nao pode ser cancelado");
         }
         this.status = EmbarqueStatus.CANCELADO;
     }

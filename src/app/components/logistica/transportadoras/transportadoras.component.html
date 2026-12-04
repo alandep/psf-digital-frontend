@@ -1,10 +1,7 @@
-<!-- Main Container -->
 <div class="transportadoras-container">
 
-  <!-- Loading Bar -->
   <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
 
-  <!-- Header Premium -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -21,22 +18,22 @@
         <button mat-raised-button color="primary" (click)="isSimulationExpanded = !isSimulationExpanded">
           <mat-icon>science</mat-icon> Simular Transporte
         </button>
-        <button mat-raised-button color="primary" (click)="exportPDF()" *appHasPermission="'logistica/transportadoras:export'">
+        <button mat-raised-button color="primary" (click)="exportPDF()" [disabled]="isLoading || exportando"
+                *appHasPermission="'logistica/transportadoras:export'">
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard Cards -->
+  <p class="state-msg state-error" *ngIf="erroKpis" role="alert">{{ erroKpis }}</p>
+
   <div class="kpi-dashboard">
     <mat-card class="kpi-card kpi-total">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>local_shipping</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>local_shipping</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.totalCarriers || 0 }}</div>
+          <div class="kpi-value">{{ kpis ? kpis.totalTransportadoras : (loadingKpis ? '...' : 'Sem dados') }}</div>
           <div class="kpi-label">Total Transportadoras</div>
         </div>
       </mat-card-content>
@@ -44,11 +41,9 @@
 
     <mat-card class="kpi-card kpi-active">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>check_circle</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>check_circle</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.activeCount || 0 }}</div>
+          <div class="kpi-value">{{ kpis ? kpis.ativas : (loadingKpis ? '...' : 'Sem dados') }}</div>
           <div class="kpi-label">Ativas</div>
         </div>
       </mat-card-content>
@@ -56,11 +51,10 @@
 
     <mat-card class="kpi-card kpi-score">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>insights</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>insights</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.avgScore || 0 }}</div>
+          <div class="kpi-value">{{ kpis ? ind(kpis.scoreMedio, '1.0-1') : (loadingKpis ? '...' : 'Sem dados') }}</div>
+          <div class="kpi-motivo" *ngIf="kpis && !temValor(kpis.scoreMedio)">{{ motivo(kpis.scoreMedio) }}</div>
           <div class="kpi-label">Score Médio</div>
         </div>
       </mat-card-content>
@@ -68,11 +62,10 @@
 
     <mat-card class="kpi-card kpi-sla">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>speed</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>speed</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.avgSLA || 0 }}%</div>
+          <div class="kpi-value">{{ kpis ? ind(kpis.slaMedio, '1.0-1', '', '%') : (loadingKpis ? '...' : 'Sem dados') }}</div>
+          <div class="kpi-motivo" *ngIf="kpis && !temValor(kpis.slaMedio)">{{ motivo(kpis.slaMedio) }}</div>
           <div class="kpi-label">SLA Médio</div>
         </div>
       </mat-card-content>
@@ -80,125 +73,22 @@
 
     <mat-card class="kpi-card kpi-cost">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>attach_money</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>attach_money</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">USD {{ metrics?.avgCostPerTon || 0 }}</div>
+          <div class="kpi-value">{{ kpis ? ind(kpis.custoMedioPorTonelada, '1.2-2', 'R$ ') : (loadingKpis ? '...' : 'Sem dados') }}</div>
+          <div class="kpi-motivo" *ngIf="kpis && !temValor(kpis.custoMedioPorTonelada)">{{ motivo(kpis.custoMedioPorTonelada) }}</div>
           <div class="kpi-label">Custo Médio/Ton</div>
         </div>
       </mat-card-content>
     </mat-card>
   </div>
 
-  <!-- Simulation Card (Hero Feature) -->
   <mat-card class="simulation-card" *ngIf="isSimulationExpanded">
-    <mat-card-header>
-      <mat-icon mat-card-avatar class="simulation-icon">psychology</mat-icon>
-      <mat-card-title>Simulação de Transporte com IA</mat-card-title>
-      <mat-card-subtitle>Encontre a melhor transportadora, modal e rota para sua carga</mat-card-subtitle>
-    </mat-card-header>
     <mat-card-content>
-      <form [formGroup]="simulationForm" class="simulation-form">
-        <div class="simulation-fields">
-          <mat-form-field appearance="outline">
-            <mat-label>Origem</mat-label>
-            <input matInput formControlName="origin" placeholder="Ex: Rondonópolis - MT">
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Destino</mat-label>
-            <input matInput formControlName="destination" placeholder="Ex: Santos - SP">
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Produto</mat-label>
-            <input matInput formControlName="product" placeholder="Ex: Soja em Grãos">
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Quantidade (ton)</mat-label>
-            <input matInput type="number" formControlName="quantity" placeholder="5000">
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Modal Preferido</mat-label>
-            <mat-select formControlName="modal">
-              <mat-option value="">Qualquer</mat-option>
-              <mat-option *ngFor="let m of modals" [value]="m">{{ m }}</mat-option>
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Incoterm</mat-label>
-            <mat-select formControlName="incoterm">
-              <mat-option value="FOB">FOB</mat-option>
-              <mat-option value="CIF">CIF</mat-option>
-              <mat-option value="CFR">CFR</mat-option>
-              <mat-option value="EXW">EXW</mat-option>
-              <mat-option value="DDP">DDP</mat-option>
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Data Desejada</mat-label>
-            <input matInput [matDatepicker]="picker" formControlName="desiredDate">
-            <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-            <mat-datepicker #picker></mat-datepicker>
-          </mat-form-field>
-        </div>
-
-        <div class="simulation-actions">
-          <button mat-raised-button color="primary" (click)="simulate()" [disabled]="isSimulating || simulationForm.invalid">
-            <mat-icon>science</mat-icon>
-            {{ isSimulating ? 'Simulando...' : 'Simular Transporte' }}
-          </button>
-          <mat-progress-spinner *ngIf="isSimulating" mode="indeterminate" diameter="24"></mat-progress-spinner>
-        </div>
-      </form>
-
-      <!-- Simulation Result (sugestão da IA — humano no circuito, Req 15.7) -->
-      <div class="simulation-result" *ngIf="simulationResult">
-        <mat-divider></mat-divider>
-        <h3><mat-icon>emoji_objects</mat-icon> Resultado da Simulação</h3>
-        <div class="result-grid">
-          <div class="result-item result-best">
-            <span class="result-label">Transportadora Recomendada</span>
-            <span class="result-value">{{ simulationResult.carrier }}</span>
-          </div>
-          <div class="result-item">
-            <span class="result-label">Modal</span>
-            <span class="result-value">{{ simulationResult.modal }}</span>
-          </div>
-          <div class="result-item">
-            <span class="result-label">Rota</span>
-            <span class="result-value">{{ simulationResult.route }}</span>
-          </div>
-          <div class="result-item" *ngIf="simulationResult.estimatedTransitDays != null">
-            <span class="result-label">Prazo Estimado</span>
-            <span class="result-value">{{ simulationResult.estimatedTransitDays }} dias</span>
-          </div>
-          <div class="result-item" *ngIf="simulationResult.estimatedCost != null">
-            <span class="result-label">Custo Estimado</span>
-            <span class="result-value">USD {{ simulationResult.estimatedCost | number:'1.0-0' }}</span>
-          </div>
-        </div>
-
-        <!-- Justificativa da recomendação -->
-        <div class="result-rationale" *ngIf="simulationResult.rationale">
-          <h4>Justificativa</h4>
-          <p>{{ simulationResult.rationale }}</p>
-        </div>
-
-        <p class="result-disclaimer">
-          <mat-icon inline>info</mat-icon>
-          Esta é uma sugestão gerada por IA. Nenhuma contratação é feita automaticamente.
-        </p>
-      </div>
+      <app-transportadora-simulacao></app-transportadora-simulacao>
     </mat-card-content>
   </mat-card>
 
-  <!-- Filters Section -->
   <mat-card class="filters-card">
     <mat-card-content>
       <form [formGroup]="filterForm" class="filters-form">
@@ -229,23 +119,23 @@
             <mat-label>Estado</mat-label>
             <mat-select formControlName="state">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let st of states" [value]="st">{{ st }}</mat-option>
+              <mat-option *ngFor="let st of states" [value]="st.uf">{{ st.uf }} - {{ st.name }}</mat-option>
             </mat-select>
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Score Mínimo</mat-label>
-            <input matInput type="number" formControlName="minScore" placeholder="Ex: 80">
+            <input matInput type="number" min="0" max="100" formControlName="minScore" placeholder="Ex: 80">
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>Custo Máx/Ton (USD)</mat-label>
-            <input matInput type="number" formControlName="maxCostPerTon" placeholder="Ex: 50">
+            <mat-label>Custo Máx/Ton (R$)</mat-label>
+            <input matInput type="number" min="0" formControlName="maxCostPerTon" placeholder="Ex: 50">
           </mat-form-field>
         </div>
 
         <div class="clear-filter-wrapper">
-          <button mat-button class="clear-filters-btn" (click)="clearFilters()">
+          <button mat-button type="button" class="clear-filters-btn" (click)="clearFilters()">
             <mat-icon>filter_list_off</mat-icon> Limpar Filtros
           </button>
         </div>
@@ -253,96 +143,92 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Results Grid -->
   <mat-card class="results-card">
     <mat-card-content>
       <div class="results-header">
-        <h3>{{ filteredTransportadoras.length }} transportadoras encontradas</h3>
+        <h3>{{ total }} transportadoras encontradas</h3>
       </div>
 
-      <table mat-table [dataSource]="filteredTransportadoras" class="transportadoras-table">
-        <!-- Nome Fantasia Column -->
-        <ng-container matColumnDef="nomeFantasia">
-          <th mat-header-cell *matHeaderCellDef>Nome</th>
+      <p class="state-msg state-error" *ngIf="erro" role="alert">
+        {{ erro }}
+        <button mat-button type="button" (click)="loadTransportadoras()">Tentar novamente</button>
+      </p>
+      <p class="state-msg" *ngIf="isLoading && !items.length && !erro">Carregando transportadoras...</p>
+      <p class="state-msg" *ngIf="!isLoading && !erro && !items.length">Nenhuma transportadora encontrada para os filtros informados.</p>
+
+      <table mat-table [dataSource]="items" class="transportadoras-table" *ngIf="items.length">
+        <ng-container matColumnDef="razaoSocial">
+          <th mat-header-cell *matHeaderCellDef>Razão Social</th>
           <td mat-cell *matCellDef="let t">
-            <span class="carrier-name">{{ t.nomeFantasia }}</span>
+            <span class="carrier-name">{{ t.razaoSocial }}</span>
           </td>
         </ng-container>
 
-        <!-- CNPJ Column -->
         <ng-container matColumnDef="cnpj">
           <th mat-header-cell *matHeaderCellDef>CNPJ</th>
-          <td mat-cell *matCellDef="let t">
-            <span class="code-badge">{{ t.cnpj }}</span>
-          </td>
+          <td mat-cell *matCellDef="let t"><span class="code-badge">{{ formatCnpj(t.cnpj) }}</span></td>
         </ng-container>
 
-        <!-- Modal Column -->
         <ng-container matColumnDef="modalPrincipal">
           <th mat-header-cell *matHeaderCellDef>Modal</th>
           <td mat-cell *matCellDef="let t">
-            <span class="modal-chip" [ngClass]="getModalClass(t.modalPrincipal)">
-              {{ t.modalPrincipal }}
-            </span>
+            <span class="modal-chip" [ngClass]="getModalClass(t.modalPrincipal)">{{ t.modalPrincipal }}</span>
           </td>
         </ng-container>
 
-        <!-- State Column -->
         <ng-container matColumnDef="state">
           <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let t">{{ t.state }}</td>
+          <td mat-cell *matCellDef="let t">{{ t.state || '-' }}</td>
         </ng-container>
 
-        <!-- Status Column -->
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>Status</th>
           <td mat-cell *matCellDef="let t">
-            <span class="status-chip" [ngClass]="getStatusClass(t.status)">
-              {{ t.status }}
+            <span class="status-chip" [ngClass]="getStatusClass(t.status)">{{ t.status }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="score">
+          <th mat-header-cell *matHeaderCellDef>Score IA</th>
+          <td mat-cell *matCellDef="let t">
+            <div class="score-indicator" *ngIf="temValor(t.score); else semScore">
+              <mat-progress-bar mode="determinate" [value]="t.score.valor"></mat-progress-bar>
+              <span class="score-value">{{ ind(t.score) }}</span>
+            </div>
+            <ng-template #semScore><span class="sem-dados" [matTooltip]="motivo(t.score)">Sem dados</span></ng-template>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="sla">
+          <th mat-header-cell *matHeaderCellDef>SLA</th>
+          <td mat-cell *matCellDef="let t">
+            <div class="sla-bar" *ngIf="temValor(t.sla); else semSla">
+              <mat-progress-bar mode="determinate" [value]="t.sla.valor"></mat-progress-bar>
+              <span class="sla-value">{{ ind(t.sla, '1.0-1', '', '%') }}</span>
+            </div>
+            <ng-template #semSla><span class="sem-dados" [matTooltip]="motivo(t.sla)">Sem dados</span></ng-template>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="custoPorTonelada">
+          <th mat-header-cell *matHeaderCellDef>Custo/Ton</th>
+          <td mat-cell *matCellDef="let t">
+            <span [class.sem-dados]="!temValor(t.custoPorTonelada)" [matTooltip]="motivo(t.custoPorTonelada)">
+              {{ ind(t.custoPorTonelada, '1.2-2', 'R$ ') }}
             </span>
           </td>
         </ng-container>
 
-        <!-- AI Score Column -->
-        <ng-container matColumnDef="aiScore">
-          <th mat-header-cell *matHeaderCellDef>Score IA</th>
-          <td mat-cell *matCellDef="let t">
-            <div class="score-indicator">
-              <mat-progress-bar mode="determinate" [value]="t.aiScore"></mat-progress-bar>
-              <span class="score-value">{{ t.aiScore }}</span>
-            </div>
-          </td>
-        </ng-container>
-
-        <!-- SLA Column -->
-        <ng-container matColumnDef="avgSLA">
-          <th mat-header-cell *matHeaderCellDef>SLA</th>
-          <td mat-cell *matCellDef="let t">
-            <div class="sla-bar">
-              <mat-progress-bar mode="determinate" [value]="t.avgSLA"></mat-progress-bar>
-              <span class="sla-value">{{ t.avgSLA }}%</span>
-            </div>
-          </td>
-        </ng-container>
-
-        <!-- On Time Rate Column -->
-        <ng-container matColumnDef="onTimeRate">
-          <th mat-header-cell *matHeaderCellDef>Pontualidade</th>
-          <td mat-cell *matCellDef="let t">{{ t.onTimeRate }}%</td>
-        </ng-container>
-
-        <!-- Cost Per Ton Column -->
-        <ng-container matColumnDef="costPerTon">
-          <th mat-header-cell *matHeaderCellDef>Custo/Ton</th>
-          <td mat-cell *matCellDef="let t">USD {{ t.costPerTon | number:'1.2-2' }}</td>
-        </ng-container>
-
-        <!-- Actions Column -->
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef>Ações</th>
           <td mat-cell *matCellDef="let t">
-            <button mat-icon-button color="primary" (click)="selectTransportadora(t)" matTooltip="Ver detalhes">
+            <button mat-icon-button color="primary" type="button" (click)="selectTransportadora(t); $event.stopPropagation()"
+                    matTooltip="Ver detalhes" aria-label="Ver detalhes">
               <mat-icon>visibility</mat-icon>
+            </button>
+            <button mat-icon-button type="button" *appHasPermission="'logistica/transportadoras:edit'"
+                    (click)="editTransportadora(t); $event.stopPropagation()" matTooltip="Editar" aria-label="Editar">
+              <mat-icon>edit</mat-icon>
             </button>
           </td>
         </ng-container>
@@ -350,6 +236,9 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;" (click)="selectTransportadora(row)" class="clickable-row"></tr>
       </table>
+
+      <mat-paginator [length]="total" [pageIndex]="page" [pageSize]="size" [pageSizeOptions]="pageSizeOptions"
+                     (page)="onPage($event)" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
 

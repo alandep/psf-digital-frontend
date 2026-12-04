@@ -1,0 +1,33 @@
+{
+  "EmbarqueDTO": [
+    "ata", "auditoria", "billOfLadingId", "bookingNumber", "commodity", "commodityId",
+    "containerCount", "containers", "contractId", "delayDays", "delayRiskScore", "documentacao",
+    "eta", "etd", "exporterId", "exporterName", "financeiro", "freightType", "iaAutomacao",
+    "id", "importerId", "importerName", "incoterm", "portDestinationId", "portDestinationName",
+    "portOriginId", "portOriginName", "quantity", "routeDescription", "shipmentNumber",
+    "shipmentStatus", "shippingCompany", "shippingCompanyId", "trackingStatus", "trackingUrl",
+    "transportMode", "transshipmentPortId", "unit", "version", "vesselId", "vesselImo", "vesselName"
+  ],
+  "ContainerDTO": [
+    "containerNumber", "containerType", "grossWeight", "id", "netWeight", "sealNumber",
+    "stuffingDate", "tareWeight"
+  ],
+  "EmbarqueResumoDTO": [
+    "embarquesAtivos", "porStatusEmbarque", "porStatusTracking", "somaQuantidadePorUnidade", "total"
+  ],
+  "DocumentacaoDTO": [
+    "billOfLadingId", "certificateId", "documentosObrigatorios", "documentosPresentes", "dueId",
+    "invoiceId", "packingListId", "reId"
+  ],
+  "IaAutomacaoDTO": [
+    "delayRiskScore", "economiaEstimada", "etaPredito", "melhorTransportadora",
+    "melhorTransportadoraId", "motivo", "portoSugerido", "portoSugeridoId", "semDados",
+    "sugestaoRota", "tamanhoAmostra"
+  ],
+  "FinanceiroDTO": [
+    "currency", "freightCost", "insuranceCost", "portCharges", "totalCost"
+  ],
+  "AuditoriaDTO": [
+    "createdAt", "createdBy", "createdByName", "updatedAt", "updatedBy", "updatedByName"
+  ]
+}

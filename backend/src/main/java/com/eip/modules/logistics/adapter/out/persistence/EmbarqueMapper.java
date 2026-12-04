@@ -48,19 +48,28 @@ public class EmbarqueMapper {
     }
 
     private void syncContainers(Embarque domain, EmbarqueEntity entity) {
-        // Replace-all strategy: orphanRemoval clears previous rows, domain
-        // containers are re-inserted.
-        entity.getContainers().clear();
+        // Containers existentes sao atualizados in place (preserva lacre, pesos e stuffing, que o
+        // dominio legado nao carrega); novos sao inseridos e ausentes removidos (orphanRemoval).
+        java.util.Map<UUID, ContainerEntity> atuais = new java.util.HashMap<>();
+        for (ContainerEntity c : entity.getContainers()) {
+            atuais.put(c.getId(), c);
+        }
+        List<ContainerEntity> resultado = new ArrayList<>();
         for (Container container : domain.containers()) {
-            ContainerEntity containerEntity = new ContainerEntity();
-            containerEntity.setId(container.id() != null ? container.id() : UUID.randomUUID());
-            containerEntity.setEmbarque(entity);
-            containerEntity.setOrganizationId(domain.organizationId());
+            ContainerEntity containerEntity = container.id() == null ? null : atuais.get(container.id());
+            if (containerEntity == null) {
+                containerEntity = new ContainerEntity();
+                containerEntity.setId(container.id() != null ? container.id() : UUID.randomUUID());
+                containerEntity.setEmbarque(entity);
+                containerEntity.setOrganizationId(domain.organizationId());
+            }
             containerEntity.setNumero(container.numero());
             containerEntity.setTipo(container.tipo());
             containerEntity.setTara(container.tara());
-            entity.getContainers().add(containerEntity);
+            resultado.add(containerEntity);
         }
+        entity.getContainers().clear();
+        entity.getContainers().addAll(resultado);
     }
 
     /** Maps a persisted entity back to the domain aggregate. */

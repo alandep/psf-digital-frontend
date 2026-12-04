@@ -521,7 +521,7 @@ export class PackingListDetailDialogComponent implements OnInit {
     this.errors.embarques = '';
     this.logistics.getEmbarques().subscribe({
       next: (list) => {
-        this.embarques = list.map((e) => ({ value: e.shipment_id, nome: e.shipment_number, codigo: e.importer_name || null }));
+        this.embarques = list.map((e) => ({ value: e.id, nome: e.shipmentNumber, codigo: e.importerName || null }));
         this.loadingEmbarques = false;
         this.cdr.markForCheck();
       },

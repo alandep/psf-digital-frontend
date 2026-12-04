@@ -1,214 +1,239 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of, forkJoin } from 'rxjs';
-import { map, catchError } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { ILogisticsService } from './logistics-service.interface';
-import { EmbarqueMockService } from '../../../services/embarqueMockService';
 import { environment } from '../../../environments/environment';
-import { Embarque, Rota, PortoInfo, EmbarqueFilters, LogisticsDashboard } from '../../../types/embarque';
+import {
+  Arquivo,
+  ArquivoDownload,
+  AuditoriaPagina,
+  ContainerInput,
+  DocumentacaoDetalhe,
+  DocumentacaoInput,
+  Embarque,
+  EmbarqueFinanceiroAtualizacao,
+  EmbarqueFinanceiroConvertido,
+  EmbarqueIaAutomacao,
+  EmbarqueInput,
+  EmbarqueLista,
+  EmbarqueListaFiltros,
+  GerarDocumentosResultado,
+  IaResumo,
+  LogisticsDashboard,
+  OcrResultado,
+  OpcaoReferencia,
+  ShipmentStatus,
+  StatusOficial
+} from '../../../types/embarque';
 
-// --- Backend BFF DTOs (/bff/logistica) ---
-interface EmbarqueView {
-  id: string;
-  exportId?: string;
-  reference: string;
-  status: string;
-  portoOrigemId?: string;
-  portoDestinoId?: string;
-  navioId?: string;
-  transportadoraId?: string;
-  etd?: string;
-  eta?: string;
-  modal?: string;
-  containerCount?: number;
+type ApiError = Error & { code?: string; correlationId?: string; status?: number; errors?: unknown };
+
+/**
+ * Converte o erro normalizado pelo errorInterceptor ({message, code, correlationId, status})
+ * em mensagem pt-BR com o correlationId do envelope. Preserva code/status/correlationId.
+ */
+export function embarqueErrorMessage(err: unknown): string {
+  const e = (err ?? {}) as Partial<ApiError>;
+  let base: string;
+  switch (e.status) {
+    case 0: base = 'Não foi possível conectar ao servidor.'; break;
+    case 401: base = 'Sessão expirada. Faça login novamente.'; break;
+    case 403: base = 'Você não tem permissão para esta ação.'; break;
+    case 404: base = 'Embarque não encontrado.'; break;
+    case 409: base = e.message || 'Conflito: o registro foi alterado ou já existe.'; break;
+    case 422: base = e.message || 'Dados inválidos.'; break;
+    default:
+      base = e.status != null && e.status >= 500
+        ? 'Erro interno no servidor. Tente novamente em instantes.'
+        : e.message || 'Ocorreu um erro inesperado.';
+  }
+  return e.correlationId ? `${base} (código de correlação: ${e.correlationId})` : base;
 }
 
-interface CriarEmbarqueRequest {
-  reference: string;
-  exportId?: string;
-  portoOrigemId?: string;
-  portoDestinoId?: string;
-  navioId?: string;
-  transportadoraId?: string;
-  etd?: string;
-  eta?: string;
-  modal?: string;
-  containerCount?: number;
+function mapError<T>() {
+  return catchError<T, Observable<never>>((err: unknown) => {
+    const src = (err ?? {}) as Partial<ApiError>;
+    const out = new Error(embarqueErrorMessage(err)) as ApiError;
+    out.code = src.code;
+    out.correlationId = src.correlationId;
+    out.status = src.status;
+    out.errors = src.errors;
+    return throwError(() => out);
+  });
 }
 
-// Backend dashboard counters for shipments.
-interface EmbarquesDashboardResponse {
-  total?: number;
-  porStatus?: { status: string; quantidade: number }[];
-}
-
-// Backend port registry DTO (/bff/logistica/portos → PortoView).
-interface PortoView {
-  id: string;
-  code: string;
-  name: string;
-  country: string;
-}
-
-// HTTP gateway for the logistica/embarque module. Only used when
-// environment.realApis.logistics === true; otherwise the mock adapter is
-// provided. The front mock is far richer than the backend, so methods with no
-// backend endpoint DELEGATE to the injected mock (marked PARTIAL) and the
-// screens keep working during incremental migration.
+// Gateway HTTP do módulo de embarques (/bff/logistica/embarques). Cookies de sessão e
+// o header X-XSRF-TOKEN (escritas) são anexados pelos interceptors globais
+// (credentialsInterceptor/csrfInterceptor). Sem fallback para mock.
 @Injectable({
   providedIn: 'root'
 })
 export class LogisticsHttpService implements ILogisticsService {
   private readonly http = inject(HttpClient);
-  private readonly mock = inject(EmbarqueMockService);
-  private readonly api = `${environment.bffBaseUrl}/bff/logistica`;
+  private readonly api = `${environment.bffBaseUrl}/bff/logistica/embarques`;
 
-  // Maps a backend status (PLANEJADO/EM_TRANSITO/ENTREGUE/CANCELADO) to the
-  // front shipment_status union, falling back to 'Planned' for unknown values.
-  private mapStatus(status?: string): Embarque['shipment_status'] {
-    switch ((status || '').toUpperCase()) {
-      case 'EM_TRANSITO': return 'In Transit';
-      case 'ENTREGUE': return 'Delivered';
-      case 'CANCELADO': return 'Delayed';
-      case 'PLANEJADO': return 'Planned';
-      default: return 'Planned';
+  private params(filtros?: EmbarqueListaFiltros): HttpParams {
+    let p = new HttpParams();
+    if (!filtros) {
+      return p;
     }
-  }
-
-  // Maps EmbarqueView -> front Embarque, filling fields the backend does not
-  // provide with safe defaults so the UI always renders a valid row.
-  private toEmbarque(v: EmbarqueView): Embarque {
-    const now = new Date();
-    return {
-      shipment_id: v.id,
-      shipment_number: v.reference ?? '',
-      contract_id: v.exportId ?? '',
-      exporter_name: '',
-      importer_name: '',
-      commodity: '',
-      quantity: 0,
-      unit: 'MT',
-      container_count: v.containerCount ?? 0,
-      port_origin: v.portoOrigemId ?? '',
-      port_destination: v.portoDestinoId ?? '',
-      shipment_status: this.mapStatus(v.status),
-      tracking_status: 'On Time',
-      last_update: now,
-      transport_mode: 'Marítimo',
-      etd: v.etd ? new Date(v.etd) : undefined,
-      eta: v.eta ? new Date(v.eta) : undefined,
-      created_at: now,
-      created_by: '',
-      updated_at: now,
-      updated_by: ''
-    } as Embarque;
-  }
-
-  // Maps a front partial into the backend CriarEmbarqueRequest (best-effort:
-  // only fields the backend understands are forwarded).
-  private toCreateRequest(e: Partial<Embarque>): CriarEmbarqueRequest {
-    return {
-      reference: e.shipment_number ?? '',
-      exportId: e.contract_id,
-      portoOrigemId: e.port_origin,
-      portoDestinoId: e.port_destination,
-      modal: e.transport_mode,
-      containerCount: e.container_count,
-      etd: e.etd ? new Date(e.etd).toISOString() : undefined,
-      eta: e.eta ? new Date(e.eta).toISOString() : undefined
-    };
-  }
-
-  // --- Backed by the backend BFF ---
-  getEmbarques(filters?: EmbarqueFilters): Observable<Embarque[]> {
-    let params = new HttpParams();
-    if (filters?.shipment_status) {
-      params = params.set('status', filters.shipment_status);
+    for (const [k, v] of Object.entries(filtros)) {
+      if (v !== undefined && v !== null && v !== '') {
+        p = p.set(k, String(v));
+      }
     }
-    return this.http
-      .get<EmbarqueView[]>(`${this.api}/embarques`, { params })
-      .pipe(map((rows) => (rows ?? []).map((r) => this.toEmbarque(r))));
+    return p;
   }
 
-  // Consumes GET /bff/logistica/embarques/dashboard; falls back to the mock
-  // aggregation when the backend is unavailable or returns nothing.
+  // --- Lista, resumo, alertas e dashboard ---
+  listarEmbarques(filtros?: EmbarqueListaFiltros): Observable<EmbarqueLista> {
+    return this.http.get<EmbarqueLista>(this.api, { params: this.params(filtros) }).pipe(mapError());
+  }
+
+  getEmbarques(filtros?: EmbarqueListaFiltros): Observable<Embarque[]> {
+    return this.listarEmbarques({ size: 100, ...filtros }).pipe(map((l) => l.items ?? []));
+  }
+
   getDashboard(): Observable<LogisticsDashboard> {
-    const backend$ = this.http
-      .get<EmbarquesDashboardResponse>(`${this.api}/embarques/dashboard`)
-      .pipe(catchError(() => of<EmbarquesDashboardResponse>({})));
-    return forkJoin({ mock: this.mock.getDashboard(), backend: backend$ }).pipe(
-      map(({ mock, backend }) => {
-        if (backend == null || backend.total == null) {
-          return mock;
-        }
-        return {
-          total: backend.total,
-          porStatus: backend.porStatus && backend.porStatus.length > 0
-            ? backend.porStatus
-            : mock.porStatus
-        } as LogisticsDashboard;
-      })
-    );
+    return this.http.get<LogisticsDashboard>(`${this.api}/dashboard`).pipe(mapError());
   }
 
-  getEmbarqueById(id: string): Observable<Embarque | undefined> {
+  // --- Opções de combos ---
+  private opcoes(path: string): Observable<OpcaoReferencia[]> {
+    return this.http.get<OpcaoReferencia[]>(`${this.api}/opcoes/${path}`).pipe(mapError());
+  }
+  opcoesExportadores(): Observable<OpcaoReferencia[]> { return this.opcoes('exportadores'); }
+  opcoesImportadores(): Observable<OpcaoReferencia[]> { return this.opcoes('importadores'); }
+  opcoesCommodities(): Observable<OpcaoReferencia[]> { return this.opcoes('commodities'); }
+  opcoesPortos(): Observable<OpcaoReferencia[]> { return this.opcoes('portos'); }
+  opcoesNavios(): Observable<OpcaoReferencia[]> { return this.opcoes('navios'); }
+  opcoesTransportadoras(): Observable<OpcaoReferencia[]> { return this.opcoes('transportadoras'); }
+  opcoesContratos(): Observable<OpcaoReferencia[]> { return this.opcoes('contratos'); }
+
+  // --- CRUD ---
+  getEmbarqueById(id: string): Observable<Embarque> {
+    return this.http.get<Embarque>(`${this.api}/${id}`).pipe(mapError());
+  }
+
+  createEmbarque(input: EmbarqueInput): Observable<Embarque> {
+    return this.http.post<Embarque>(this.api, input).pipe(mapError());
+  }
+
+  updateEmbarque(id: string, input: EmbarqueInput): Observable<Embarque> {
+    return this.http.put<Embarque>(`${this.api}/${id}`, input).pipe(mapError());
+  }
+
+  deleteEmbarque(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.api}/${id}`).pipe(mapError());
+  }
+
+  // --- Containers e transições ---
+  adicionarContainer(id: string, input: ContainerInput): Observable<Embarque> {
+    return this.http.post<Embarque>(`${this.api}/${id}/containers`, input).pipe(mapError());
+  }
+
+  removerContainer(id: string, containerId: string): Observable<Embarque> {
+    return this.http.delete<Embarque>(`${this.api}/${id}/containers/${containerId}`).pipe(mapError());
+  }
+
+  transicionar(id: string, destino: ShipmentStatus): Observable<Embarque> {
+    return this.http.post<Embarque>(`${this.api}/${id}/transicoes`, { destino }).pipe(mapError());
+  }
+
+  // --- Financeiro ---
+  getFinanceiro(id: string, data?: string): Observable<EmbarqueFinanceiroConvertido> {
+    const params = data ? new HttpParams().set('data', data) : new HttpParams();
+    return this.http.get<EmbarqueFinanceiroConvertido>(`${this.api}/${id}/financeiro`, { params }).pipe(mapError());
+  }
+
+  atualizarFinanceiro(id: string, input: EmbarqueFinanceiroAtualizacao): Observable<EmbarqueFinanceiroConvertido> {
+    return this.http.put<EmbarqueFinanceiroConvertido>(`${this.api}/${id}/financeiro`, input).pipe(mapError());
+  }
+
+  // --- Documentação ---
+  getDocumentacao(id: string): Observable<DocumentacaoDetalhe> {
+    return this.http.get<DocumentacaoDetalhe>(`${this.api}/${id}/documentacao`).pipe(mapError());
+  }
+
+  vincularDocumentacao(id: string, input: DocumentacaoInput): Observable<DocumentacaoDetalhe> {
+    return this.http.put<DocumentacaoDetalhe>(`${this.api}/${id}/documentacao`, input).pipe(mapError());
+  }
+
+  gerarDocumentos(id: string): Observable<GerarDocumentosResultado> {
+    return this.http.post<GerarDocumentosResultado>(`${this.api}/${id}/gerar-documentos`, {}).pipe(mapError());
+  }
+
+  // --- Status regulatório ---
+  getStatusOficial(id: string): Observable<StatusOficial> {
+    return this.http.get<StatusOficial>(`${this.api}/${id}/status-oficial`).pipe(mapError());
+  }
+
+  // --- Arquivos e OCR ---
+  anexarArquivo(id: string, docKind: string, file: File): Observable<Arquivo> {
+    const form = new FormData();
+    form.append('docKind', docKind);
+    form.append('file', file, file.name);
+    return this.http.post<Arquivo>(`${this.api}/${id}/arquivos`, form).pipe(mapError());
+  }
+
+  listarArquivos(id: string): Observable<Arquivo[]> {
+    return this.http.get<Arquivo[]>(`${this.api}/${id}/arquivos`).pipe(mapError());
+  }
+
+  downloadArquivo(id: string, arquivoId: string): Observable<ArquivoDownload> {
+    return this.http.get<ArquivoDownload>(`${this.api}/${id}/arquivos/${arquivoId}/download`).pipe(mapError());
+  }
+
+  executarOcr(id: string, arquivoId: string): Observable<OcrResultado> {
+    return this.http.post<OcrResultado>(`${this.api}/${id}/arquivos/${arquivoId}/ocr`, {}).pipe(mapError());
+  }
+
+  aplicarOcr(id: string, arquivoId: string, campos: string[]): Observable<Embarque> {
     return this.http
-      .get<EmbarqueView>(`${this.api}/embarques/${id}`)
-      .pipe(map((v) => (v ? this.toEmbarque(v) : undefined)));
+      .post<Embarque>(`${this.api}/${id}/arquivos/${arquivoId}/ocr/aplicar`, { campos })
+      .pipe(mapError());
   }
 
-  createEmbarque(embarque: Partial<Embarque>): Observable<Embarque> {
+  // --- IA & Automação ---
+  getIa(id: string): Observable<EmbarqueIaAutomacao> {
+    return this.http.get<EmbarqueIaAutomacao>(`${this.api}/${id}/ia`).pipe(mapError());
+  }
+
+  gerarResumoIa(id: string): Observable<IaResumo> {
+    return this.http.post<IaResumo>(`${this.api}/${id}/ia/resumo`, {}).pipe(mapError());
+  }
+
+  // --- Auditoria ---
+  listarAuditoria(id: string, page?: number, size?: number): Observable<AuditoriaPagina> {
+    let params = new HttpParams();
+    if (page != null) { params = params.set('page', String(page)); }
+    if (size != null) { params = params.set('size', String(size)); }
+    return this.http.get<AuditoriaPagina>(`${this.api}/${id}/auditoria`, { params }).pipe(mapError());
+  }
+
+  exportarAuditoriaCsv(id: string): Observable<Blob> {
+    return this.http.get(`${this.api}/${id}/auditoria.csv`, { responseType: 'blob' }).pipe(mapError());
+  }
+
+  // --- Relatórios ---
+  exportarRelatorioCsv(filtros?: EmbarqueListaFiltros): Observable<Blob> {
     return this.http
-      .post<EmbarqueView>(`${this.api}/embarques`, this.toCreateRequest(embarque))
-      .pipe(map((v) => this.toEmbarque(v)));
+      .get(`${this.api}/relatorio.csv`, { params: this.params(this.semPaginacao(filtros)), responseType: 'blob' })
+      .pipe(mapError());
   }
 
-  // PARTIAL: the backend exposes only lifecycle transitions
-  // (/transito, /concluir, /cancelar), not a generic update. Delegated to the
-  // mock so edit flows keep working until a mapping is defined.
-  updateEmbarque(id: string, updates: Partial<Embarque>): Observable<Embarque> {
-    return this.mock.updateEmbarque(id, updates);
+  exportarRelatorioPdf(filtros?: EmbarqueListaFiltros): Observable<Blob> {
+    return this.http
+      .get(`${this.api}/relatorio.pdf`, { params: this.params(this.semPaginacao(filtros)), responseType: 'blob' })
+      .pipe(mapError());
   }
 
-  // PARTIAL: the backend has no delete endpoint (only cancel). Delegated.
-  deleteEmbarque(id: string): Observable<boolean> {
-    return this.mock.deleteEmbarque(id);
-  }
-
-  // PARTIAL: rota catalog is a front-only concept; no backend equivalent.
-  getRotas(): Observable<Rota[]> {
-    return this.mock.getRotas();
-  }
-
-  // Consumes GET /bff/logistica/portos (PortoView) and maps it to the front
-  // PortoInfo, filling the rich fields (congestion, avg operation time) with
-  // safe defaults since the backend does not provide them. Falls back to the
-  // mock when the backend is unavailable.
-  getPortos(): Observable<PortoInfo[]> {
-    return this.http.get<PortoView[]>(`${this.api}/portos`).pipe(
-      map((rows) => (rows ?? []).map((p) => ({
-        codigo: p.code ?? '',
-        nome: p.name ?? '',
-        pais: p.country ?? '',
-        congestionamento_atual: 0,
-        tempo_medio_operacao: 0
-      } as PortoInfo))),
-      catchError(() => this.mock.getPortos())
-    );
-  }
-
-  // PARTIAL: AI route suggestion has no backend endpoint.
-  getAIRouteSuggestion(origem: string, destino: string, commodity: string): Observable<any> {
-    return this.mock.getAIRouteSuggestion(origem, destino, commodity);
-  }
-
-  // PARTIAL: tracking timeline has no backend endpoint.
-  getTimelineTracking(shipmentId: string): Observable<any[]> {
-    return this.mock.getTimelineTracking(shipmentId);
-  }
-
-  // PARTIAL: document generation has no backend endpoint.
-  generateDocuments(shipmentId: string): Observable<any[]> {
-    return this.mock.generateDocuments(shipmentId);
+  private semPaginacao(filtros?: EmbarqueListaFiltros): EmbarqueListaFiltros | undefined {
+    if (!filtros) {
+      return undefined;
+    }
+    const { page: _page, size: _size, ...resto } = filtros;
+    return resto;
   }
 }
