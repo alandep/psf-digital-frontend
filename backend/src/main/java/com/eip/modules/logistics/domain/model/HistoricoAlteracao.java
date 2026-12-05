@@ -19,7 +19,7 @@ public record HistoricoAlteracao(
         OffsetDateTime createdAt) {
 
     /** Tipos de entidade auditaveis. */
-    public enum Tipo { EMBARQUE, PORTO, TRANSPORTADORA }
+    public enum Tipo { EMBARQUE, PORTO, TRANSPORTADORA, NAVIO, CONTAINER }
 
     /** Pagina de resultados, mais recentes primeiro. */
     public record Pagina(java.util.List<HistoricoAlteracao> items, long total, int page, int size) {

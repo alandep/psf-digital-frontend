@@ -1,10 +1,10 @@
-<!-- Main Container -->
 <div class="licencas-container">
 
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  @if (carregando() || acaoEmAndamento()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
 
-  <!-- Header Premium -->
+  <!-- Banner -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -18,28 +18,31 @@
         <button mat-raised-button color="primary" *appHasPermission="'compliance/licencas:create'" (click)="createLicense()">
           <mat-icon>add</mat-icon> Nova Licença
         </button>
-        <button mat-raised-button color="primary" (click)="validateExport()">
+        <button mat-raised-button color="primary" *appHasPermission="'compliance/licencas:validate'" (click)="validateExport()">
           <mat-icon>verified</mat-icon> Validar Exportação
         </button>
-        <button mat-raised-button color="primary" (click)="syncData()">
+        <button mat-raised-button color="primary" *appHasPermission="'compliance/licencas:edit'"
+                [disabled]="acaoEmAndamento()" (click)="syncData()">
           <mat-icon>sync</mat-icon> Sincronizar
         </button>
-        <button mat-raised-button color="primary" *appHasPermission="'compliance/licencas:export'" (click)="exportPDF()">
+        <button mat-raised-button color="primary" *appHasPermission="'compliance/licencas:export'"
+                [disabled]="acaoEmAndamento()" (click)="exportPDF()">
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard -->
+  <!-- KPIs -->
+  @if (kpisErro()) {
+    <p class="erro-inline" role="alert">{{ kpisErro() }}</p>
+  }
   <div class="kpi-dashboard">
     <mat-card class="kpi-card kpi-active">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>verified_user</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>verified_user</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.activeCount || 0 }}</div>
+          <div class="kpi-value">{{ valorKpi(kpis()?.ativas) }}</div>
           <div class="kpi-label">Licenças Ativas</div>
         </div>
       </mat-card-content>
@@ -47,11 +50,9 @@
 
     <mat-card class="kpi-card kpi-expired">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>cancel</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>cancel</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value kpi-value-danger">{{ metrics?.expiredCount || 0 }}</div>
+          <div class="kpi-value kpi-value-danger">{{ valorKpi(kpis()?.vencidas) }}</div>
           <div class="kpi-label">Vencidas</div>
         </div>
       </mat-card-content>
@@ -59,11 +60,9 @@
 
     <mat-card class="kpi-card kpi-expiring">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>schedule</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>schedule</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value kpi-value-warning">{{ metrics?.expiringSoonCount || 0 }}</div>
+          <div class="kpi-value kpi-value-warning">{{ valorKpi(kpis()?.vencendo30Dias) }}</div>
           <div class="kpi-label">Vencendo em 30 dias</div>
         </div>
       </mat-card-content>
@@ -71,11 +70,9 @@
 
     <mat-card class="kpi-card kpi-nonconformities">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>report_problem</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>report_problem</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value kpi-value-danger">{{ metrics?.nonConformities || 0 }}</div>
+          <div class="kpi-value kpi-value-danger">{{ valorKpi(kpis()?.naoConformidades) }}</div>
           <div class="kpi-label">Não Conformidades</div>
         </div>
       </mat-card-content>
@@ -83,11 +80,9 @@
 
     <mat-card class="kpi-card kpi-blocked">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>block</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>block</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value kpi-value-danger">{{ metrics?.blockedExports || 0 }}</div>
+          <div class="kpi-value kpi-value-danger">{{ valorKpi(kpis()?.exportacoesBloqueadas) }}</div>
           <div class="kpi-label">Exportações Bloqueadas</div>
         </div>
       </mat-card-content>
@@ -95,64 +90,80 @@
 
     <mat-card class="kpi-card kpi-score">
       <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>psychology</mat-icon>
-        </div>
+        <div class="kpi-icon"><mat-icon>psychology</mat-icon></div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.avgComplianceScore || 0 }}/100</div>
+          <div class="kpi-value">
+            @if (kpis()?.scoreComplianceMedio !== undefined && kpis()?.scoreComplianceMedio !== null) {
+              {{ kpis()?.scoreComplianceMedio }}/100
+            } @else {
+              Sem dados
+            }
+          </div>
           <div class="kpi-label">Score Compliance Médio</div>
         </div>
       </mat-card-content>
     </mat-card>
   </div>
 
-  <!-- Restrictions Alert Panel -->
-  <mat-card class="restrictions-panel" *ngIf="restrictions.length > 0 && showRestrictions">
+  <!-- Restrições e Embargos Ativos -->
+  <mat-card class="restrictions-panel">
     <mat-card-header>
       <mat-icon mat-card-avatar class="restrictions-header-icon">warning</mat-icon>
       <mat-card-title>Restrições e Embargos Ativos</mat-card-title>
-      <mat-card-subtitle>{{ restrictions.length }} restrição(ões) regulatória(s) identificada(s)</mat-card-subtitle>
-      <button mat-icon-button (click)="showRestrictions = false" class="close-restrictions-btn">
-        <mat-icon>close</mat-icon>
-      </button>
+      @if (restricoes().length > 0) {
+        <mat-card-subtitle>{{ restricoes().length }} restrição(ões) regulatória(s) identificada(s)</mat-card-subtitle>
+      }
     </mat-card-header>
     <mat-card-content>
-      <div class="restrictions-list">
-        <div class="restriction-item" *ngFor="let r of restrictions">
-          <div class="restriction-severity">
-            <span class="risk-badge" [ngClass]="getRiskClass(r.severity)">{{ getRiskLabel(r.severity) }}</span>
-          </div>
-          <div class="restriction-info">
-            <strong>{{ r.country }} - {{ r.product }}</strong>
-            <span class="restriction-type">{{ r.restrictionType }}</span>
-            <p>{{ r.description }}</p>
-          </div>
-          <div class="restriction-dates">
-            <span>Início: {{ r.startDate | date:'dd/MM/yyyy' }}</span>
-            <span *ngIf="r.endDate">Fim: {{ r.endDate | date:'dd/MM/yyyy' }}</span>
-            <span *ngIf="!r.endDate" class="indefinite">Indefinido</span>
-          </div>
+      @if (restricoesErro()) {
+        <p class="erro-inline" role="alert">{{ restricoesErro() }}</p>
+      } @else if (restricoes().length === 0) {
+        <p class="empty-state">Nenhuma restrição cadastrada</p>
+      } @else {
+        <div class="restrictions-list">
+          @for (r of restricoes(); track r.id) {
+            <div class="restriction-item">
+              <div class="restriction-severity">
+                <span class="risk-badge" [ngClass]="getSeveridadeClass(r.severity)">{{ getSeveridadeLabel(r.severity) }}</span>
+              </div>
+              <div class="restriction-info">
+                <strong>{{ r.countryName || r.countryCode }} - {{ r.productName || 'Sem dados' }}</strong>
+                <span class="restriction-type">{{ getRestricaoTipoLabel(r.type) }}</span>
+                <p>{{ r.description }}</p>
+              </div>
+              <div class="restriction-dates">
+                <span>Início: {{ formatDate(r.startDate) }}</span>
+                @if (r.endDate) {
+                  <span>Fim: {{ formatDate(r.endDate) }}</span>
+                } @else {
+                  <span class="indefinite">Indefinido</span>
+                }
+              </div>
+            </div>
+          }
         </div>
-      </div>
+      }
     </mat-card-content>
   </mat-card>
 
-  <!-- Filters Section -->
+  <!-- Filtros -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filterForm" class="filters-form" (ngSubmit)="$event.preventDefault()">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Licença, empresa, produto, país...">
+            <input matInput formControlName="q" placeholder="Licença, empresa, produto, país...">
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Tipo</mat-label>
-            <mat-select formControlName="licenseType">
+            <mat-select formControlName="tipo">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let t of licenseTypes" [value]="t">{{ getLicenseTypeLabel(t) }}</mat-option>
+              @for (t of tipos; track t) {
+                <mat-option [value]="t">{{ getLicenseTypeLabel(t) }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
 
@@ -160,53 +171,61 @@
             <mat-label>Status</mat-label>
             <mat-select formControlName="status">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let s of statuses" [value]="s">{{ s }}</mat-option>
+              @for (s of statuses; track s) {
+                <mat-option [value]="s">{{ getStatusLabel(s) }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>Órgão Regulador</mat-label>
-            <mat-select formControlName="regulatoryBody">
-              <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let o of regulatoryBodies" [value]="o">{{ o }}</mat-option>
-            </mat-select>
-          </mat-form-field>
+          <app-ref-autocomplete label="Órgão Regulador" placeholder="Buscar órgão"
+                                [options]="orgaos()" [loading]="opcoesCarregando()"
+                                formControlName="orgaoId"></app-ref-autocomplete>
         </div>
 
         <div class="filter-row">
-          <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>País Destino</mat-label>
-            <mat-select formControlName="destinationCountry">
-              <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let c of countries" [value]="c">{{ c }}</mat-option>
-            </mat-select>
-          </mat-form-field>
+          <app-ref-autocomplete label="País Destino" placeholder="Buscar país"
+                                [options]="paises()" [loading]="opcoesCarregando()"
+                                formControlName="pais"></app-ref-autocomplete>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Nível de Risco</mat-label>
-            <mat-select formControlName="riskLevel">
+            <mat-select formControlName="risco">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let r of riskLevels" [value]="r">{{ getRiskLabel(r) }}</mat-option>
+              @for (r of riscos; track r) {
+                <mat-option [value]="r">{{ getRiskLabel(r) }}</mat-option>
+              }
             </mat-select>
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Validade (De)</mat-label>
-            <input matInput [matDatepicker]="expiryStart" formControlName="expiryStart">
-            <mat-datepicker-toggle matIconSuffix [for]="expiryStart"></mat-datepicker-toggle>
-            <mat-datepicker #expiryStart></mat-datepicker>
+            <input matInput [matDatepicker]="validadeInicio" formControlName="validadeInicio"
+                   placeholder="dd/MM/aaaa" (click)="validadeInicio.open()">
+            <mat-datepicker-toggle matIconSuffix [for]="validadeInicio"></mat-datepicker-toggle>
+            <mat-datepicker #validadeInicio></mat-datepicker>
+            @if (filterForm.controls.validadeInicio.hasError('matDatepickerParse')) {
+              <mat-error>Data inválida. Use dd/MM/aaaa.</mat-error>
+            }
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Validade (Até)</mat-label>
-            <input matInput [matDatepicker]="expiryEnd" formControlName="expiryEnd">
-            <mat-datepicker-toggle matIconSuffix [for]="expiryEnd"></mat-datepicker-toggle>
-            <mat-datepicker #expiryEnd></mat-datepicker>
+            <input matInput [matDatepicker]="validadeFim" formControlName="validadeFim"
+                   placeholder="dd/MM/aaaa" (click)="validadeFim.open()">
+            <mat-datepicker-toggle matIconSuffix [for]="validadeFim"></mat-datepicker-toggle>
+            <mat-datepicker #validadeFim></mat-datepicker>
+            @if (filterForm.controls.validadeFim.hasError('matDatepickerParse')) {
+              <mat-error>Data inválida. Use dd/MM/aaaa.</mat-error>
+            }
           </mat-form-field>
         </div>
 
+        @if (intervaloInvalido) {
+          <p class="erro-inline" role="alert">{{ msgIntervalo }}</p>
+        }
+
         <div class="clear-filter-wrapper">
-          <button mat-button class="clear-filters-btn" (click)="clearFilters()">
+          <button mat-button type="button" class="clear-filters-btn" (click)="clearFilters()">
             <mat-icon>filter_list_off</mat-icon> Limpar Filtros
           </button>
         </div>
@@ -214,114 +233,134 @@
     </mat-card-content>
   </mat-card>
 
-  <!-- Results Grid -->
+  <!-- Resultados -->
   <mat-card class="results-card">
     <mat-card-content>
       <div class="results-header">
-        <h3>{{ dataSource.data.length }} licenças encontradas</h3>
+        <h3>{{ total() }} licenças encontradas</h3>
       </div>
 
-      <table mat-table [dataSource]="dataSource" matSort class="licenses-table">
-        <!-- License Number Column -->
+      @if (erro()) {
+        <p class="erro-inline" role="alert">{{ erro() }}</p>
+      }
+
+      <table mat-table [dataSource]="itens()" class="licenses-table">
         <ng-container matColumnDef="licenseNumber">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Licença</th>
+          <th mat-header-cell *matHeaderCellDef>Licença</th>
           <td mat-cell *matCellDef="let l">
             <span class="license-number">{{ l.licenseNumber }}</span>
+            @if (l.officialNumber) { <div class="official-number">{{ l.officialNumber }}</div> }
           </td>
         </ng-container>
 
-        <!-- License Type Column -->
         <ng-container matColumnDef="licenseType">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Tipo</th>
+          <th mat-header-cell *matHeaderCellDef>Tipo</th>
           <td mat-cell *matCellDef="let l">
             <span class="license-type-chip" [ngClass]="getLicenseTypeClass(l.licenseType)">{{ getLicenseTypeLabel(l.licenseType) }}</span>
           </td>
         </ng-container>
 
-        <!-- Company Column -->
         <ng-container matColumnDef="company">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Empresa</th>
-          <td mat-cell *matCellDef="let l">{{ l.company }}</td>
+          <th mat-header-cell *matHeaderCellDef>Empresa</th>
+          <td mat-cell *matCellDef="let l">{{ l.companyName || 'Sem dados' }}</td>
         </ng-container>
 
-        <!-- Product Column -->
         <ng-container matColumnDef="productName">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Produto</th>
-          <td mat-cell *matCellDef="let l">{{ l.productName }}</td>
+          <th mat-header-cell *matHeaderCellDef>Produto</th>
+          <td mat-cell *matCellDef="let l">{{ l.productName || 'Sem dados' }}</td>
         </ng-container>
 
-        <!-- Country Column -->
         <ng-container matColumnDef="destinationCountry">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>País Destino</th>
-          <td mat-cell *matCellDef="let l">{{ l.destinationCountry }}</td>
+          <th mat-header-cell *matHeaderCellDef>País Destino</th>
+          <td mat-cell *matCellDef="let l">{{ l.destinationCountryName || l.destinationCountryCode || 'Sem dados' }}</td>
         </ng-container>
 
-        <!-- Regulatory Body Column -->
         <ng-container matColumnDef="regulatoryBody">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Órgão</th>
-          <td mat-cell *matCellDef="let l">{{ l.regulatoryBody }}</td>
+          <th mat-header-cell *matHeaderCellDef>Órgão</th>
+          <td mat-cell *matCellDef="let l">{{ l.regulatoryBodyAcronym || 'Sem dados' }}</td>
         </ng-container>
 
-        <!-- Status Column -->
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+          <th mat-header-cell *matHeaderCellDef>Status</th>
           <td mat-cell *matCellDef="let l">
-            <span class="status-chip" [ngClass]="getStatusColor(l.status)">{{ l.status }}</span>
+            <span class="status-chip" [ngClass]="getStatusColor(l.effectiveStatus)">{{ getStatusLabel(l.effectiveStatus) }}</span>
           </td>
         </ng-container>
 
-        <!-- Expiry Date Column -->
         <ng-container matColumnDef="expiryDate">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Validade</th>
+          <th mat-header-cell *matHeaderCellDef>Validade</th>
           <td mat-cell *matCellDef="let l">
             <span class="expiry-date-cell">
-              {{ l.expiryDate | date:'dd/MM/yyyy' }}
-              <mat-icon *ngIf="isExpired(l)" class="expired-icon" matTooltip="Vencida!">error</mat-icon>
-              <mat-icon *ngIf="isExpiringSoon(l)" class="expiring-icon" matTooltip="Vence em menos de 30 dias">schedule</mat-icon>
+              {{ formatDate(l.expiryDate) }}
+              @if (isExpired(l)) {
+                <mat-icon class="expired-icon" matTooltip="Vencida!">error</mat-icon>
+              }
+              @if (isExpiringSoon(l)) {
+                <mat-icon class="expiring-icon" matTooltip="Vence em menos de 30 dias">schedule</mat-icon>
+              }
             </span>
           </td>
         </ng-container>
 
-        <!-- AI Compliance Score Column -->
-        <ng-container matColumnDef="aiComplianceScore">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Score IA</th>
+        <ng-container matColumnDef="complianceScore">
+          <th mat-header-cell *matHeaderCellDef>Score Compliance</th>
           <td mat-cell *matCellDef="let l">
-            <div class="score-indicator">
-              <mat-progress-bar mode="determinate" [value]="l.aiComplianceScore" [ngClass]="getScoreColor(l.aiComplianceScore)"></mat-progress-bar>
-              <span class="score-value">{{ l.aiComplianceScore }}</span>
-            </div>
+            @if (l.complianceScore !== undefined && l.complianceScore !== null) {
+              <div class="score-indicator">
+                <mat-progress-bar mode="determinate" [value]="l.complianceScore" [ngClass]="getScoreColor(l.complianceScore)"></mat-progress-bar>
+                <span class="score-value">{{ l.complianceScore }}</span>
+              </div>
+            } @else {
+              <span class="sem-dados">Sem dados</span>
+            }
           </td>
         </ng-container>
 
-        <!-- Risk Level Column -->
-        <ng-container matColumnDef="riskLevel">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Risco</th>
+        <ng-container matColumnDef="risk">
+          <th mat-header-cell *matHeaderCellDef>Risco</th>
           <td mat-cell *matCellDef="let l">
-            <span class="risk-badge" [ngClass]="getRiskClass(l.riskLevel)">{{ getRiskLabel(l.riskLevel) }}</span>
+            @if (l.risk) {
+              <span class="risk-badge" [ngClass]="getRiskClass(l.risk)">{{ getRiskLabel(l.risk) }}</span>
+            } @else {
+              <span class="sem-dados">Sem dados</span>
+            }
           </td>
         </ng-container>
 
-        <!-- Actions Column -->
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef>Ações</th>
           <td mat-cell *matCellDef="let l">
-            <button mat-icon-button color="primary" (click)="selectLicense(l); $event.stopPropagation()" matTooltip="Visualizar">
+            <button mat-icon-button color="primary" type="button" *appHasPermission="'compliance/licencas:view'"
+                    (click)="selectLicense(l); $event.stopPropagation()" matTooltip="Visualizar" aria-label="Visualizar licença">
               <mat-icon>visibility</mat-icon>
             </button>
-            <button mat-icon-button *ngIf="l.status === 'VÁLIDA' || l.status === 'VENCIDA'" (click)="renewLicense(l); $event.stopPropagation()" matTooltip="Renovar">
-              <mat-icon>autorenew</mat-icon>
-            </button>
-            <button mat-icon-button (click)="validateExport(); $event.stopPropagation()" matTooltip="Validar">
+            @if (podeRenovar(l)) {
+              <button mat-icon-button type="button" *appHasPermission="'compliance/licencas:edit'"
+                      (click)="renewLicense(l); $event.stopPropagation()" matTooltip="Renovar" aria-label="Renovar licença">
+                <mat-icon>autorenew</mat-icon>
+              </button>
+            }
+            <button mat-icon-button type="button" *appHasPermission="'compliance/licencas:validate'"
+                    [disabled]="acaoEmAndamento()"
+                    (click)="validateLicense(l); $event.stopPropagation()" matTooltip="Validar" aria-label="Validar licença">
               <mat-icon>verified</mat-icon>
             </button>
           </td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;" (click)="selectLicense(row)" class="clickable-row"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" (click)="selectLicense(row)"
+            class="clickable-row" [ngClass]="getRowClass(row)"></tr>
+
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell empty-state" [attr.colspan]="displayedColumns.length">
+            @if (carregando()) { Carregando... } @else if (!erro()) { Nenhuma licença encontrada }
+          </td>
+        </tr>
       </table>
 
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" showFirstLastButtons></mat-paginator>
+      <mat-paginator [length]="total()" [pageIndex]="page" [pageSize]="size" [pageSizeOptions]="pageSizes"
+                     (page)="onPage($event)" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
 

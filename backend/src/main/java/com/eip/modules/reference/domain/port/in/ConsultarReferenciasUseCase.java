@@ -22,6 +22,12 @@ public interface ConsultarReferenciasUseCase {
 
     List<ItemView> moedas();
 
+    /** Orgaos reguladores (globais e do Tenant atual) no formato de combo. */
+    List<RefOptionView> orgaosReguladores();
+
+    /** Opcao de combo ({@code value} = id do orgao, {@code nome}, {@code codigo} = sigla). */
+    record RefOptionView(String value, String nome, String codigo) {}
+
     /** Porto. {@code origem}: REFERENCIA ou EMPRESA. */
     record PortoView(String codigo, String nome, String pais, String modal, String origem) {}
 

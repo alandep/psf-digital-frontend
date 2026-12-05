@@ -108,3 +108,10 @@ $purple: #9c27b0;
 
 @media (max-width: 1200px) { .kpi-dashboard { grid-template-columns: repeat(2, 1fr); } .filters-card .filters-form .filter-row { grid-template-columns: repeat(2, 1fr); } .info-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 768px) { .containers-container { padding: 16px; } .page-header .header-main { flex-direction: column; align-items: flex-start; gap: 16px; } .kpi-dashboard { grid-template-columns: 1fr; } .filters-card .filters-form .filter-row { grid-template-columns: 1fr; } .info-grid { grid-template-columns: 1fr; } }
+
+.state-message {
+  display: flex; align-items: center; gap: 12px; padding: 16px; margin-bottom: 16px; border-radius: 8px;
+  &.state-error { background: #fdecea; color: #b71c1c; }
+  &.empty-state { flex-direction: column; justify-content: center; color: #78909c; padding: 32px; mat-icon { font-size: 40px; width: 40px; height: 40px; } p { margin: 0; } }
+}
+.sem-dados { color: #78909c; font-style: italic; }

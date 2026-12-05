@@ -1,0 +1,13 @@
+{
+  "NavioContainerVinculadoDTO" : [ "containerNumber", "id", "size", "status" ],
+  "NavioDetalheDTO" : [ "capacity", "capacityUnit", "delayDays", "delayed", "especificacoes", "eta", "flagCode", "flagName", "ia", "id", "imoNumber", "linkedShipmentsCount", "location", "name", "operatorId", "operatorName", "semDados", "status", "version", "vesselType", "viagemAtual" ],
+  "NavioEmbarqueVinculadoDTO" : [ "containerCount", "containers", "delayDays", "eta", "etd", "exporterName", "importerName", "portDestinationName", "portOriginName", "shipmentId", "shipmentNumber", "shipmentStatus" ],
+  "NavioEntradaDTO" : [ "beam", "capacity", "capacityUnit", "deadweight", "draft", "flagCode", "grossTonnage", "imoNumber", "length", "name", "operatorId", "owner", "version", "vesselType", "voyageNumber", "yearBuilt" ],
+  "NavioEscalaDTO" : [ "arrivalDate", "arrivalKind", "countryName", "departureDate", "portName", "role", "shipmentId", "shipmentNumber" ],
+  "NavioEspecificacoesDTO" : [ "beam", "capacity", "capacityUnit", "deadweight", "draft", "grossTonnage", "length", "operatorName", "owner", "yearBuilt" ],
+  "NavioIaDTO" : [ "aiNotice", "cached", "generatedAt", "model", "text" ],
+  "NavioKpisDTO" : [ "comAlertaAtraso", "emTransito", "noPorto", "semViagem", "totalRastreados" ],
+  "NavioPaginaDTO" : [ "content", "page", "size", "totalElements" ],
+  "NavioResumoDTO" : [ "capacity", "capacityUnit", "delayDays", "delayed", "eta", "flagCode", "flagName", "id", "imoNumber", "linkedShipmentsCount", "location", "name", "operatorId", "operatorName", "status", "version", "vesselType" ],
+  "NavioViagemAtualDTO" : [ "destinationPortName", "eta", "etaOriginal", "etd", "originPortName", "shipmentId", "shipmentNumber", "voyageNumber" ]
+}

@@ -116,6 +116,12 @@ public class OcrService implements OcrExtractionUseCase {
                 extraction = cert;
                 completenessScore = certCompletenessScore(cert);
                 discrepancies = detectCertDiscrepancies(cert);
+            } else if (DefaultAiPromptRegistry.DOC_KIND_LICENCA.equals(cmd.docKind())) {
+                com.eip.modules.ai.application.extraction.LicencaExtracaoDto lic =
+                        extractionValidator.validateLicenca(result.output());
+                extraction = lic;
+                completenessScore = licencaCompletenessScore(lic);
+                discrepancies = detectLicencaDiscrepancies(lic);
             } else if (DefaultAiPromptRegistry.DOC_KIND_BL.equals(cmd.docKind())) {
                 com.eip.modules.ai.application.extraction.BillOfLadingDto bl =
                         extractionValidator.validateBillOfLading(result.output());
@@ -329,6 +335,33 @@ public class OcrService implements OcrExtractionUseCase {
         }
         if (d.grossWeightKg() != null && d.grossWeightKg().signum() <= 0) {
             out.add("Peso bruto menor ou igual a zero.");
+        }
+        return out;
+    }
+
+    /** Completude da licenca: numero oficial, orgao, produto, pais, emissao e validade (pesos iguais). */
+    static int licencaCompletenessScore(com.eip.modules.ai.application.extraction.LicencaExtracaoDto d) {
+        String[] f = {d.officialNumber(), d.regulatoryBody(), d.productName(), d.destinationCountry(),
+                d.issueDate(), d.expiryDate()};
+        int filled = 0;
+        for (String s : f) {
+            if (s != null && !s.isBlank()) {
+                filled++;
+            }
+        }
+        return Math.round(100f * filled / f.length);
+    }
+
+    /** Divergencias da licenca: validade anterior a emissao e datas fora do formato ISO. */
+    static List<String> detectLicencaDiscrepancies(com.eip.modules.ai.application.extraction.LicencaExtracaoDto d) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            if (d.issueDate() != null && d.expiryDate() != null
+                    && java.time.LocalDate.parse(d.expiryDate()).isBefore(java.time.LocalDate.parse(d.issueDate()))) {
+                out.add("Validade anterior \u00e0 data de emiss\u00e3o.");
+            }
+        } catch (java.time.format.DateTimeParseException e) {
+            out.add("Datas da licen\u00e7a ileg\u00edveis ou fora do formato ISO.");
         }
         return out;
     }

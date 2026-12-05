@@ -1,0 +1,20 @@
+{
+  "ExigenciaPaisDTO" : [ "certificateType", "currentCertificateId", "estimatedDays", "issuingBody", "level", "missing", "validityMonths" ],
+  "ExportacaoBloqueadaDTO" : [ "exportId", "exportReference", "reasons" ],
+  "IssueDTO" : [ "description", "sourceId", "sourceKind", "type" ],
+  "LicencaDetalheDTO" : [ "companyId", "companyName", "complianceScore", "contractId", "daysToExpiry", "destinationCountryCode", "destinationCountryName", "effectiveStatus", "expiryDate", "exportId", "exportReference", "id", "issueDate", "licenseNumber", "licenseType", "notes", "officialNumber", "officialStatus", "productCode", "productId", "productName", "regulatoryBodyAcronym", "regulatoryBodyId", "responsibleId", "responsibleName", "risk", "scoreCalculatedAt", "verificacoes", "version" ],
+  "LicencaEntradaDTO" : [ "companyId", "contractId", "destinationCountryCode", "expiryDate", "exportId", "issueDate", "licenseType", "notes", "officialNumber", "productId", "regulatoryBodyId", "responsibleId", "version" ],
+  "LicencaKpisDTO" : [ "ativas", "exportacoesBloqueadas", "naoConformidades", "scoreComplianceMedio", "vencendo30Dias", "vencidas" ],
+  "LicencaPaginaDTO" : [ "content", "page", "size", "totalElements" ],
+  "LicencaResumoDTO" : [ "companyId", "companyName", "complianceScore", "daysToExpiry", "destinationCountryCode", "destinationCountryName", "effectiveStatus", "expiryDate", "id", "licenseNumber", "licenseType", "officialNumber", "officialStatus", "productId", "productName", "regulatoryBodyAcronym", "regulatoryBodyId", "risk", "version" ],
+  "MotivoBloqueioDTO" : [ "description", "rule", "sourceId", "sourceKind" ],
+  "OpcaoDTO" : [ "id", "nome" ],
+  "OrigemDTO" : [ "id", "kind" ],
+  "PlanoAcaoDTO" : [ "description", "dueDate", "id", "priority", "responsibleId", "responsibleName", "status", "title", "version" ],
+  "RestricaoDTO" : [ "countryCode", "countryName", "description", "endDate", "id", "productId", "productName", "severity", "source", "sourceUrl", "startDate", "type" ],
+  "SincronizacaoResumoDTO" : [ "consulted", "failed", "notConfigured", "updated", "withoutIntegration" ],
+  "StatusOficialDTO" : [ "environment", "queriedAt", "source", "status" ],
+  "TimelineEventoDTO" : [ "details", "event", "occurredAt", "origin", "userName" ],
+  "ValidacaoExportacaoDTO" : [ "canProceed", "issues", "score" ],
+  "VerificacaoDTO" : [ "applicable", "checkedAt", "checkedBy", "notes", "riskPoints", "sources", "status", "type" ]
+}

@@ -1,128 +1,152 @@
-<!-- Header -->
 <div class="dialog-header">
   <div class="header-content">
     <mat-icon class="header-icon">gavel</mat-icon>
     <div>
-      <h2>Nova Licença</h2>
-      <p>Cadastro de nova licença regulatória</p>
+      <h2>{{ editando ? 'Editar Licença' : 'Nova Licença' }}</h2>
+      <p>{{ editando ? 'Alteração dos dados da licença' : 'Cadastro de nova licença regulatória' }}</p>
     </div>
   </div>
-  <button mat-icon-button (click)="close()" class="close-btn">
+  <button mat-icon-button type="button" (click)="fechar()" class="close-btn" aria-label="Fechar">
     <mat-icon>close</mat-icon>
   </button>
 </div>
 
-<!-- Content -->
+@if (salvando() || carregandoOpcoes()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
 <mat-dialog-content>
-  <form [formGroup]="licenseForm">
-    <mat-tab-group>
-      <!-- Tab 1: Dados Gerais -->
+  @if (erro(); as msg) {
+    <div class="form-error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <div>
+        <span>{{ msg }}</span>
+        @if (errosCampos().length > 0) {
+          <ul>
+            @for (m of errosCampos(); track m) { <li>{{ m }}</li> }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+  <form [formGroup]="form" (ngSubmit)="salvar()">
+    <mat-tab-group animationDuration="0ms">
       <mat-tab label="Dados Gerais">
-        <div class="form-content">
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Nº Licença</mat-label>
-              <input matInput formControlName="licenseNumber">
-            </mat-form-field>
+        <div class="form-content form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Nº da licença</mat-label>
+            <input matInput readonly [value]="licenca?.licenseNumber ?? 'Gerado pelo servidor'">
+            <mat-hint>Gerado pelo servidor</mat-hint>
+          </mat-form-field>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Tipo de Licença</mat-label>
-              <mat-select formControlName="licenseType">
-                <mat-option *ngFor="let t of data.licenseTypes" [value]="t">{{ t }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
+          <mat-form-field appearance="outline">
+            <mat-label>Nº oficial no órgão</mat-label>
+            <input matInput formControlName="officialNumber" maxlength="60" autocomplete="off">
+            @if (form.controls.officialNumber.hasError('servidor')) {
+              <mat-error>{{ mensagemServidor('officialNumber') }}</mat-error>
+            }
+          </mat-form-field>
 
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Empresa</mat-label>
-              <mat-select formControlName="company">
-                <mat-option *ngFor="let c of companies" [value]="c">{{ c }}</mat-option>
-              </mat-select>
-            </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Tipo de licença</mat-label>
+            <mat-select formControlName="licenseType" required>
+              @for (t of tipos; track t.value) { <mat-option [value]="t.value">{{ t.label }}</mat-option> }
+            </mat-select>
+            @if (form.controls.licenseType.hasError('servidor')) {
+              <mat-error>{{ mensagemServidor('licenseType') }}</mat-error>
+            } @else {
+              <mat-error>Informe o tipo da licença.</mat-error>
+            }
+          </mat-form-field>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Produto</mat-label>
-              <mat-select formControlName="productName">
-                <mat-option *ngFor="let p of products" [value]="p">{{ p }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
+          <app-ref-autocomplete label="Empresa" formControlName="companyId" [required]="true"
+                                [options]="empresas()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar empresa..."></app-ref-autocomplete>
 
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>País Destino</mat-label>
-              <mat-select formControlName="destinationCountry">
-                <mat-option *ngFor="let c of data.countries" [value]="c">{{ c }}</mat-option>
-              </mat-select>
-            </mat-form-field>
+          <app-ref-autocomplete label="Produto" formControlName="productId" [required]="true"
+                                [options]="produtos()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar produto..."></app-ref-autocomplete>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Órgão Regulador</mat-label>
-              <mat-select formControlName="regulatoryBody">
-                <mat-option *ngFor="let o of data.regulatoryBodies" [value]="o">{{ o }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
+          <app-ref-autocomplete label="País de destino" formControlName="destinationCountryCode" [required]="true"
+                                [options]="paises()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar país..."></app-ref-autocomplete>
 
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Data Emissão</mat-label>
-              <input matInput [matDatepicker]="issueDate" formControlName="issueDate">
-              <mat-datepicker-toggle matIconSuffix [for]="issueDate"></mat-datepicker-toggle>
-              <mat-datepicker #issueDate></mat-datepicker>
-            </mat-form-field>
+          <app-ref-autocomplete label="Órgão regulador" formControlName="regulatoryBodyId" [required]="true"
+                                [options]="orgaos()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar órgão..."></app-ref-autocomplete>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Data Validade</mat-label>
-              <input matInput [matDatepicker]="expiryDate" formControlName="expiryDate">
-              <mat-datepicker-toggle matIconSuffix [for]="expiryDate"></mat-datepicker-toggle>
-              <mat-datepicker #expiryDate></mat-datepicker>
-            </mat-form-field>
-          </div>
+          <app-ref-autocomplete label="Responsável" formControlName="responsibleId"
+                                [options]="responsaveis()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar responsável..."></app-ref-autocomplete>
 
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Responsável</mat-label>
-              <input matInput formControlName="responsibleUser" placeholder="Nome do responsável">
-            </mat-form-field>
-          </div>
+          <mat-form-field appearance="outline">
+            <mat-label>Data de emissão</mat-label>
+            <input matInput [matDatepicker]="pickerEmissao" formControlName="issueDate" placeholder="dd/MM/aaaa"
+                   required (click)="pickerEmissao.open()">
+            <mat-datepicker-toggle matIconSuffix [for]="pickerEmissao"></mat-datepicker-toggle>
+            <mat-datepicker #pickerEmissao></mat-datepicker>
+            @if (form.controls.issueDate.hasError('servidor')) {
+              <mat-error>{{ mensagemServidor('issueDate') }}</mat-error>
+            } @else if (form.controls.issueDate.hasError('matDatepickerParse')) {
+              <mat-error>Data inválida. Use dd/MM/aaaa.</mat-error>
+            } @else {
+              <mat-error>Informe a data de emissão.</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Data de validade</mat-label>
+            <input matInput [matDatepicker]="pickerValidade" formControlName="expiryDate" placeholder="dd/MM/aaaa"
+                   [min]="form.controls.issueDate.value" required (click)="pickerValidade.open()">
+            <mat-datepicker-toggle matIconSuffix [for]="pickerValidade"></mat-datepicker-toggle>
+            <mat-datepicker #pickerValidade></mat-datepicker>
+            @if (form.controls.expiryDate.hasError('servidor')) {
+              <mat-error>{{ mensagemServidor('expiryDate') }}</mat-error>
+            } @else if (form.controls.expiryDate.hasError('matDatepickerParse')) {
+              <mat-error>Data inválida. Use dd/MM/aaaa.</mat-error>
+            } @else if (form.controls.expiryDate.hasError('matDatepickerMin')) {
+              <mat-error>A validade não pode ser anterior à emissão.</mat-error>
+            } @else {
+              <mat-error>Informe a data de validade.</mat-error>
+            }
+          </mat-form-field>
 
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Observações</mat-label>
-            <textarea matInput formControlName="observations" rows="3" placeholder="Observações sobre a licença..."></textarea>
+            <textarea matInput formControlName="notes" rows="3" maxlength="2000"
+                      placeholder="Observações sobre a licença..."></textarea>
           </mat-form-field>
         </div>
       </mat-tab>
 
-      <!-- Tab 2: Vinculações -->
-      <mat-tab label="Vinculações">
-        <div class="form-content">
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Exportação Vinculada</mat-label>
-              <input matInput formControlName="linkedExportNumber" placeholder="Nº da exportação">
-              <mat-icon matPrefix>description</mat-icon>
-            </mat-form-field>
+      <mat-tab>
+        <ng-template mat-tab-label>
+          Vinculações
+          @if (vinculacoesComErro) { <mat-icon class="tab-erro" aria-label="Há erros">error</mat-icon> }
+        </ng-template>
+        <div class="form-content form-grid">
+          <app-ref-autocomplete label="Exportação vinculada" formControlName="exportId"
+                                [options]="exportacoes()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar exportação..."></app-ref-autocomplete>
 
-            <mat-form-field appearance="outline">
-              <mat-label>Código do Produto</mat-label>
-              <input matInput formControlName="linkedProductCode" placeholder="NCM ou código interno">
-              <mat-icon matPrefix>inventory_2</mat-icon>
-            </mat-form-field>
-          </div>
+          <mat-form-field appearance="outline">
+            <mat-label>Código do produto</mat-label>
+            <input matInput readonly [value]="codigoProduto() || 'Sem dados'">
+            <mat-icon matPrefix>inventory_2</mat-icon>
+          </mat-form-field>
 
-          <div class="form-row">
-            <mat-form-field appearance="outline">
-              <mat-label>Contrato Vinculado</mat-label>
-              <input matInput formControlName="linkedContractNumber" placeholder="Nº do contrato">
-              <mat-icon matPrefix>handshake</mat-icon>
-            </mat-form-field>
-          </div>
+          <app-ref-autocomplete label="Contrato vinculado" formControlName="contractId"
+                                [options]="contratos()" [loading]="carregandoOpcoes()"
+                                placeholder="Buscar contrato..."></app-ref-autocomplete>
 
-          <div class="vinculacoes-info">
+          <div class="vinculacoes-info full-width">
             <mat-icon>info</mat-icon>
-            <p>As vinculações permitem rastrear a licença em relação a exportações, produtos e contratos específicos.</p>
+            <p>
+              @if (travadoPelaExportacao()) {
+                Produto e país de destino foram preenchidos pela exportação vinculada e não podem ser alterados.
+                Remova a exportação para editá-los.
+              } @else {
+                Ao vincular uma exportação, o produto e o país de destino passam a seguir os dados dela.
+              }
+            </p>
           </div>
         </div>
       </mat-tab>
@@ -130,10 +154,10 @@
   </form>
 </mat-dialog-content>
 
-<!-- Actions -->
 <mat-dialog-actions align="end">
-  <button mat-button (click)="close()">Cancelar</button>
-  <button mat-raised-button color="primary" (click)="save()" [disabled]="licenseForm.invalid">
+  <button mat-button type="button" (click)="fechar()" [disabled]="salvando()">Cancelar</button>
+  <button mat-raised-button color="primary" type="button" (click)="salvar()"
+          [disabled]="form.invalid || salvando()">
     <mat-icon>save</mat-icon> Salvar Licença
   </button>
 </mat-dialog-actions>

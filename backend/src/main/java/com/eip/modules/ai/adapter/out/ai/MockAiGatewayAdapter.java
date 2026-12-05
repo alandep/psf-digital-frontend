@@ -61,6 +61,11 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
             + "\"grossWeightKg\":40800,\"measurementM3\":66,\"freightTerms\":\"PREPAID\","
             + "\"issueDate\":\"2026-11-20\",\"shippedOnBoard\":\"2026-11-19\",\"observations\":null}";
 
+    /** Resposta canônica para docKind LICENCA_REGULATORIA. */
+    private static final String MOCK_LICENCA_JSON = "{\"officialNumber\":\"LPCO-2026-000123\","
+            + "\"regulatoryBody\":\"MAPA\",\"productName\":\"Soja em graos\",\"destinationCountry\":\"CN\","
+            + "\"issueDate\":\"2026-01-10\",\"expiryDate\":\"2027-01-10\"}";
+
     /** Resposta canônica para docKind PACKING_LIST. */
     private static final String MOCK_PACK_JSON = "{\"reference\":\"PL-2026-0001\",\"totalGrossWeightKg\":1020,"
             + "\"totalNetWeightKg\":1000,\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,"
@@ -98,6 +103,7 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
         String output = input.contains("docKind=BILL_OF_LADING") ? MOCK_BL_JSON
+                : input.contains("docKind=LICENCA_REGULATORIA") ? MOCK_LICENCA_JSON
                 : input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
                 : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON
                 : input.contains("docKind=PACKING_LIST") ? MOCK_PACK_JSON : MOCK_INVOICE_JSON;

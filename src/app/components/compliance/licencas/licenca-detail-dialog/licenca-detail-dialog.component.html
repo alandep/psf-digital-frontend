@@ -1,351 +1,488 @@
 <div class="detail-dialog">
-  <!-- Portos-gradient hero header -->
   <div class="dialog-hero">
     <div class="dialog-title-section">
       <mat-icon class="dialog-icon">gavel</mat-icon>
       <div>
-        <h2>{{ data.license.licenseNumber }}</h2>
-        <p>{{ data.license.company }} - {{ data.license.productName }}</p>
+        <h2>{{ licenca()?.licenseNumber ?? 'Licença' }}</h2>
+        @if (licenca(); as l) {
+          <p>
+            {{ tipoLabel(l.licenseType) }}
+            @if (l.companyName) { · {{ l.companyName }} }
+          </p>
+        }
       </div>
     </div>
     <div class="dialog-header-actions">
-      <span class="license-type-chip" [ngClass]="getLicenseTypeClass(data.license.licenseType)">{{ getLicenseTypeLabel(data.license.licenseType) }}</span>
-      <span class="status-chip" [ngClass]="getStatusColor(data.license.status)">{{ data.license.status }}</span>
-      <span class="regulatory-badge">{{ data.license.regulatoryBody }}</span>
-      <button mat-icon-button (click)="close()" matTooltip="Fechar" class="close-btn">
+      @if (licenca(); as l) {
+        <span class="chip status-chip" [class]="statusClasse(l.effectiveStatus)">{{ statusLabel(l.effectiveStatus) }}</span>
+        <span class="chip risk-chip" [class]="riscoClasse(l.risk)" matTooltip="Risco calculado pelo motor de compliance">
+          Risco: {{ riscoLabel(l.risk) }}
+        </span>
+      }
+      <button mat-icon-button type="button" class="close-btn" (click)="fechar()" aria-label="Fechar">
         <mat-icon>close</mat-icon>
       </button>
     </div>
   </div>
 
-  <div mat-dialog-content class="dialog-body">
-    <mat-tab-group>
-      <!-- Tab 1: Dados Gerais -->
-      <mat-tab label="Dados Gerais">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Nº Licença</span>
-              <span class="info-value">{{ data.license.licenseNumber }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Tipo</span>
-              <span class="info-value">{{ getLicenseTypeLabel(data.license.licenseType) }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Empresa</span>
-              <span class="info-value">{{ data.license.company }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Produto</span>
-              <span class="info-value">{{ data.license.productName }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">País Destino</span>
-              <span class="info-value">{{ data.license.destinationCountry }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Órgão Regulador</span>
-              <span class="info-value">{{ data.license.regulatoryBody }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Data Emissão</span>
-              <span class="info-value">{{ data.license.issueDate | date:'dd/MM/yyyy' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Data Validade</span>
-              <span class="info-value">{{ data.license.expiryDate | date:'dd/MM/yyyy' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Responsável</span>
-              <span class="info-value">{{ data.license.responsibleUser }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Score Compliance</span>
-              <span class="info-value">{{ data.license.aiComplianceScore }}/100</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Nível de Risco</span>
-              <span class="info-value">
-                <span class="risk-badge" [ngClass]="getRiskClass(data.license.riskLevel)">{{ getRiskLabel(data.license.riskLevel) }}</span>
-              </span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Última Atualização</span>
-              <span class="info-value">{{ data.license.updatedAt | date:'dd/MM/yyyy' }}</span>
-            </div>
-          </div>
-          <div class="observations-section" *ngIf="data.license.observations">
-            <span class="info-label">Observações</span>
-            <p class="observations-text">{{ data.license.observations }}</p>
-          </div>
-        </div>
-      </mat-tab>
+  @if (carregando() || acaoEmAndamento()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
 
-      <!-- Tab 2: Validações -->
-      <mat-tab label="Validações">
-        <div class="tab-content">
-          <table mat-table [dataSource]="data.validations" class="validations-table" *ngIf="data.validations.length > 0; else noValidations">
-            <ng-container matColumnDef="checkType">
-              <th mat-header-cell *matHeaderCellDef>Verificação</th>
-              <td mat-cell *matCellDef="let v">{{ v.checkType }}</td>
-            </ng-container>
-            <ng-container matColumnDef="status">
-              <th mat-header-cell *matHeaderCellDef>Status</th>
-              <td mat-cell *matCellDef="let v">
-                <span class="validation-status" [ngClass]="getValidationStatusClass(v.status)">{{ v.status }}</span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="riskScore">
-              <th mat-header-cell *matHeaderCellDef>Score Risco</th>
-              <td mat-cell *matCellDef="let v">{{ v.riskScore }}</td>
-            </ng-container>
-            <ng-container matColumnDef="validatedBy">
-              <th mat-header-cell *matHeaderCellDef>Validado Por</th>
-              <td mat-cell *matCellDef="let v">{{ v.validatedBy }}</td>
-            </ng-container>
-            <ng-container matColumnDef="validationDate">
-              <th mat-header-cell *matHeaderCellDef>Data</th>
-              <td mat-cell *matCellDef="let v">{{ v.validationDate | date:'dd/MM/yyyy' }}</td>
-            </ng-container>
-            <ng-container matColumnDef="observations">
-              <th mat-header-cell *matHeaderCellDef>Observações</th>
-              <td mat-cell *matCellDef="let v">{{ v.observations }}</td>
-            </ng-container>
-            <tr mat-header-row *matHeaderRowDef="['checkType', 'status', 'riskScore', 'validatedBy', 'validationDate', 'observations']"></tr>
-            <tr mat-row *matRowDef="let row; columns: ['checkType', 'status', 'riskScore', 'validatedBy', 'validationDate', 'observations']"></tr>
-          </table>
-          <ng-template #noValidations>
-            <div class="empty-state">
-              <mat-icon>fact_check</mat-icon>
-              <p>Nenhuma validação disponível</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
+  <div class="dialog-body">
+    @if (erro(); as msg) {
+      <div class="msg-erro" role="alert">
+        <mat-icon>error_outline</mat-icon><span>{{ msg }}</span>
+      </div>
+    }
 
-      <!-- Tab 3: Exigências por País -->
-      <mat-tab label="Exigências por País">
-        <div class="tab-content">
-          <div class="country-header">
-            <mat-icon>public</mat-icon>
-            <span>Requisitos para <strong>{{ data.license.destinationCountry }}</strong></span>
-          </div>
-          <table mat-table [dataSource]="data.countryRequirements" class="requirements-table" *ngIf="data.countryRequirements.length > 0; else noRequirements">
-            <ng-container matColumnDef="requirement">
-              <th mat-header-cell *matHeaderCellDef>Requisito</th>
-              <td mat-cell *matCellDef="let r">{{ r.requirement }}</td>
-            </ng-container>
-            <ng-container matColumnDef="category">
-              <th mat-header-cell *matHeaderCellDef>Categoria</th>
-              <td mat-cell *matCellDef="let r">{{ r.category }}</td>
-            </ng-container>
-            <ng-container matColumnDef="mandatory">
-              <th mat-header-cell *matHeaderCellDef>Obrigatório</th>
-              <td mat-cell *matCellDef="let r">
-                <span class="mandatory-badge" [ngClass]="r.mandatory ? 'mandatory-yes' : 'mandatory-no'">
-                  {{ r.mandatory ? 'SIM' : 'NÃO' }}
-                </span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="regulatoryBody">
-              <th mat-header-cell *matHeaderCellDef>Órgão</th>
-              <td mat-cell *matCellDef="let r">{{ r.regulatoryBody }}</td>
-            </ng-container>
-            <ng-container matColumnDef="details">
-              <th mat-header-cell *matHeaderCellDef>Detalhes</th>
-              <td mat-cell *matCellDef="let r">{{ r.details }}</td>
-            </ng-container>
-            <tr mat-header-row *matHeaderRowDef="['requirement', 'category', 'mandatory', 'regulatoryBody', 'details']"></tr>
-            <tr mat-row *matRowDef="let row; columns: ['requirement', 'category', 'mandatory', 'regulatoryBody', 'details']"></tr>
-          </table>
-          <ng-template #noRequirements>
-            <div class="empty-state">
-              <mat-icon>public</mat-icon>
-              <p>Nenhum requisito encontrado para este país</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
+    @if (licenca(); as l) {
+      <div class="toolbar">
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="editar()"
+                [disabled]="!podeAgir()">
+          <mat-icon>edit</mat-icon> Editar
+        </button>
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:validate'" (click)="validar()"
+                [disabled]="!podeAgir()">
+          <mat-icon>fact_check</mat-icon> Validar
+        </button>
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="renovar()"
+                [disabled]="!podeAgir()">
+          <mat-icon>autorenew</mat-icon> Renovar
+        </button>
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:edit'"
+                (click)="suspenderOuCancelar('suspender')" [disabled]="!podeAgir() || l.effectiveStatus === 'SUSPENSA'">
+          <mat-icon>pause_circle</mat-icon> Suspender
+        </button>
+        <button mat-stroked-button type="button" color="warn" *appHasPermission="'compliance/licencas:edit'"
+                (click)="suspenderOuCancelar('cancelar')" [disabled]="!podeAgir()">
+          <mat-icon>cancel</mat-icon> Cancelar licença
+        </button>
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="sincronizar()"
+                [disabled]="acaoEmAndamento()">
+          <mat-icon>sync</mat-icon> Sincronizar
+        </button>
+        <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:validate'"
+                (click)="validarExportacao()">
+          <mat-icon>local_shipping</mat-icon> Validar Exportação
+        </button>
+      </div>
 
-      <!-- Tab 4: Restrições -->
-      <mat-tab label="Restrições">
-        <div class="tab-content">
-          <div class="restrictions-detail-list" *ngIf="data.restrictions.length > 0; else noRestrictions">
-            <div class="restriction-detail-item" *ngFor="let r of data.restrictions">
-              <div class="restriction-detail-header">
-                <span class="risk-badge" [ngClass]="getRiskClass(r.severity)">{{ getRiskLabel(r.severity) }}</span>
-                <strong>{{ r.restrictionType }}</strong>
+      @if (sincMensagem(); as m) { <div class="msg-info" role="status"><mat-icon>info</mat-icon><span>{{ m }}</span></div> }
+
+      @if (validacaoExportacao(); as v) {
+        <section class="painel" aria-label="Resultado da validação de exportação">
+          <h3>
+            Validação de exportação:
+            <span [class]="v.canProceed ? 'ok' : 'bloq'">{{ v.canProceed ? 'pode prosseguir' : 'bloqueada' }}</span>
+            · Score: {{ v.score ?? 'Sem dados' }}
+            <button mat-icon-button type="button" (click)="validacaoExportacao.set(null)" aria-label="Fechar resultado">
+              <mat-icon>close</mat-icon>
+            </button>
+          </h3>
+          @if (v.issues.length === 0) {
+            <p class="vazio">Nenhuma pendência.</p>
+          } @else {
+            <ul class="lista">
+              @for (i of v.issues; track $index) {
+                <li>
+                  <span>{{ i.description }} <small>({{ i.type }})</small></span>
+                  <button mat-button type="button" (click)="abrirOrigem(i.sourceKind, i.sourceId)">Abrir registro</button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    }
+
+    @if (licenca(); as l) {
+      <mat-tab-group animationDuration="0ms" [selectedIndex]="abaAtual()" (selectedTabChange)="onAbaMudou($event)">
+        <!-- 1. Dados Gerais -->
+        <mat-tab label="Dados Gerais">
+          <div class="aba">
+            <dl class="dados">
+              <div><dt>Nº da licença</dt><dd>{{ l.licenseNumber }}</dd></div>
+              <div><dt>Nº oficial</dt><dd>{{ l.officialNumber ?? 'Sem dados' }}</dd></div>
+              <div><dt>Tipo</dt><dd>{{ tipoLabel(l.licenseType) }}</dd></div>
+              <div><dt>Status</dt><dd>{{ statusLabel(l.effectiveStatus) }}</dd></div>
+              <div><dt>Empresa</dt><dd>{{ l.companyName ?? 'Sem dados' }}</dd></div>
+              <div><dt>Produto</dt><dd>{{ l.productName ?? 'Sem dados' }}@if (l.productCode) { ({{ l.productCode }}) }</dd></div>
+              <div><dt>País de destino</dt><dd>{{ l.destinationCountryName ?? l.destinationCountryCode ?? 'Sem dados' }}</dd></div>
+              <div><dt>Órgão regulador</dt><dd>{{ l.regulatoryBodyAcronym ?? 'Sem dados' }}</dd></div>
+              <div><dt>Emissão</dt><dd>{{ dataBr(l.issueDate) }}</dd></div>
+              <div>
+                <dt>Validade</dt>
+                <dd>
+                  {{ dataBr(l.expiryDate) }}
+                  @if (l.daysToExpiry !== undefined && l.daysToExpiry !== null) {
+                    <small>({{ l.daysToExpiry >= 0 ? l.daysToExpiry + ' dia(s) restantes' : 'vencida há ' + (-l.daysToExpiry) + ' dia(s)' }})</small>
+                  }
+                </dd>
               </div>
-              <div class="restriction-detail-body">
-                <div class="info-grid">
-                  <div class="info-item">
-                    <span class="info-label">País</span>
-                    <span class="info-value">{{ r.country }}</span>
+              <div><dt>Responsável</dt><dd>{{ l.responsibleName ?? 'Sem dados' }}</dd></div>
+              <div><dt>Exportação vinculada</dt><dd>{{ l.exportReference ?? 'Sem dados' }}</dd></div>
+              <div class="largo"><dt>Observações</dt><dd>{{ l.notes ?? 'Sem dados' }}</dd></div>
+            </dl>
+
+            <section class="painel">
+              <h3>Indicadores calculados</h3>
+              <p class="nota">Calculados pelo motor de compliance por regra fixa, sem uso de IA.</p>
+              <dl class="dados">
+                <div><dt>Score de compliance</dt><dd>{{ l.complianceScore ?? 'Sem dados' }}</dd></div>
+                <div><dt>Risco</dt><dd>{{ riscoLabel(l.risk) }}</dd></div>
+                <div><dt>Calculado em</dt><dd>{{ dataHora(l.scoreCalculatedAt) }}</dd></div>
+              </dl>
+              @if (l.complianceScore === undefined || l.complianceScore === null) {
+                <p class="vazio">Sem dados: a licença ainda não tem verificações calculadas. Use "Validar".</p>
+              }
+            </section>
+
+            <section class="painel">
+              <h3>Status oficial</h3>
+              @if (l.officialStatus; as o) {
+                <p>
+                  <strong>{{ o.status }}</strong>
+                  <span class="fonte">Fonte: {{ fonte(o.source) }}</span>
+                  <small>consulta em {{ dataHora(o.queriedAt) }}@if (o.environment) { · {{ o.environment }} }</small>
+                </p>
+              } @else {
+                <p class="vazio">Sem dados: sem consulta ao órgão. Estados possíveis: "Não configurado" (credencial ausente) ou "Órgão sem integração". Use "Sincronizar".</p>
+              }
+            </section>
+          </div>
+        </mat-tab>
+
+        <!-- 2. Validações -->
+        <mat-tab label="Validações">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_VALIDACOES)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_VALIDACOES); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_VALIDACOES)">Tentar novamente</button></div>
+            }
+            @if (!emAndamentoAba(ABA_VALIDACOES) && !erroDaAba(ABA_VALIDACOES) && validacoes().length === 0) {
+              <p class="vazio">Sem dados: nenhuma verificação calculada para esta licença.</p>
+            }
+            @for (v of validacoes(); track v.type) {
+              <article class="item">
+                <header>
+                  <strong>{{ verificacaoTipo(v.type) }}</strong>
+                  <span class="chip" [class]="'val-' + v.status.toLowerCase().replace('_', '-')">{{ verificacaoStatus(v.status) }}</span>
+                  @if (!v.applicable) { <span class="chip neutro">Não aplicável</span> }
+                  <span class="pts">Pontuação de risco: {{ v.riskPoints }}</span>
+                </header>
+                <small>{{ dataHora(v.checkedAt) }}@if (v.checkedBy) { · {{ v.checkedBy }} }</small>
+                @if (v.notes) { <p>{{ v.notes }}</p> }
+                @if (v.sources.length > 0) {
+                  <div class="origens">
+                    @for (s of v.sources; track s.kind + s.id) {
+                      <button mat-button type="button" (click)="abrirOrigem(s.kind, s.id)">Abrir {{ s.kind }}</button>
+                    }
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">Produto</span>
-                    <span class="info-value">{{ r.product }}</span>
+                }
+              </article>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- 3. Exigências por País -->
+        <mat-tab label="Exigências por País">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_EXIGENCIAS)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_EXIGENCIAS); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_EXIGENCIAS)">Tentar novamente</button></div>
+            }
+            @if (!emAndamentoAba(ABA_EXIGENCIAS) && !erroDaAba(ABA_EXIGENCIAS) && exigencias().length === 0) {
+              <p class="vazio">Sem dados: sem exigência cadastrada para o país e o produto desta licença.</p>
+            }
+            @for (x of exigencias(); track $index) {
+              <article class="item">
+                <header>
+                  <strong>{{ x.certificateType }}</strong>
+                  <span class="chip neutro">{{ x.level }}</span>
+                  @if (x.missing) { <span class="chip val-nao-conforme">Ausente</span> } @else { <span class="chip val-conforme">Vigente</span> }
+                </header>
+                <small>
+                  Órgão emissor: {{ x.issuingBody ?? 'Sem dados' }}
+                  · Prazo estimado: {{ x.estimatedDays !== undefined && x.estimatedDays !== null ? x.estimatedDays + ' dia(s)' : 'Sem dados' }}
+                  · Validade: {{ x.validityMonths !== undefined && x.validityMonths !== null ? x.validityMonths + ' mês(es)' : 'Sem dados' }}
+                </small>
+                @if (x.missing && x.level === 'OBRIGATORIO') {
+                  <div class="origens">
+                    <button mat-button type="button" (click)="abrirOrigem('EXIGENCIA', x.certificateType)">Abrir certificados</button>
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">Início</span>
-                    <span class="info-value">{{ r.startDate | date:'dd/MM/yyyy' }}</span>
+                }
+              </article>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- 4. Restrições -->
+        <mat-tab label="Restrições">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_RESTRICOES)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_RESTRICOES); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_RESTRICOES)">Tentar novamente</button></div>
+            }
+            @if (!emAndamentoAba(ABA_RESTRICOES) && !erroDaAba(ABA_RESTRICOES) && restricoes().length === 0) {
+              <p class="vazio">Nenhuma restrição vigente para o país e o produto desta licença.</p>
+            }
+            @for (r of restricoes(); track r.id) {
+              <article class="item">
+                <header>
+                  <strong>{{ restricaoTipo(r.type) }}</strong>
+                  <span class="chip" [class]="riscoClasse(r.severity === 'CRITICA' ? 'CRITICO' : r.severity === 'ALTA' ? 'ALTO' : r.severity === 'MEDIA' ? 'MEDIO' : 'BAIXO')">{{ severidade(r.severity) }}</span>
+                  <span class="fonte">Fonte: {{ fonte(r.source) }}</span>
+                </header>
+                <p>{{ r.description }}</p>
+                <small>
+                  {{ r.countryName ?? r.countryCode }} · {{ r.productName ?? 'Produto' }}
+                  · Vigência: {{ dataBr(r.startDate) }} a {{ r.endDate ? dataBr(r.endDate) : 'sem data fim' }}
+                </small>
+                @if (r.sourceUrl) { <a [href]="r.sourceUrl" target="_blank" rel="noopener noreferrer">Ver fonte</a> }
+              </article>
+            }
+          </div>
+        </mat-tab>
+
+        <!-- 5. Planos de Ação -->
+        <mat-tab label="Planos de Ação">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_PLANOS)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_PLANOS); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_PLANOS)">Tentar novamente</button></div>
+            }
+            @if (planoErro(); as e) { <div class="msg-erro" role="alert"><span>{{ e }}</span></div> }
+
+            <div class="toolbar">
+              <button mat-stroked-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="novoPlano()"
+                      [disabled]="planoEmEdicao() !== null">
+                <mat-icon>add</mat-icon> Novo plano
+              </button>
+            </div>
+
+            @if (planoEmEdicao() !== null) {
+              <form class="painel form-grid" [formGroup]="planoForm" (ngSubmit)="salvarPlano()">
+                <mat-form-field appearance="outline" class="largo">
+                  <mat-label>Título</mat-label>
+                  <input matInput formControlName="title" maxlength="150" required>
+                  <mat-error>Informe o título.</mat-error>
+                </mat-form-field>
+                <mat-form-field appearance="outline" class="largo">
+                  <mat-label>Descrição</mat-label>
+                  <textarea matInput formControlName="description" rows="2" maxlength="1000"></textarea>
+                </mat-form-field>
+                <app-ref-autocomplete label="Responsável" formControlName="responsibleId" [required]="true"
+                                      [options]="responsaveis()" placeholder="Buscar responsável..."></app-ref-autocomplete>
+                <mat-form-field appearance="outline">
+                  <mat-label>Prazo</mat-label>
+                  <input matInput [matDatepicker]="pickerPrazo" formControlName="dueDate" placeholder="dd/MM/aaaa"
+                         required (click)="pickerPrazo.open()">
+                  <mat-datepicker-toggle matIconSuffix [for]="pickerPrazo"></mat-datepicker-toggle>
+                  <mat-datepicker #pickerPrazo></mat-datepicker>
+                  @if (planoForm.controls.dueDate.hasError('matDatepickerParse')) {
+                    <mat-error>Data inválida. Use dd/MM/aaaa.</mat-error>
+                  } @else {
+                    <mat-error>Informe o prazo.</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Prioridade</mat-label>
+                  <mat-select formControlName="priority">
+                    @for (p of prioridades; track p) { <mat-option [value]="p">{{ prioridade(p) }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Status</mat-label>
+                  <mat-select formControlName="status">
+                    @for (s of planoStatuses; track s) { <mat-option [value]="s">{{ planoStatus(s) }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <div class="acoes largo">
+                  <button mat-button type="button" (click)="cancelarEdicaoPlano()" [disabled]="planoSalvando()">Cancelar</button>
+                  <button mat-raised-button color="primary" type="submit" [disabled]="planoForm.invalid || planoSalvando()">Salvar plano</button>
+                </div>
+              </form>
+            }
+
+            @if (!emAndamentoAba(ABA_PLANOS) && !erroDaAba(ABA_PLANOS) && planos().length === 0 && planoEmEdicao() === null) {
+              <p class="vazio">Nenhum plano de ação cadastrado.</p>
+            }
+            @for (p of planos(); track p.id) {
+              <article class="item">
+                <header>
+                  <strong>{{ p.title }}</strong>
+                  <span class="chip neutro">{{ planoStatus(p.status) }}</span>
+                  <span class="chip neutro">Prioridade {{ prioridade(p.priority) }}</span>
+                </header>
+                @if (p.description) { <p>{{ p.description }}</p> }
+                <small>Responsável: {{ p.responsibleName ?? 'Sem dados' }} · Prazo: {{ dataBr(p.dueDate) }}</small>
+                <div class="origens">
+                  <button mat-button type="button" (click)="alternarEvidencias(p)">
+                    {{ planoExpandido() === p.id ? 'Ocultar evidências' : 'Evidências' }}
+                  </button>
+                  <button mat-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="editarPlano(p)"
+                          [disabled]="planoEmEdicao() !== null">Editar</button>
+                  @if (p.status !== 'CONCLUIDO' && p.status !== 'CANCELADO') {
+                    <button mat-button type="button" *appHasPermission="'compliance/licencas:edit'" (click)="concluirPlano(p)"
+                            [disabled]="planoSalvando()">Concluir</button>
+                  }
+                </div>
+                @if (planoExpandido() === p.id) {
+                  <div class="evidencias">
+                    @if (evidenciasDe(p.id).length === 0) { <p class="vazio">Nenhuma evidência anexada.</p> }
+                    <ul class="lista">
+                      @for (ev of evidenciasDe(p.id); track ev.id) {
+                        <li>{{ ev.fileName }}@if (ev.sizeBytes) { <small>({{ tamanho(ev.sizeBytes) }})</small> }</li>
+                      }
+                    </ul>
+                    <ng-container *appHasPermission="'compliance/licencas:edit'">
+                      <input #arqEvidencia type="file" hidden accept="application/pdf,image/png,image/jpeg"
+                             (change)="anexarEvidencia(p, $event)">
+                      <button mat-stroked-button type="button" (click)="arqEvidencia.click()">
+                        <mat-icon>upload_file</mat-icon> Anexar evidência (PDF, PNG ou JPEG até 15 MB)
+                      </button>
+                    </ng-container>
                   </div>
-                  <div class="info-item">
-                    <span class="info-label">Fim</span>
-                    <span class="info-value">{{ r.endDate ? (r.endDate | date:'dd/MM/yyyy') : 'Indefinido' }}</span>
-                  </div>
-                </div>
-                <p class="restriction-description">{{ r.description }}</p>
-              </div>
-            </div>
+                }
+              </article>
+            }
           </div>
-          <ng-template #noRestrictions>
-            <div class="empty-state">
-              <mat-icon>verified_user</mat-icon>
-              <p>Nenhuma restrição ativa identificada</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
+        </mat-tab>
 
-      <!-- Tab 5: Planos de Ação -->
-      <mat-tab label="Planos de Ação">
-        <div class="tab-content">
-          <div class="action-plans-list" *ngIf="data.actionPlans.length > 0; else noPlans">
-            <div class="action-plan-card" *ngFor="let plan of data.actionPlans" [ngClass]="getActionPriorityClass(plan.priority)">
-              <div class="plan-header">
-                <h4>{{ plan.title }}</h4>
-                <span class="priority-badge" [ngClass]="getActionPriorityClass(plan.priority)">{{ plan.priority }}</span>
-              </div>
-              <p class="plan-description">{{ plan.description }}</p>
-              <div class="plan-details">
-                <div class="plan-detail-item">
-                  <mat-icon>person</mat-icon>
-                  <span>{{ plan.responsible }}</span>
-                </div>
-                <div class="plan-detail-item">
-                  <mat-icon>event</mat-icon>
-                  <span>{{ plan.deadline | date:'dd/MM/yyyy' }}</span>
-                </div>
-                <div class="plan-detail-item">
-                  <mat-icon>assignment</mat-icon>
-                  <span>{{ getActionStatusLabel(plan.status) }}</span>
-                </div>
-              </div>
-              <div class="plan-evidence" *ngIf="plan.evidence.length > 0">
-                <span class="evidence-label">Evidências:</span>
-                <span class="evidence-item" *ngFor="let e of plan.evidence">{{ e }}</span>
-              </div>
-            </div>
+        <!-- 6. Timeline -->
+        <mat-tab label="Timeline">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_TIMELINE)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_TIMELINE); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_TIMELINE)">Tentar novamente</button></div>
+            }
+            @if (!emAndamentoAba(ABA_TIMELINE) && !erroDaAba(ABA_TIMELINE) && timeline().length === 0) {
+              <p class="vazio">Nenhum evento registrado.</p>
+            }
+            <ol class="timeline">
+              @for (t of timeline(); track $index) {
+                <li>
+                  <strong>{{ t.event }}</strong>
+                  <small>{{ dataHora(t.occurredAt) }} · {{ t.userName ?? 'Sem usuário' }} · Origem: {{ t.origin }}</small>
+                  @if (t.details) { <p>{{ t.details }}</p> }
+                </li>
+              }
+            </ol>
+            @if (timelineTemMais()) {
+              <button mat-stroked-button type="button" (click)="carregarMaisTimeline()" [disabled]="emAndamentoAba(ABA_TIMELINE)">
+                Carregar mais
+              </button>
+            }
           </div>
-          <ng-template #noPlans>
-            <div class="empty-state">
-              <mat-icon>assignment</mat-icon>
-              <p>Nenhum plano de ação registrado</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
+        </mat-tab>
 
-      <!-- Tab 6: Timeline -->
-      <mat-tab label="Timeline">
-        <div class="tab-content">
-          <div class="timeline-list" *ngIf="data.timeline.length > 0; else noTimeline">
-            <div class="timeline-item" *ngFor="let event of data.timeline; let last = last">
-              <div class="timeline-dot"></div>
-              <div class="timeline-connector" *ngIf="!last"></div>
-              <div class="timeline-content">
-                <div class="timeline-header">
-                  <span class="timeline-event">{{ event.event }}</span>
-                  <span class="timeline-date">{{ event.date | date:'dd/MM/yyyy' }}</span>
-                </div>
-                <div class="timeline-details">
-                  <span>{{ event.details }}</span>
-                  <span class="timeline-user">{{ event.user }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <ng-template #noTimeline>
-            <div class="empty-state">
-              <mat-icon>timeline</mat-icon>
-              <p>Nenhum evento de timeline disponível</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
+        <!-- 7. Documentos e IA -->
+        <mat-tab label="Documentos e IA">
+          <div class="aba">
+            @if (emAndamentoAba(ABA_DOCUMENTOS)) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (erroDaAba(ABA_DOCUMENTOS); as e) {
+              <div class="msg-erro" role="alert"><span>{{ e }}</span>
+                <button mat-button type="button" (click)="tentarNovamente(ABA_DOCUMENTOS)">Tentar novamente</button></div>
+            }
+            @if (arquivoErro(); as e) { <div class="msg-erro" role="alert"><span>{{ e }}</span></div> }
 
-      <!-- Tab 7: IA & Insights -->
-      <mat-tab label="IA &amp; Insights">
-        <div class="tab-content" *ngIf="data.aiInsights">
-          <!-- Score Gauge -->
-          <div class="ai-score-section">
-            <div class="score-gauge">
-              <div class="score-circle">
-                <span class="score-number">{{ data.aiInsights.complianceScore }}</span>
-                <span class="score-label">Score Compliance</span>
-              </div>
-              <mat-progress-bar mode="determinate" [value]="data.aiInsights.complianceScore" class="score-bar"></mat-progress-bar>
-            </div>
-            <div class="ai-recommendations">
-              <div class="recommendation-item">
-                <mat-icon>shield</mat-icon>
-                <span><strong>Nível de Risco:</strong>
-                  <span class="risk-badge" [ngClass]="getRiskClass(data.aiInsights.riskLevel)">{{ getRiskLabel(data.aiInsights.riskLevel) }}</span>
-                </span>
-              </div>
-            </div>
-          </div>
+            <section class="painel">
+              <h3>Documentos</h3>
+              <ng-container *appHasPermission="'compliance/licencas:edit'">
+                <input #arqDocumento type="file" hidden accept="application/pdf,image/png,image/jpeg"
+                       (change)="anexarDocumento($event)">
+                <button mat-stroked-button type="button" (click)="arqDocumento.click()" [disabled]="enviandoArquivo()">
+                  <mat-icon>upload_file</mat-icon> Anexar documento (PDF, PNG ou JPEG até 15 MB)
+                </button>
+              </ng-container>
+              @if (enviandoArquivo()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+              @if (!emAndamentoAba(ABA_DOCUMENTOS) && documentos().length === 0) {
+                <p class="vazio">Nenhum documento anexado.</p>
+              }
+              <ul class="lista">
+                @for (d of documentos(); track d.id) {
+                  <li>
+                    <span>
+                      <strong>{{ d.fileName }}</strong>
+                      <small>{{ tamanho(d.sizeBytes) }} · {{ ocrStatus(d.ocrStatus) }} · {{ dataHora(d.uploadedAt) }}</small>
+                    </span>
+                    <span>
+                      <button mat-button type="button" (click)="baixarDocumento(d)">
+                        <mat-icon>download</mat-icon> Baixar
+                      </button>
+                      <button mat-button type="button" *appHasPermission="'compliance/licencas:edit'"
+                              (click)="executarOcr(d)" [disabled]="ocrEmAndamento() !== null">
+                        <mat-icon>document_scanner</mat-icon> {{ ocrEmAndamento() === d.id ? 'Lendo...' : 'Executar OCR' }}
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
 
-          <!-- Alerts -->
-          <h4>Alertas Regulatórios</h4>
-          <div class="alerts-list">
-            <div class="alert-item" *ngFor="let alert of data.aiInsights.alerts" [ngClass]="getAlertClass(alert.severity)">
-              <mat-icon>{{ getAlertIcon(alert.severity) }}</mat-icon>
-              <div class="alert-content">
-                <span class="alert-message">{{ alert.message }}</span>
-                <span class="alert-regulation">{{ alert.regulation }}</span>
-                <span class="alert-time">{{ alert.detectedAt | date:'dd/MM HH:mm' }}</span>
-              </div>
-            </div>
-          </div>
+            @if (ocr(); as o) {
+              <section class="painel ia" aria-label="Resultado do OCR">
+                <h3><span class="selo-ia">Gerado por IA</span> Leitura do documento (OCR)</h3>
+                @if (o.ocrStatus !== 'CONCLUIDO') {
+                  <p class="vazio">{{ ocrStatus(o.ocrStatus) }}. O arquivo foi mantido; nenhuma sugestão disponível.</p>
+                } @else {
+                  @if (o.needsReview) { <p class="nota">Revisão manual recomendada.</p> }
+                  @for (d of o.discrepancies; track d) { <p class="nota">⚠ {{ d }}</p> }
+                  @if (o.suggestions.length === 0) {
+                    <p class="vazio">Sem dados: o OCR não sugeriu alterações.</p>
+                  } @else {
+                    <p class="nota">As sugestões só são aplicadas quando você marcar e confirmar.</p>
+                    <ul class="lista">
+                      @for (s of o.suggestions; track s.field) {
+                        <li>
+                          <mat-checkbox [checked]="sugestoesMarcadas().has(s.field)"
+                                        (change)="alternarSugestao(s.field, $event.checked)"
+                                        [disabled]="!s.suggestedValue">
+                            <strong>{{ campoSugestao(s.field) }}</strong>:
+                            {{ s.currentValue ?? 'Sem dados' }} → {{ s.suggestedValue ?? 'Sem dados' }}
+                            @if (s.confidence !== undefined && s.confidence !== null) { <small>(confiança {{ s.confidence }})</small> }
+                          </mat-checkbox>
+                        </li>
+                      }
+                    </ul>
+                    <button mat-raised-button color="primary" type="button" *appHasPermission="'compliance/licencas:edit'"
+                            (click)="aplicarSugestoes()" [disabled]="sugestoesMarcadas().size === 0 || acaoEmAndamento()">
+                      Aplicar sugestões selecionadas
+                    </button>
+                  }
+                }
+              </section>
+            }
 
-          <!-- Suggestions -->
-          <h4>Sugestões da IA</h4>
-          <div class="suggestions-list">
-            <div class="suggestion-card" *ngFor="let sug of data.aiInsights.suggestions">
-              <div class="suggestion-header">
-                <mat-icon>lightbulb</mat-icon>
-                <span class="suggestion-action">{{ sug.action }}</span>
-                <span class="suggestion-confidence">{{ sug.confidence }}% confiança</span>
-              </div>
-              <p class="suggestion-reason">{{ sug.reason }}</p>
-              <div class="suggestion-details">
-                <div class="suggestion-detail">
-                  <mat-icon>description</mat-icon>
-                  <span>{{ sug.regulation }}</span>
-                </div>
-                <div class="suggestion-detail">
-                  <mat-icon>warning</mat-icon>
-                  <span>{{ sug.operationalImpact }}</span>
-                </div>
-                <div class="suggestion-detail">
-                  <mat-icon>schedule</mat-icon>
-                  <span>Prazo: {{ sug.deadline }}</span>
-                </div>
-              </div>
-            </div>
+            <section class="painel ia" aria-label="Resumo de IA">
+              <h3><span class="selo-ia">Gerado por IA</span> Resumo e sugestões</h3>
+              <p class="nota">Texto gerado por IA a partir dos indicadores calculados. Não substitui o score e o risco acima.</p>
+              @if (iaErro(); as e) {
+                <p class="vazio">Sem dados: {{ e }}</p>
+              } @else if (ia(); as i) {
+                @if (i.discarded && i.discarded > 0 && !i.summary) {
+                  <p class="vazio">Sem dados: a resposta da IA foi descartada por não passar na validação.</p>
+                } @else {
+                  <p>{{ i.summary ?? 'Sem dados' }}</p>
+                  @if (i.suggestions.length > 0) {
+                    <ul class="lista">@for (s of i.suggestions; track $index) { <li>{{ s }}</li> }</ul>
+                  }
+                  <small>
+                    Modelo: {{ i.model ?? 'Sem dados' }} · Gerado em {{ dataHora(i.generatedAt) }}
+                    @if (i.cached) { · (em cache) }
+                  </small>
+                }
+              } @else if (!emAndamentoAba(ABA_DOCUMENTOS)) {
+                <p class="vazio">Sem dados: resumo de IA indisponível.</p>
+              }
+            </section>
           </div>
-
-          <!-- Executive Summary -->
-          <h4>Resumo Executivo</h4>
-          <div class="executive-summary">
-            <mat-icon>summarize</mat-icon>
-            <p>{{ data.aiInsights.executiveSummary }}</p>
-          </div>
-        </div>
-      </mat-tab>
-    </mat-tab-group>
+        </mat-tab>
+      </mat-tab-group>
+    }
   </div>
 </div>

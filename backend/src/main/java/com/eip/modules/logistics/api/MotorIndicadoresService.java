@@ -1,5 +1,6 @@
 package com.eip.modules.logistics.api;
 
+import com.eip.modules.logistics.domain.model.ImoValidator;
 import com.eip.modules.logistics.domain.model.LogisticsContract;
 import com.eip.modules.logistics.domain.model.ShipmentStatus;
 import com.eip.modules.logistics.domain.model.TrackingStatus;
@@ -14,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -428,6 +430,321 @@ public class MotorIndicadoresService {
                     it.custoPorTonelada(), it.disponibilidade(), it.amostra()));
         }
         return Indicador.de(List.copyOf(resultado));
+    }
+
+    // ------------------------------------------------------------------ Navios
+
+    /** Ship status derived from the current voyage (Formula F1). */
+    public enum StatusNavio {
+        EM_TRANSITO, NO_PORTO, SEM_VIAGEM
+    }
+
+    /** Kind of a ship call line (Formula F2). */
+    public enum TipoEscala {
+        ORIGEM, TRANSBORDO, DESTINO
+    }
+
+    /** Shipment (voyage) of a ship; ports are display names, null when unknown. */
+    public record ViagemNavio(
+            String id, String shipmentNumber, ShipmentStatus status,
+            LocalDate etd, LocalDate eta, LocalDate ata,
+            String portoOrigem, String portoTransbordo, String portoDestino) {
+    }
+
+    /**
+     * Ship call line. {@code arrivalKind} is "ATA", "ETA" or null; {@code registrada} is true
+     * only for a destination line with ATA.
+     */
+    public record EscalaNavio(
+            String embarqueId, String shipmentNumber, TipoEscala tipo, String porto,
+            LocalDate arrivalDate, String arrivalKind, LocalDate departureDate, boolean registrada) {
+    }
+
+    /** Ship KPIs; invariant emTransito + noPorto + semViagem = totalRastreados. */
+    public record KpisNavios(
+            long totalRastreados, long emTransito, long noPorto, long semViagem, long comAlertaAtraso) {
+    }
+
+    /**
+     * Formula F1: current voyage = the active shipment (not ENTREGUE/CANCELADO) with the
+     * smallest ETA; no ETA sorts last; ties by shipmentNumber, then id.
+     */
+    public Optional<ViagemNavio> selecionarViagemAtual(Collection<ViagemNavio> embarquesDoNavio) {
+        if (embarquesDoNavio == null) {
+            return Optional.empty();
+        }
+        Comparator<String> txt = Comparator.nullsLast(Comparator.<String>naturalOrder());
+        return embarquesDoNavio.stream()
+                .filter(v -> v != null && ativa(v))
+                .min(Comparator
+                        .comparing(ViagemNavio::eta, Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+                        .thenComparing(ViagemNavio::shipmentNumber, txt)
+                        .thenComparing(ViagemNavio::id, txt));
+    }
+
+    /**
+     * Formula F1 (Ponto de atenção A1): NO_PORTO when the current voyage has ATA and is not
+     * ENTREGUE; EM_TRANSITO when it is EM_TRANSITO without ATA; otherwise SEM_VIAGEM (no voyage
+     * or a PLANEJADO voyage without ATA).
+     */
+    public StatusNavio derivarStatusNavio(ViagemNavio viagemAtual) {
+        if (viagemAtual == null || !ativa(viagemAtual)) {
+            return StatusNavio.SEM_VIAGEM;
+        }
+        if (viagemAtual.ata() != null) {
+            return StatusNavio.NO_PORTO;
+        }
+        return viagemAtual.status() == ShipmentStatus.EM_TRANSITO
+                ? StatusNavio.EM_TRANSITO
+                : StatusNavio.SEM_VIAGEM;
+    }
+
+    /** Formula F1: delay alert = current voyage exists and has delay days &gt; 0. */
+    public boolean alertaAtrasoNavio(ViagemNavio viagemAtual, LocalDate hoje) {
+        return viagemAtual != null && calcularDiasAtraso(viagemAtual.eta(), viagemAtual.ata(), hoje) > 0;
+    }
+
+    /** Formula F1 KPIs over the current voyage of each tracked ship (null = ship without voyage). */
+    public KpisNavios calcularKpisNavios(Collection<ViagemNavio> viagensAtuais, LocalDate hoje) {
+        long transito = 0;
+        long porto = 0;
+        long sem = 0;
+        long atraso = 0;
+        if (viagensAtuais != null) {
+            for (ViagemNavio v : viagensAtuais) {
+                switch (derivarStatusNavio(v)) {
+                    case EM_TRANSITO -> transito++;
+                    case NO_PORTO -> porto++;
+                    case SEM_VIAGEM -> sem++;
+                }
+                if (alertaAtrasoNavio(v, hoje)) {
+                    atraso++;
+                }
+            }
+        }
+        return new KpisNavios(transito + porto + sem, transito, porto, sem, atraso);
+    }
+
+    /**
+     * Formula F2 (Ponto de atenção A5): up to three lines per shipment (origin with ETD,
+     * transshipment without dates when a port is known, destination with ATA or ETA). Ordered by
+     * {@code arrivalDate ?? departureDate} descending, undated last, ties by shipmentNumber, id
+     * and line kind. Paging (50) is up to the caller.
+     */
+    public List<EscalaNavio> montarEscalas(Collection<ViagemNavio> embarques) {
+        List<EscalaNavio> linhas = new ArrayList<>();
+        if (embarques != null) {
+            for (ViagemNavio v : embarques) {
+                if (v == null) {
+                    continue;
+                }
+                linhas.add(new EscalaNavio(v.id(), v.shipmentNumber(), TipoEscala.ORIGEM, v.portoOrigem(),
+                        null, null, v.etd(), false));
+                if (v.portoTransbordo() != null) {
+                    linhas.add(new EscalaNavio(v.id(), v.shipmentNumber(), TipoEscala.TRANSBORDO,
+                            v.portoTransbordo(), null, null, null, false));
+                }
+                LocalDate chegada = v.ata() != null ? v.ata() : v.eta();
+                String kind = v.ata() != null ? "ATA" : (v.eta() != null ? "ETA" : null);
+                linhas.add(new EscalaNavio(v.id(), v.shipmentNumber(), TipoEscala.DESTINO, v.portoDestino(),
+                        chegada, kind, null, v.ata() != null));
+            }
+        }
+        Comparator<String> txt = Comparator.nullsLast(Comparator.<String>naturalOrder());
+        linhas.sort(Comparator
+                .comparing((EscalaNavio e) -> e.arrivalDate() != null ? e.arrivalDate() : e.departureDate(),
+                        Comparator.nullsLast(Comparator.<LocalDate>reverseOrder()))
+                .thenComparing(EscalaNavio::shipmentNumber, txt)
+                .thenComparing(EscalaNavio::embarqueId, txt)
+                .thenComparing(e -> e.tipo().ordinal()));
+        return List.copyOf(linhas);
+    }
+
+    /**
+     * Formula F2: location = port of the registered call with the greatest ATA; Sem_Dados when
+     * there is none.
+     */
+    public Indicador<String> localizarNavio(Collection<EscalaNavio> escalas) {
+        EscalaNavio melhor = null;
+        if (escalas != null) {
+            for (EscalaNavio e : escalas) {
+                if (e != null && e.registrada() && e.arrivalDate() != null && e.porto() != null
+                        && (melhor == null || e.arrivalDate().isAfter(melhor.arrivalDate()))) {
+                    melhor = e;
+                }
+            }
+        }
+        return melhor == null
+                ? Indicador.semDados("Sem escala registrada")
+                : Indicador.de(melhor.porto());
+    }
+
+    /** Formula F3: IMO check digit validation (delegates to {@link ImoValidator}). */
+    public boolean validarImo(String imo) {
+        return ImoValidator.isValid(imo);
+    }
+
+    private static boolean ativa(ViagemNavio v) {
+        return v.status() != null && v.status() != ShipmentStatus.ENTREGUE
+                && v.status() != ShipmentStatus.CANCELADO;
+    }
+
+    // -------------------------------------------------------------- Containers
+
+    /** Days used / remaining / exceeding the free days (Formula F4). */
+    public record DiasDemurrage(int diasUsados, int freeRestantes, int excedentes) {
+    }
+
+    /** Demurrage/detention costs in USD, 2 decimals (Formula F4). */
+    public record CustosContainer(
+            int diasDetention, BigDecimal custoDemurrage, BigDecimal custoDetention, BigDecimal custoAcumulado) {
+    }
+
+    /** Container movement data needed by the F4/F5 formulas; status is the wire value. */
+    public record MovimentoContainer(
+            String status, LocalDate gateIn, LocalDate descarga, LocalDate gateOut, LocalDate devolucao,
+            Integer freeDays, Integer freeDaysDetention, BigDecimal taxaDemurrage, BigDecimal taxaDetention) {
+    }
+
+    /** Container KPIs (Formula F5). */
+    public record KpisContainers(
+            long totalAtivos, long riscoDemurrage, BigDecimal custoDemurrageTotal,
+            Indicador<BigDecimal> dwellTimeMedio) {
+    }
+
+    /** Formula F4: used days = descarga null ? 0 : max(0, dias(descarga, gateOut ?? hoje)). */
+    public DiasDemurrage calcularDiasDemurrage(
+            LocalDate descarga, LocalDate gateOut, Integer freeDays, LocalDate hoje) {
+        int usados = 0;
+        if (descarga != null) {
+            LocalDate fim = gateOut != null ? gateOut : hoje;
+            if (fim != null) {
+                usados = (int) Math.max(0, ChronoUnit.DAYS.between(descarga, fim));
+            }
+        }
+        int free = Math.max(0, freeDays == null ? 0 : freeDays);
+        return new DiasDemurrage(usados, Math.max(0, free - usados), Math.max(0, usados - free));
+    }
+
+    /**
+     * Formula F4 costs. Absent rates and absent free days count as 0. Detention days =
+     * gateOut null ? 0 : max(0, dias(gateOut, devolucao ?? hoje)).
+     */
+    public CustosContainer calcularCustos(MovimentoContainer m, LocalDate hoje) {
+        DiasDemurrage d = calcularDiasDemurrage(m.descarga(), m.gateOut(), m.freeDays(), hoje);
+        BigDecimal demurrage = BigDecimal.valueOf(d.excedentes())
+                .multiply(m.taxaDemurrage() == null ? BigDecimal.ZERO : m.taxaDemurrage())
+                .setScale(2, RoundingMode.HALF_UP);
+        int diasDet = 0;
+        if (m.gateOut() != null) {
+            LocalDate fim = m.devolucao() != null ? m.devolucao() : hoje;
+            if (fim != null) {
+                diasDet = (int) Math.max(0, ChronoUnit.DAYS.between(m.gateOut(), fim));
+            }
+        }
+        int freeDet = Math.max(0, m.freeDaysDetention() == null ? 0 : m.freeDaysDetention());
+        BigDecimal detention = BigDecimal.valueOf(Math.max(0, diasDet - freeDet))
+                .multiply(m.taxaDetention() == null ? BigDecimal.ZERO : m.taxaDetention())
+                .setScale(2, RoundingMode.HALF_UP);
+        return new CustosContainer(diasDet, demurrage, detention, demurrage.add(detention));
+    }
+
+    /** Formula F4: projection = accumulated cost at hoje + 7 days; Sem_Dados without discharge date. */
+    public Indicador<BigDecimal> calcularProjecao(MovimentoContainer m, LocalDate hoje) {
+        if (m.descarga() == null || hoje == null) {
+            return Indicador.semDados("Sem data de descarga");
+        }
+        return Indicador.de(calcularCustos(m, hoje.plusDays(7)).custoAcumulado());
+    }
+
+    /**
+     * Formula F5: at risk = active container with discharge, no gate-out and at most 2 free days
+     * left.
+     */
+    public boolean classificarRiscoDemurrage(MovimentoContainer m, LocalDate hoje) {
+        return containerAtivo(m) && m.descarga() != null && m.gateOut() == null
+                && calcularDiasDemurrage(m.descarga(), m.gateOut(), m.freeDays(), hoje).freeRestantes() <= 2;
+    }
+
+    /** Formula F5 KPIs over the filtered containers; dwell time = mean of dias(gateIn, gateOut ?? hoje). */
+    public KpisContainers calcularKpisContainers(Collection<MovimentoContainer> containers, LocalDate hoje) {
+        long ativos = 0;
+        long risco = 0;
+        BigDecimal custo = BigDecimal.ZERO;
+        BigDecimal somaDwell = BigDecimal.ZERO;
+        int nDwell = 0;
+        if (containers != null) {
+            for (MovimentoContainer m : containers) {
+                if (!containerAtivo(m)) {
+                    continue;
+                }
+                ativos++;
+                if (classificarRiscoDemurrage(m, hoje)) {
+                    risco++;
+                }
+                custo = custo.add(calcularCustos(m, hoje).custoAcumulado());
+                LocalDate fim = m.gateOut() != null ? m.gateOut() : hoje;
+                if (m.gateIn() != null && fim != null) {
+                    somaDwell = somaDwell.add(BigDecimal.valueOf(ChronoUnit.DAYS.between(m.gateIn(), fim)));
+                    nDwell++;
+                }
+            }
+        }
+        Indicador<BigDecimal> dwell = nDwell == 0
+                ? Indicador.semDados("Sem container ativo com gate-in")
+                : Indicador.de(somaDwell.divide(BigDecimal.valueOf(nDwell), 1, RoundingMode.HALF_UP));
+        return new KpisContainers(ativos, risco, custo.setScale(2, RoundingMode.HALF_UP), dwell);
+    }
+
+    /**
+     * Formula F5 chips: count per status over the set already filtered by search, size, type and
+     * ship (without the status filter); key "TODOS" = size of that set.
+     */
+    public Map<String, Long> contarChipsStatus(Collection<String> statusDoConjuntoFiltrado) {
+        Map<String, Long> chips = new LinkedHashMap<>();
+        long todos = 0;
+        if (statusDoConjuntoFiltrado != null) {
+            for (String s : statusDoConjuntoFiltrado) {
+                todos++;
+                if (s != null) {
+                    chips.merge(s, 1L, Long::sum);
+                }
+            }
+        }
+        Map<String, Long> resultado = new LinkedHashMap<>();
+        resultado.put("TODOS", todos);
+        resultado.putAll(chips);
+        return resultado;
+    }
+
+    /** Formula F5 location by status; missing data becomes Sem_Dados. */
+    public Indicador<String> derivarLocalizacaoContainer(
+            String status, String portoOrigem, String portoDestino, String ultimoPortoMovimentacao) {
+        if (status == null) {
+            return Indicador.semDados("Sem status");
+        }
+        String porto;
+        String sufixo = "";
+        switch (status) {
+            case "RESERVADO", "GATE_IN" -> porto = portoOrigem;
+            case "CARREGADO" -> {
+                porto = portoOrigem;
+                sufixo = " (a bordo do navio)";
+            }
+            case "EM_TRANSITO" -> {
+                return Indicador.de("Em trânsito, a bordo do navio");
+            }
+            case "CHEGOU", "GATE_OUT", "DEVOLVIDO" -> porto = portoDestino;
+            case "RETIDO" -> porto = ultimoPortoMovimentacao;
+            default -> porto = null;
+        }
+        return porto == null || porto.isBlank()
+                ? Indicador.semDados("Localização não informada")
+                : Indicador.de(porto + sufixo);
+    }
+
+    private static boolean containerAtivo(MovimentoContainer m) {
+        return m != null && !"DEVOLVIDO".equals(m.status());
     }
 
     private static BigDecimal mediaDecimal(List<BigDecimal> valores) {

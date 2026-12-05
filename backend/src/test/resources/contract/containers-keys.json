@@ -1,0 +1,19 @@
+{
+  "ContainerArquivoDTO" : [ "containerId", "docKind", "fileName", "id", "mime", "ocrExecutado", "sizeBytes", "uploadedAt", "uploadedBy" ],
+  "ContainerArquivoDownloadDTO" : [ "expiresAt", "url" ],
+  "ContainerChipsDTO" : [ "porStatus", "todos" ],
+  "ContainerDatasDTO" : [ "dischargeDate", "gateInDate", "gateOutDate", "loadDate", "returnDate", "updatedAt" ],
+  "ContainerDemurrageDTO" : [ "accumulatedCost", "currency", "daysUsed", "demurrageCost", "demurrageDailyRate", "detentionCost", "detentionDays", "excessDays", "freeDays", "freeDaysRemaining", "projectedCost", "semDados" ],
+  "ContainerDetalheDTO" : [ "bookingNumber", "containerNumber", "datas", "demurrage", "demurrageRisk", "equipmentType", "freeDays", "freeDaysRemaining", "ia", "id", "informacoes", "location", "shipmentId", "shipmentNumber", "size", "status", "updatedAt", "version", "vesselId", "vesselName" ],
+  "ContainerEntradaDTO" : [ "billOfLadingId", "bookingNumber", "commodityId", "consigneeId", "containerNumber", "demurrageDailyRate", "destinationPortId", "detentionDailyRate", "detentionFreeDays", "equipmentType", "freeDays", "grossWeight", "originPortId", "sealNumber", "shipmentId", "shipperId", "size", "version", "vesselId" ],
+  "ContainerIaDTO" : [ "aiNotice", "cached", "generatedAt", "model", "text" ],
+  "ContainerInformacoesDTO" : [ "billOfLadingId", "billOfLadingNumber", "commodityId", "commodityName", "consigneeId", "consigneeName", "destinationPortId", "destinationPortName", "exportId", "exportReference", "grossWeight", "originPortId", "originPortName", "sealNumber", "shipperId", "shipperName" ],
+  "ContainerKpisDTO" : [ "custoDemurrageTotal", "custoMoeda", "dwellTimeMedio", "riscoDemurrage", "totalAtivos" ],
+  "ContainerOcrAplicarDTO" : [ "campos", "version" ],
+  "ContainerOcrResultadoDTO" : [ "arquivoId", "discrepancias", "docKind", "needsReview", "ocrDisponivel", "score", "sugestoes" ],
+  "ContainerOcrSugestaoDTO" : [ "campo", "confianca", "valorAtual", "valorSugerido" ],
+  "ContainerPaginaDTO" : [ "content", "page", "size", "totalElements" ],
+  "ContainerResumoDTO" : [ "bookingNumber", "containerNumber", "demurrageRisk", "equipmentType", "freeDays", "freeDaysRemaining", "id", "location", "shipmentId", "shipmentNumber", "size", "status", "updatedAt", "version", "vesselId", "vesselName" ],
+  "ContainerResumoListaDTO" : [ "chips", "kpis" ],
+  "ContainerStatusEntradaDTO" : [ "date", "status", "version" ]
+}

@@ -35,6 +35,7 @@ public class LicencaMapper {
         entity.setStatus(domain.status().name());
         entity.setEmitidaEm(domain.emitidaEm());
         entity.setValidaAte(domain.validaAte());
+        entity.setUpdatedAt(OffsetDateTime.now());
         return entity;
     }
 

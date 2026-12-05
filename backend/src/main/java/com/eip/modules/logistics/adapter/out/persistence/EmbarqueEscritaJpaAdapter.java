@@ -104,6 +104,10 @@ class EmbarqueEscritaJpaAdapter implements EmbarqueEscritaPort {
         e.setRouteDescription(d.routeDescription());
         e.setEtd(d.etd());
         e.setEta(d.eta());
+        if (e.getEtaOriginal() == null && d.eta() != null) {
+            // V63: o ETA original e o primeiro ETA informado e nunca mais muda.
+            e.setEtaOriginal(d.eta());
+        }
         e.setAta(d.ata());
         e.setTrackingUrl(d.trackingUrl());
         e.setStatus(d.status().name());
@@ -170,6 +174,15 @@ class EmbarqueEscritaJpaAdapter implements EmbarqueEscritaPort {
                 ce.setOrganizationId(org);
             }
             ce.setNumero(c.numero());
+            if (ce.getTamanho() == null || !java.util.Objects.equals(ce.getTipo(), c.tipo())) {
+                // Mantem a tela Containers coerente com a aba do embarque (mapa legado -> tela, ponto A2).
+                var equip = com.eip.modules.logistics.domain.model.ContainerType.fromCode(c.tipo())
+                        .flatMap(com.eip.modules.logistics.domain.model.ContainerVocabularioMapa::paraTela);
+                if (equip.isPresent()) {
+                    ce.setTamanho(equip.get().tamanho().code());
+                    ce.setTipoEquipamento(equip.get().tipo().name());
+                }
+            }
             ce.setTipo(c.tipo());
             ce.setSealNumber(c.sealNumber());
             ce.setTara(c.tara());

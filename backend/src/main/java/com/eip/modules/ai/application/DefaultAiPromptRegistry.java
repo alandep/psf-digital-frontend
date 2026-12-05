@@ -243,10 +243,43 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               }
             }""";
 
+    /** docKind do OCR de licenca regulatoria (modulo compliance). */
+    public static final String DOC_KIND_LICENCA = "LICENCA_REGULATORIA";
+
+    /** Schema do {@code LicencaExtracaoDto}: todos os campos anulaveis. */
+    private static final String LICENCA_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "officialNumber": { "type": "string", "nullable": true },
+                "regulatoryBody": { "type": "string", "nullable": true },
+                "productName": { "type": "string", "nullable": true },
+                "destinationCountry": { "type": "string", "nullable": true },
+                "issueDate": { "type": "string", "nullable": true },
+                "expiryDate": { "type": "string", "nullable": true }
+              }
+            }""";
+
     @Override
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_LICENCA)) {
+            return new AiPromptSpec(
+                    "Voc\u00ea extrai dados de uma licen\u00e7a regulat\u00f3ria de exporta\u00e7\u00e3o digitalizada "
+                            + "(licen\u00e7a de exporta\u00e7\u00e3o, registro especial, sanit\u00e1ria, fitossanit\u00e1ria, "
+                            + "ambiental ou de produtos controlados). Extraia SOMENTE o que est\u00e1 escrito no "
+                            + "documento. N\u00c3O invente, deduza nem complete valores ausentes: use null para o que "
+                            + "n\u00e3o constar ou estiver ileg\u00edvel. Datas em ISO (yyyy-MM-dd); se a data estiver "
+                            + "incompleta ou amb\u00edgua, use null. Pa\u00eds de destino pelo c\u00f3digo ISO2 quando "
+                            + "constar, ou pelo nome como escrito. regulatoryBody \u00e9 a sigla ou nome do "
+                            + "\u00f3rg\u00e3o emissor.",
+                    "Extraia da licen\u00e7a anexada o n\u00famero oficial, o \u00f3rg\u00e3o regulador, o produto, "
+                            + "o pa\u00eds de destino, a data de emiss\u00e3o e a validade. Campos ausentes devem "
+                            + "ser null:\n" + safeInput,
+                    LICENCA_RESPONSE_SCHEMA,
+                    version + "-licenca");
+        }
         if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_BL)) {
             return new AiPromptSpec(
                     "Você extrai dados de um Bill of Lading (conhecimento de embarque marítimo) digitalizado. "

@@ -94,3 +94,35 @@ Para cada tela restante:
    efetivamente aplicadas (sem isso o usuário continua com acesso total).
 3. Nenhum outro arquivo precisa mudar: menu, guard e `*appHasPermission` já consomem o
    `AuthProfileService`.
+
+## Telas de Navios, Containers e Licenças (backend)
+No backend o RBAC não usa tabela de telas/ações. A decisão é calculada em código por
+`AccessPolicyService.can(snapshot, screenId, action)` a partir do **papel** do usuário e do
+**módulo** do plano (prefixo da tela: `logistica/` → `mod.logistics`, `compliance/` →
+`mod.compliance`). Os controllers usam `@PreAuthorize("@rbac.can('<tela>','<ação>')")`
+(para licenças, as constantes de `ComplianceRbac`).
+
+| Tela (screenId) | Rota do frontend | Ações usadas no backend |
+|---|---|---|
+| `logistica/navios` | `logistica/navios` | `view`, `create`, `edit`, `export` (CSV/PDF) |
+| `logistica/containers` | `logistica/containers` | `view`, `create`, `edit`, `export` (CSV/PDF) |
+| `compliance/licencas` | `compliance/licencas` | `view`, `create`, `edit`, `delete`, `validate`, `export` |
+| `compliance/painel` (mantida) | `compliance/painel` | `view`, `create`, `edit` (screening, ESG, certificações, auditoria) |
+
+Regras vigentes em `AccessPolicyService.can`:
+- módulo desligado no plano (`mod.logistics` / `mod.compliance`) nega todas as ações do prefixo;
+- `ADMIN` pode tudo nos módulos habilitados;
+- papéis somente leitura só têm `view`, e portanto não têm `export`, `validate` nem escrita;
+- os demais papéis têm as ações `create`, `edit`, `delete`, `validate` e `export`;
+- licença em modo `READ_ONLY` só permite `view`; `NONE` e `BILLING_ONLY` negam tudo.
+
+`compliance/painel` continua em uso pelos controllers de screening, ESG, certificações e
+auditoria. `compliance/licencas` é uma tela distinta, com a mesma regra de papel e módulo.
+
+### Sem perda de acesso
+Como a decisão depende só de papel e módulo, e `compliance/painel` e `compliance/licencas`
+compartilham o prefixo `compliance/` (`mod.compliance`), um usuário que acessava o módulo
+Compliance continua com o mesmo acesso às telas novas conforme o papel. Não há concessão
+gravada por tela para migrar nem script de migração de permissões. O frontend segue o
+mesmo critério (`AuthProfileService` e `*appHasPermission`) e não precisa de alteração
+no catálogo de perfis para o backend.

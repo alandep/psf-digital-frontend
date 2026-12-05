@@ -29,7 +29,7 @@ public class ContainerEntity {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "embarque_id", nullable = false)
+    @JoinColumn(name = "embarque_id")
     private EmbarqueEntity embarque;
 
     @Column(name = "organization_id", nullable = false)
@@ -53,4 +53,15 @@ public class ContainerEntity {
 
     @Column(name = "stuffing_date")
     private java.time.LocalDate stuffingDate;
+
+    /** Tamanho da tela Containers (V65); preenchido pelo mapa legado quando o container nasce na aba do embarque. */
+    @Column(name = "tamanho")
+    private String tamanho;
+
+    @Column(name = "tipo_equipamento")
+    private String tipoEquipamento;
+
+    /** Status da tela Containers (V65); o container nascido na aba do embarque comeca RESERVADO. */
+    @Column(name = "status", nullable = false)
+    private String status = "RESERVADO";
 }

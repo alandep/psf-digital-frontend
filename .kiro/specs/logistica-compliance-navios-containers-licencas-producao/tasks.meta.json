@@ -1,0 +1,41 @@
+{
+  "pbtResults": {
+    "3.8 Escrever teste de propriedade (jqwik) para ida e volta de serialização de `NavioDTO`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796409382598
+    },
+    "3.11 Escrever teste de propriedade (jqwik) para o invariante de KPIs de navios": {
+      "status": "passed",
+      "lastRunTimestamp": 1796409383240
+    },
+    "5.13 Escrever teste de propriedade (jqwik) para o invariante de chips de status": {
+      "status": "passed",
+      "lastRunTimestamp": 1796409409995
+    },
+    "5.15 Escrever teste de propriedade (jqwik) para ISO 6346 e invariante de `containerCount`": {
+      "status": "passed",
+      "lastRunTimestamp": 1796409410158
+    },
+    "5.17 Escrever teste de propriedade (jqwik) para aceitação de upload por tipo e tamanho": {
+      "status": "passed",
+      "lastRunTimestamp": 1796409410973
+    },
+    "7.14 Escrever teste de propriedade (jqwik) para filtro de intervalo de validade e invariante de status efetivo": {
+      "status": "passed",
+      "lastRunTimestamp": 1796416576121
+    },
+    "7.16 Escrever teste de propriedade (jqwik) para vigência e ordenação do painel de restrições": {
+      "status": "passed",
+      "lastRunTimestamp": 1796416609027
+    }
+  },
+  "executionHistory": {
+    "10. Checkpoint final - Ensure all tests pass": [
+      {
+        "executionId": "c42b0e4d-79c4-4cbd-a264-1796add770f8",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796429191607
+      }
+    ]
+  }
+}

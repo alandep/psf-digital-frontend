@@ -1,91 +1,192 @@
 <div class="detail-dialog">
-  <div class="dialog-hero">
-    <div class="hero-main">
-      <mat-icon class="hero-icon">directions_boat</mat-icon>
-      <div class="hero-title">
-        <h2 mat-dialog-title>{{ navio.vesselName }}</h2>
-        <p class="hero-subtitle">IMO {{ navio.imoNumber }} &mdash; {{ navio.flag }} &mdash; {{ getVesselTypeLabel(navio.vesselType) }}</p>
-        <div class="hero-chips">
-          <span class="status-badge" [ngClass]="getStatusColor(navio.status)">
-            <mat-icon class="status-icon">{{ getStatusIcon(navio.status) }}</mat-icon>
-            {{ getStatusLabel(navio.status) }}
-          </span>
-        </div>
+  @if (carregando) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  @if (erro) {
+    <div class="dialog-hero">
+      <div class="hero-main">
+        <mat-icon class="hero-icon">directions_boat</mat-icon>
+        <div class="hero-title"><h2 mat-dialog-title>Navio</h2></div>
+      </div>
+      <button mat-icon-button class="hero-close" mat-dialog-close matTooltip="Fechar"><mat-icon>close</mat-icon></button>
+    </div>
+    <div class="dialog-body" mat-dialog-content>
+      <div class="state-message state-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ erro }}</span>
+        <button mat-button (click)="carregar()">Tentar novamente</button>
       </div>
     </div>
-    <button mat-icon-button class="hero-close" mat-dialog-close matTooltip="Fechar">
-      <mat-icon>close</mat-icon>
-    </button>
-  </div>
-
-  <div class="dialog-body" mat-dialog-content>
-    <mat-tab-group>
-      <mat-tab label="Especificações">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item"><span class="info-label">Proprietário</span><span class="info-value">{{ navio.owner }}</span></div>
-            <div class="info-item"><span class="info-label">Operador</span><span class="info-value">{{ navio.operator }}</span></div>
-            <div class="info-item"><span class="info-label">Ano Construção</span><span class="info-value">{{ navio.yearBuilt }}</span></div>
-            <div class="info-item"><span class="info-label">Comprimento</span><span class="info-value">{{ navio.length }}m</span></div>
-            <div class="info-item"><span class="info-label">Boca</span><span class="info-value">{{ navio.beam }}m</span></div>
-            <div class="info-item"><span class="info-label">Calado</span><span class="info-value">{{ navio.draft }}m</span></div>
-            <div class="info-item"><span class="info-label">Arqueação Bruta</span><span class="info-value">{{ formatNumber(navio.grossTonnage) }} GT</span></div>
-            <div class="info-item"><span class="info-label">Porte Bruto</span><span class="info-value">{{ formatNumber(navio.deadweight) }} DWT</span></div>
-            <div class="info-item"><span class="info-label">Capacidade</span><span class="info-value">{{ formatNumber(navio.capacity) }} {{ navio.capacityUnit }}</span></div>
-          </div>
-        </div>
-      </mat-tab>
-      <mat-tab label="Viagem Atual">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item"><span class="info-label">Viagem</span><span class="info-value">{{ navio.voyageNumber }}</span></div>
-            <div class="info-item"><span class="info-label">Rota</span><span class="info-value">{{ navio.route }}</span></div>
-            <div class="info-item"><span class="info-label">Velocidade</span><span class="info-value">{{ navio.speed }} nós</span></div>
-            <div class="info-item"><span class="info-label">ETA</span><span class="info-value">{{ formatDate(navio.eta) }}</span></div>
-            <div class="info-item"><span class="info-label">ETA Original</span><span class="info-value">{{ formatDate(navio.originalEta) }}</span></div>
-            <div class="info-item"><span class="info-label">ETD</span><span class="info-value">{{ formatDate(navio.etd) }}</span></div>
-          </div>
-        </div>
-      </mat-tab>
-      <mat-tab label="Histórico de Escalas">
-        <div class="tab-content">
-          <div class="port-calls-list">
-            @for (call of navio.portCalls; track call.port) {
-              <div class="port-call-item">
-                <div class="port-call-header">
-                  <mat-icon>location_on</mat-icon>
-                  <span class="port-name">{{ call.port }}, {{ call.country }}</span>
-                  <span class="port-purpose">{{ call.purpose }}</span>
-                </div>
-                <div class="port-call-details">
-                  <span>Chegada: {{ formatDate(call.arrivalDate) }}</span>
-                  <span>Saída: {{ formatDate(call.departureDate) }}</span>
-                  <span>Operação: {{ call.cargoOps }}</span>
-                </div>
-              </div>
+  } @else if (navio; as n) {
+    <div class="dialog-hero">
+      <div class="hero-main">
+        <mat-icon class="hero-icon">directions_boat</mat-icon>
+        <div class="hero-title">
+          <h2 mat-dialog-title>{{ n.name }}</h2>
+          <p class="hero-subtitle">IMO {{ n.imoNumber }} &mdash; {{ n.flagName || n.flagCode || 'Bandeira sem dados' }} &mdash; {{ getVesselTypeLabel(n.vesselType) }}</p>
+          <div class="hero-chips">
+            <span class="status-badge">
+              <mat-icon class="status-icon">{{ getStatusIcon(n.status) }}</mat-icon>
+              {{ getStatusLabel(n.status) }}
+            </span>
+            @if (n.delayed) {
+              <span class="status-badge"><mat-icon class="status-icon">warning</mat-icon> Atraso de {{ n.delayDays }} dia(s)</span>
             }
           </div>
         </div>
-      </mat-tab>
-      <mat-tab label="Embarques Vinculados">
-        <div class="tab-content">
-          @if (navio.linkedShipments.length > 0) {
-            <div class="shipments-list">
-              @for (shipment of navio.linkedShipments; track shipment) {
-                <div class="shipment-item">
-                  <mat-icon>local_shipping</mat-icon>
-                  <span>{{ shipment }}</span>
-                </div>
-              }
+      </div>
+      <button mat-icon-button class="hero-close" mat-dialog-close matTooltip="Fechar" aria-label="Fechar">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="dialog-body" mat-dialog-content>
+      <mat-tab-group>
+        <mat-tab label="Especificações">
+          <div class="tab-content">
+            <div class="info-grid">
+              <div class="info-item"><span class="info-label">Proprietário</span>
+                @if (n.especificacoes.owner) { <span class="info-value">{{ n.especificacoes.owner }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('owner') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Operador</span>
+                @if (n.especificacoes.operatorName) { <span class="info-value">{{ n.especificacoes.operatorName }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('operatorName') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Ano Construção</span>
+                @if (n.especificacoes.yearBuilt) { <span class="info-value">{{ n.especificacoes.yearBuilt }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('yearBuilt') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Comprimento</span>
+                @if (n.especificacoes.length != null) { <span class="info-value">{{ formatNumber(n.especificacoes.length) }} m</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('length') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Boca</span>
+                @if (n.especificacoes.beam != null) { <span class="info-value">{{ formatNumber(n.especificacoes.beam) }} m</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('beam') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Calado</span>
+                @if (n.especificacoes.draft != null) { <span class="info-value">{{ formatNumber(n.especificacoes.draft) }} m</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('draft') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Arqueação Bruta</span>
+                @if (n.especificacoes.grossTonnage != null) { <span class="info-value">{{ formatNumber(n.especificacoes.grossTonnage) }} GT</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('grossTonnage') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Porte Bruto</span>
+                @if (n.especificacoes.deadweight != null) { <span class="info-value">{{ formatNumber(n.especificacoes.deadweight) }} DWT</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('deadweight') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Capacidade</span>
+                @if (n.especificacoes.capacity != null) { <span class="info-value">{{ formatNumber(n.especificacoes.capacity) }} {{ n.especificacoes.capacityUnit }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('capacity') }}</span> }</div>
             </div>
-          } @else {
-            <div class="empty-state">
-              <mat-icon>inbox</mat-icon>
-              <p>Nenhum embarque vinculado</p>
-            </div>
-          }
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Viagem Atual">
+          <div class="tab-content">
+            @if (n.viagemAtual; as v) {
+              <div class="info-grid">
+                <div class="info-item"><span class="info-label">Embarque</span>
+                  <span class="info-value"><a class="link" role="link" tabindex="0" (click)="abrirEmbarque(v.shipmentId)" (keydown.enter)="abrirEmbarque(v.shipmentId)">{{ v.shipmentNumber }}</a></span></div>
+                <div class="info-item"><span class="info-label">Viagem</span>
+                  @if (v.voyageNumber) { <span class="info-value">{{ v.voyageNumber }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('voyageNumber') }}</span> }</div>
+                <div class="info-item"><span class="info-label">Rota</span>
+                  <span class="info-value">{{ v.originPortName || 'Sem dados' }} → {{ v.destinationPortName || 'Sem dados' }}</span></div>
+                <div class="info-item"><span class="info-label">Velocidade</span>
+                  <span class="info-value sem-dados">Sem dados — {{ motivo('speed', 'Sem fonte AIS') }}</span></div>
+                <div class="info-item"><span class="info-label">ETA</span>
+                  <span class="info-value">{{ formatDate(v.eta) || 'Sem dados' }}</span></div>
+                <div class="info-item"><span class="info-label">ETA Original</span>
+                  @if (v.etaOriginal) { <span class="info-value">{{ formatDate(v.etaOriginal) }}</span> } @else { <span class="info-value sem-dados">Sem dados — {{ motivo('etaOriginal', 'Sem ETA original registrado') }}</span> }</div>
+                <div class="info-item"><span class="info-label">ETD</span>
+                  <span class="info-value">{{ formatDate(v.etd) || 'Sem dados' }}</span></div>
+              </div>
+            } @else {
+              <div class="info-grid">
+                <div class="info-item"><span class="info-label">Velocidade</span>
+                  <span class="info-value sem-dados">Sem dados — {{ motivo('speed', 'Sem fonte AIS') }}</span></div>
+              </div>
+              <div class="empty-state">
+                <mat-icon>route</mat-icon>
+                <p>Nenhuma viagem em andamento para este navio.</p>
+              </div>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Histórico de Escalas">
+          <div class="tab-content">
+            @if (escalasErro) {
+              <div class="state-message state-error" role="alert">
+                <mat-icon>error_outline</mat-icon><span>{{ escalasErro }}</span>
+                <button mat-button (click)="carregarEscalas()">Tentar novamente</button>
+              </div>
+            } @else if (escalasCarregando) {
+              <p class="loading-text">Carregando escalas...</p>
+            } @else if (escalas.length === 0) {
+              <div class="empty-state"><mat-icon>inbox</mat-icon><p>Nenhuma escala registrada</p></div>
+            } @else {
+              <div class="port-calls-list">
+                @for (call of escalas; track $index) {
+                  <div class="port-call-item">
+                    <div class="port-call-header">
+                      <mat-icon>location_on</mat-icon>
+                      <span class="port-name">{{ call.portName || 'Porto sem dados' }}@if (call.countryName) {, {{ call.countryName }}}</span>
+                      <span class="port-purpose">{{ papel(call.role) }}</span>
+                    </div>
+                    <div class="port-call-details">
+                      <span>Embarque: {{ call.shipmentNumber }}</span>
+                      @if (call.arrivalDate) { <span>{{ call.arrivalKind === 'ATA' ? 'Chegada' : 'Chegada prevista' }}: {{ formatDate(call.arrivalDate) }}</span> }
+                      @if (call.departureDate) { <span>Saída: {{ formatDate(call.departureDate) }}</span> }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Embarques Vinculados">
+          <div class="tab-content">
+            @if (embarquesErro) {
+              <div class="state-message state-error" role="alert">
+                <mat-icon>error_outline</mat-icon><span>{{ embarquesErro }}</span>
+                <button mat-button (click)="carregarEmbarques()">Tentar novamente</button>
+              </div>
+            } @else if (embarquesCarregando) {
+              <p class="loading-text">Carregando embarques...</p>
+            } @else if (embarques.length === 0) {
+              <div class="empty-state"><mat-icon>inbox</mat-icon><p>Nenhum embarque vinculado</p></div>
+            } @else {
+              <div class="shipments-list">
+                @for (e of embarques; track e.shipmentId) {
+                  <div class="shipment-item">
+                    <mat-icon>local_shipping</mat-icon>
+                    <div class="shipment-info">
+                      <a class="link" role="link" tabindex="0" (click)="abrirEmbarque(e.shipmentId)" (keydown.enter)="abrirEmbarque(e.shipmentId)">{{ e.shipmentNumber }}</a>
+                      <span class="shipment-meta">
+                        {{ statusEmbarque(e.shipmentStatus) }}
+                        &middot; {{ e.portOriginName || 'Sem dados' }} → {{ e.portDestinationName || 'Sem dados' }}
+                        &middot; ETA {{ formatDate(e.eta) || 'Sem dados' }}
+                        @if (e.delayDays > 0) { &middot; Atraso de {{ e.delayDays }} dia(s) }
+                        &middot; {{ e.containerCount }} contêiner(es)
+                      </span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+
+      <section class="ai-section" aria-label="Resumo de IA">
+        <div class="ai-header">
+          <span class="ai-badge"><mat-icon>auto_awesome</mat-icon> Gerado por IA</span>
+          <button mat-stroked-button type="button" [disabled]="iaCarregando" (click)="gerarIa()">
+            {{ ia?.text ? 'Atualizar resumo' : 'Gerar resumo' }}
+          </button>
         </div>
-      </mat-tab>
-    </mat-tab-group>
-  </div>
+        @if (iaCarregando) {
+          <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+        }
+        @if (iaErro) {
+          <p class="ai-text ai-erro" role="alert">{{ iaErro }}</p>
+        } @else if (ia?.text) {
+          <p class="ai-text">{{ ia?.text }}</p>
+          @if (ia?.generatedAt) { <p class="ai-meta">Gerado em {{ ia?.generatedAt | date:'dd/MM/yyyy HH:mm' }}</p> }
+        } @else if (ia?.aiNotice) {
+          <p class="ai-text">{{ ia?.aiNotice }}</p>
+        } @else {
+          <p class="ai-text">Resumo ainda não gerado. Ele descreve apenas os indicadores calculados acima.</p>
+        }
+      </section>
+    </div>
+  }
 </div>

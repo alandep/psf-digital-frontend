@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatCardNumber } from '../payment/card-utils';
 import { maskCnpj, maskCpf, maskTelefone } from './input-mask.functions';
 
-export type MaskType = 'cpf' | 'cnpj' | 'telefone' | 'cep' | 'cartao' | 'validade' | 'cvv';
+export type MaskType = 'cpf' | 'cnpj' | 'telefone' | 'cep' | 'cartao' | 'validade' | 'cvv' | 'imo' | 'container';
 
 /**
  * Máscara de entrada para CPF, CNPJ, telefone, CEP e dados de cartão.
@@ -47,7 +47,7 @@ export class InputMaskDirective implements AfterViewInit {
     const input = event.target as HTMLInputElement;
     const raw = input.value;
     const caret = input.selectionStart ?? raw.length;
-    const digitsBeforeCaret = this.countDigits(raw.slice(0, caret));
+    const digitsBeforeCaret = this.countSignificant(raw.slice(0, caret));
     const formatted = this.format(raw);
     input.value = formatted;
     if (caret < raw.length) {
@@ -72,16 +72,18 @@ export class InputMaskDirective implements AfterViewInit {
     }
   }
 
-  private countDigits(s: string): number {
-    return s.replace(/\D/g, '').length;
+  /** Caracteres que contam para a posição do cursor (dígitos; letras e dígitos na máscara de container). */
+  private countSignificant(s: string): number {
+    return s.replace(this.maskType === 'container' ? /[^A-Za-z0-9]/g : /\D/g, '').length;
   }
 
   private restoreCaret(input: HTMLInputElement, formatted: string, digits: number): void {
     let pos = 0;
+    const significant = this.maskType === 'container' ? /[A-Za-z0-9]/ : /\d/;
     if (digits > 0) {
       let seen = 0;
       for (let i = 0; i < formatted.length; i++) {
-        if (/\d/.test(formatted[i])) {
+        if (significant.test(formatted[i])) {
           seen++;
           if (seen === digits) {
             pos = i + 1;
@@ -101,6 +103,9 @@ export class InputMaskDirective implements AfterViewInit {
   }
 
   private format(value: string): string {
+    if (this.maskType === 'container') {
+      return this.maskContainer(value);
+    }
     const digits = (value || '').replace(/\D/g, '');
     switch (this.maskType) {
       case 'cpf':
@@ -117,9 +122,22 @@ export class InputMaskDirective implements AfterViewInit {
         return this.maskValidade(digits);
       case 'cvv':
         return digits.slice(0, 4);
+      case 'imo':
+        return digits.slice(0, 7);
       default:
         return value;
     }
+  }
+
+  /** AAAA 0000000: 4 letras (maiúsculas), espaço e até 7 dígitos. */
+  private maskContainer(value: string): string {
+    const clean = (value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const letters = clean.slice(0, 4).replace(/[^A-Z]/g, '');
+    if (letters.length < 4) {
+      return letters;
+    }
+    const digits = clean.slice(4).replace(/\D/g, '').slice(0, 7);
+    return digits ? `${letters} ${digits}` : letters;
   }
 
   private maskValidade(d: string): string {

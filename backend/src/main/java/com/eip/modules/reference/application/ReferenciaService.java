@@ -7,12 +7,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.eip.modules.reference.api.OrgaoReguladorPort;
 import com.eip.modules.reference.domain.port.in.ConsultarReferenciasUseCase;
 import com.eip.modules.reference.domain.port.out.PortoReferenciaPort;
+import com.eip.platform.tenant.OrganizationContextHolder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -62,6 +65,16 @@ public class ReferenciaService implements ConsultarReferenciasUseCase {
             new ItemView("JPY", "Iene japonês"));
 
     private final PortoReferenciaPort portos;
+    private final OrgaoReguladorPort orgaos;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RefOptionView> orgaosReguladores() {
+        UUID org = OrganizationContextHolder.current().organizationId().value();
+        return orgaos.listar(org).stream()
+                .map(o -> new RefOptionView(o.id().toString(), o.nome(), o.sigla()))
+                .toList();
+    }
 
     @Override
     @Transactional(readOnly = true)

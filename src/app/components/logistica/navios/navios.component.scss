@@ -76,7 +76,7 @@ $orange: #ff5722;
   &.status-transito { background: rgba($blue, 0.1); color: color.adjust($blue, $lightness: -15%); }
   &.status-porto { background: rgba($teal, 0.1); color: color.adjust($teal, $lightness: -15%); }
   &.status-fundeado { background: rgba($indigo, 0.1); color: color.adjust($indigo, $lightness: -10%); }
-  &.status-manutencao { background: rgba($grey, 0.15); color: #555; }
+  &.status-sem-viagem { background: rgba($grey, 0.15); color: #555; }
   &.status-atrasado { background: rgba($danger, 0.1); color: color.adjust($danger, $lightness: -10%); }
   &.status-carregando { background: rgba($success, 0.1); color: color.adjust($success, $lightness: -15%); }
   &.status-descarregando { background: rgba($warning, 0.1); color: color.adjust($warning, $lightness: -15%); }
@@ -106,3 +106,6 @@ $orange: #ff5722;
 
 @media (max-width: 1200px) { .kpi-dashboard { grid-template-columns: repeat(2, 1fr); } .filters-card .filters-form .filter-row { grid-template-columns: repeat(2, 1fr); } .info-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 768px) { .navios-container { padding: 16px; } .page-header .header-main { flex-direction: column; align-items: flex-start; gap: 16px; } .kpi-dashboard { grid-template-columns: 1fr; } .filters-card .filters-form .filter-row { grid-template-columns: 1fr; } .info-grid { grid-template-columns: 1fr; } }
+
+.sem-dados { color: #888; }
+.state-message { display: flex; align-items: center; gap: 12px; padding: 16px; margin-bottom: 16px; border-radius: 8px; &.state-error { background: #fdecea; color: #b71c1c; } &.empty-state { flex-direction: column; justify-content: center; padding: 48px; color: #999; mat-icon { font-size: 48px; width: 48px; height: 48px; opacity: 0.5; } } }

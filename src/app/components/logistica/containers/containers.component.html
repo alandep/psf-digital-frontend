@@ -1,4 +1,4 @@
-@if (isLoading) {
+@if (carregando()) {
   <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
 }
 
@@ -13,63 +13,77 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button *appHasPermission="'logistica/containers:create'" (click)="openNovoContainerDialog()">
+        <button mat-raised-button *appHasPermission="'logistica/containers:create'" (click)="novoContainer()">
           <mat-icon>add</mat-icon> Novo Container
         </button>
-        <button mat-raised-button *appHasPermission="'logistica/containers:export'" (click)="exportCSV()"><mat-icon>download</mat-icon> CSV</button>
-        <button mat-raised-button *appHasPermission="'logistica/containers:export'" (click)="exportPDF()"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
+        <button mat-raised-button *appHasPermission="'logistica/containers:export'" (click)="exportarCsv()"
+                [disabled]="carregando() || exportando()">
+          <mat-icon>download</mat-icon> CSV
+        </button>
+        <button mat-raised-button *appHasPermission="'logistica/containers:export'" (click)="exportarPdf()"
+                [disabled]="carregando() || exportando()">
+          <mat-icon>picture_as_pdf</mat-icon> PDF
+        </button>
       </div>
     </div>
   </div>
 
-  @if (kpis) {
-    <div class="kpi-dashboard">
-      <mat-card class="kpi-card kpi-total">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ kpis.totalAtivos }}</span>
-            <span class="kpi-label">Total Ativos</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-      <mat-card class="kpi-card kpi-risco">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>warning</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ kpis.riscoDemurrage }}</span>
-            <span class="kpi-label">Risco Demurrage</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-      <mat-card class="kpi-card kpi-custo">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>attach_money</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ formatCurrency(kpis.custoDemurrageTotal) }}</span>
-            <span class="kpi-label">Custo Demurrage Total</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-      <mat-card class="kpi-card kpi-dwell">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>schedule</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ kpis.dwellTimeMedio }} dias</span>
-            <span class="kpi-label">Dwell Time Médio</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
+  @if (resumoErro(); as msg) {
+    <div class="state-message state-error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ msg }}</span>
+      <button mat-button (click)="carregarResumo()">Tentar novamente</button>
     </div>
   }
 
-  <!-- Status Filter Chips -->
+  <div class="kpi-dashboard">
+    <mat-card class="kpi-card kpi-total">
+      <mat-card-content>
+        <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-value">{{ resumo() ? resumo()!.kpis.totalAtivos : 'Sem dados' }}</span>
+          <span class="kpi-label">Total Ativos</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="kpi-card kpi-risco">
+      <mat-card-content>
+        <div class="kpi-icon"><mat-icon>warning</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-value">{{ resumo() ? resumo()!.kpis.riscoDemurrage : 'Sem dados' }}</span>
+          <span class="kpi-label">Risco Demurrage</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="kpi-card kpi-custo">
+      <mat-card-content>
+        <div class="kpi-icon"><mat-icon>attach_money</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-value">{{ resumo() ? formatCurrency(resumo()!.kpis.custoDemurrageTotal) : 'Sem dados' }}</span>
+          <span class="kpi-label">Custo Demurrage Total</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+    <mat-card class="kpi-card kpi-dwell">
+      <mat-card-content>
+        <div class="kpi-icon"><mat-icon>schedule</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-value">{{ resumo() ? dwellTexto(resumo()!.kpis.dwellTimeMedio) : 'Sem dados' }}</span>
+          <span class="kpi-label">Dwell Time Médio</span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  <!-- Chips de status (contagens do servidor) -->
   <div class="status-chips-bar">
-    <mat-chip-set>
-      <mat-chip [class.active-chip]="activeStatusFilter === ''" (click)="filterByStatus('')">Todos</mat-chip>
+    <mat-chip-set aria-label="Filtrar por status">
+      <mat-chip [class.active-chip]="statusAtivo() === ''" (click)="filtrarPorStatus('')">
+        Todos @if (contagem('') !== null) { ({{ contagem('') }}) }
+      </mat-chip>
       @for (status of statusChips; track status) {
-        <mat-chip [class.active-chip]="activeStatusFilter === status" (click)="filterByStatus(status)">
-          {{ getStatusLabel(status) }}
+        <mat-chip [class.active-chip]="statusAtivo() === status" (click)="filtrarPorStatus(status)">
+          {{ getStatusLabel(status) }} @if (contagem(status) !== null) { ({{ contagem(status) }}) }
         </mat-chip>
       }
     </mat-chip-set>
@@ -77,16 +91,16 @@
 
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filterForm" class="filters-form" (ngSubmit)="$event.preventDefault()">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Container, navio, booking...">
+            <input matInput formControlName="q" placeholder="Container, booking, BL...">
             <mat-icon matSuffix>search</mat-icon>
           </mat-form-field>
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Tamanho</mat-label>
-            <mat-select formControlName="size">
+            <mat-select formControlName="tamanho">
               <mat-option value="">Todos</mat-option>
               @for (s of sizes; track s) {
                 <mat-option [value]="s">{{ s }}</mat-option>
@@ -95,101 +109,119 @@
           </mat-form-field>
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Tipo</mat-label>
-            <mat-select formControlName="type">
+            <mat-select formControlName="tipo">
               <mat-option value="">Todos</mat-option>
               @for (t of types; track t) {
                 <mat-option [value]="t">{{ getTypeLabel(t) }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
-          <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>Navio</mat-label>
-            <mat-select formControlName="vessel">
-              <mat-option value="">Todos</mat-option>
-              @for (v of vessels; track v) {
-                <mat-option [value]="v">{{ v }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+          <app-ref-autocomplete class="filter-field" label="Navio" formControlName="navioId"
+                                [options]="navios()" placeholder="Buscar navio..."></app-ref-autocomplete>
+        </div>
+        <div class="clear-filter-wrapper">
+          <button mat-button type="button" class="clear-filters-btn" (click)="limparFiltros()">
+            <mat-icon>clear_all</mat-icon> Limpar Filtros
+          </button>
         </div>
       </form>
-      <div class="clear-filter-wrapper">
-        <button mat-button class="clear-filters-btn" (click)="clearFilters()">
-          <mat-icon>clear_all</mat-icon> Limpar Filtros
-        </button>
-      </div>
     </mat-card-content>
   </mat-card>
 
   <mat-card class="results-card">
     <mat-card-content>
       <div class="results-header">
-        <h3>{{ dataSource.filteredData.length }} container(s)</h3>
+        <h3>{{ total() }} container(s)</h3>
       </div>
 
-      <table mat-table [dataSource]="dataSource" matSort class="containers-table">
-        <ng-container matColumnDef="containerNumber">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Container</th>
-          <td mat-cell *matCellDef="let row"><span class="container-number">{{ row.containerNumber }}</span></td>
-        </ng-container>
+      @if (erro(); as msg) {
+        <div class="state-message state-error" role="alert">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ msg }}</span>
+          <button mat-button (click)="carregarLista()">Tentar novamente</button>
+        </div>
+      } @else if (!carregando() && itens().length === 0) {
+        <div class="state-message empty-state">
+          <mat-icon>inventory_2</mat-icon>
+          <p>{{ temFiltros ? 'Nenhum container encontrado para os filtros informados.' : 'Nenhum container cadastrado.' }}</p>
+        </div>
+      } @else {
+        <table mat-table [dataSource]="itens()" matSort (matSortChange)="onSort($event)" class="containers-table">
+          <ng-container matColumnDef="containerNumber">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Container</th>
+            <td mat-cell *matCellDef="let row"><span class="container-number">{{ row.containerNumber }}</span></td>
+          </ng-container>
 
-        <ng-container matColumnDef="size">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Tamanho</th>
-          <td mat-cell *matCellDef="let row"><span class="size-chip">{{ row.size }}</span></td>
-        </ng-container>
+          <ng-container matColumnDef="size">
+            <th mat-header-cell *matHeaderCellDef>Tamanho</th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.size) { <span class="size-chip">{{ row.size }}</span> } @else { <span class="sem-dados">Sem dados</span> }
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="type">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Tipo</th>
-          <td mat-cell *matCellDef="let row">{{ getTypeLabel(row.type) }}</td>
-        </ng-container>
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Tipo</th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.equipmentType) { {{ getTypeLabel(row.equipmentType) }} } @else { <span class="sem-dados">Sem dados</span> }
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-          <td mat-cell *matCellDef="let row">
-            <span class="status-badge" [ngClass]="getStatusColor(row.status)">{{ getStatusLabel(row.status) }}</span>
-          </td>
-        </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="status-badge" [ngClass]="getStatusColor(row.status)">{{ getStatusLabel(row.status) }}</span>
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="currentLocation">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Localização</th>
-          <td mat-cell *matCellDef="let row">{{ row.currentLocation }}</td>
-        </ng-container>
+          <ng-container matColumnDef="currentLocation">
+            <th mat-header-cell *matHeaderCellDef>Localização</th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.location) { {{ row.location }} } @else { <span class="sem-dados">Localização não informada</span> }
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="vessel">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Navio</th>
-          <td mat-cell *matCellDef="let row">{{ row.vessel }}</td>
-        </ng-container>
+          <ng-container matColumnDef="vessel">
+            <th mat-header-cell *matHeaderCellDef>Navio</th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.vesselName) { {{ row.vesselName }} } @else { <span class="sem-dados">Sem dados</span> }
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="bookingRef">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Booking</th>
-          <td mat-cell *matCellDef="let row"><span class="booking-ref">{{ row.bookingRef }}</span></td>
-        </ng-container>
+          <ng-container matColumnDef="bookingRef">
+            <th mat-header-cell *matHeaderCellDef>Booking</th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.bookingNumber) { <span class="booking-ref">{{ row.bookingNumber }}</span> } @else { <span class="sem-dados">Sem dados</span> }
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="freeDaysRemaining">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Free Days</th>
-          <td mat-cell *matCellDef="let row">
-            <span [ngClass]="{'free-days-critical': row.freeDaysRemaining <= 0, 'free-days-warning': row.freeDaysRemaining > 0 && row.freeDaysRemaining <= 2}">
-              {{ row.freeDaysRemaining }}
-            </span>
-          </td>
-        </ng-container>
+          <ng-container matColumnDef="freeDaysRemaining">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Free Days</th>
+            <td mat-cell *matCellDef="let row">
+              <span [ngClass]="{'free-days-critical': row.demurrageRisk}"
+                    [matTooltip]="row.demurrageRisk ? 'Risco de demurrage' : ''">
+                {{ row.freeDaysRemaining }}
+              </span>
+            </td>
+          </ng-container>
 
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef>Ações</th>
-          <td mat-cell *matCellDef="let row">
-            <button mat-icon-button matTooltip="Ver detalhes" (click)="selectContainer(row); $event.stopPropagation()">
-              <mat-icon>visibility</mat-icon>
-            </button>
-          </td>
-        </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Ações</th>
+            <td mat-cell *matCellDef="let row">
+              <button mat-icon-button matTooltip="Ver detalhes" aria-label="Ver detalhes"
+                      (click)="verDetalhe(row); $event.stopPropagation()">
+                <mat-icon>visibility</mat-icon>
+              </button>
+            </td>
+          </ng-container>
 
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-            [ngClass]="getRowClass(row)" class="clickable-row" (click)="selectContainer(row)"></tr>
-      </table>
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+              [ngClass]="getRowClass(row)" class="clickable-row" (click)="verDetalhe(row)"></tr>
+        </table>
 
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+        <mat-paginator [length]="total()" [pageIndex]="page" [pageSize]="size" [pageSizeOptions]="pageSizes"
+                       (page)="onPage($event)" showFirstLastButtons></mat-paginator>
+      }
     </mat-card-content>
   </mat-card>
-
 </div>

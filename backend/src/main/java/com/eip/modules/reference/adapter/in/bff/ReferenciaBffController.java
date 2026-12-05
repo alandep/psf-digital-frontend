@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.eip.modules.reference.domain.port.in.ConsultarReferenciasUseCase;
 import com.eip.modules.reference.domain.port.in.ConsultarReferenciasUseCase.ItemView;
 import com.eip.modules.reference.domain.port.in.ConsultarReferenciasUseCase.PortoView;
+import com.eip.modules.reference.domain.port.in.ConsultarReferenciasUseCase.RefOptionView;
 
 import lombok.RequiredArgsConstructor;
 
@@ -44,6 +45,11 @@ public class ReferenciaBffController {
     @GetMapping("/unidades")
     public List<ItemView> unidades() {
         return useCase.unidades();
+    }
+
+    @GetMapping("/orgaos-reguladores")
+    public List<RefOptionView> orgaosReguladores() {
+        return useCase.orgaosReguladores();
     }
 
     @GetMapping("/moedas")

@@ -1,63 +1,247 @@
 <div class="detail-dialog">
-  <div class="dialog-hero">
-    <div class="hero-main">
-      <mat-icon class="hero-icon">inventory_2</mat-icon>
-      <div class="hero-title">
-        <h2 mat-dialog-title>{{ container.containerNumber }}</h2>
-        <p class="hero-subtitle">{{ container.size }} {{ getTypeLabel(container.type) }} &mdash; {{ container.vessel }}</p>
-        <div class="hero-chips">
-          <span class="status-badge" [ngClass]="getStatusColor(container.status)">{{ getStatusLabel(container.status) }}</span>
-        </div>
+  @if (carregando) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+  @if (erro) {
+    <div class="dialog-hero">
+      <div class="hero-main">
+        <mat-icon class="hero-icon">inventory_2</mat-icon>
+        <div class="hero-title"><h2 mat-dialog-title>Container</h2></div>
+      </div>
+      <button mat-icon-button class="hero-close" type="button" (click)="fechar()" matTooltip="Fechar" aria-label="Fechar"><mat-icon>close</mat-icon></button>
+    </div>
+    <div class="dialog-body" mat-dialog-content>
+      <div class="state-message state-error" role="alert">
+        <mat-icon>error_outline</mat-icon>
+        <span>{{ erro }}</span>
+        <button mat-button type="button" (click)="carregar()">Tentar novamente</button>
       </div>
     </div>
-    <button mat-icon-button class="hero-close" mat-dialog-close matTooltip="Fechar">
-      <mat-icon>close</mat-icon>
-    </button>
-  </div>
+  } @else if (container; as c) {
+    <div class="dialog-hero">
+      <div class="hero-main">
+        <mat-icon class="hero-icon">inventory_2</mat-icon>
+        <div class="hero-title">
+          <h2 mat-dialog-title>{{ c.containerNumber }}</h2>
+          <p class="hero-subtitle">{{ c.size || 'Sem dados' }} {{ getTypeLabel(c.equipmentType) }} &mdash; {{ c.vesselName || 'Navio sem dados' }}</p>
+          <div class="hero-chips">
+            <span class="status-badge" [ngClass]="getStatusColor(c.status)">{{ getStatusLabel(c.status) }}</span>
+            @if (c.demurrageRisk) {
+              <span class="status-badge"><mat-icon class="status-icon">warning</mat-icon> Risco de demurrage</span>
+            }
+          </div>
+        </div>
+      </div>
+      <button mat-icon-button class="hero-close" type="button" (click)="fechar()" matTooltip="Fechar" aria-label="Fechar">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
 
-  <div class="dialog-body" mat-dialog-content>
-    <mat-tab-group>
-      <mat-tab label="Informações">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item"><span class="info-label">Shipper</span><span class="info-value">{{ container.shipper }}</span></div>
-            <div class="info-item"><span class="info-label">Consignee</span><span class="info-value">{{ container.consignee }}</span></div>
-            <div class="info-item"><span class="info-label">Commodity</span><span class="info-value">{{ container.commodity }}</span></div>
-            <div class="info-item"><span class="info-label">Peso</span><span class="info-value">{{ container.weight > 0 ? container.weight + ' kg' : '—' }}</span></div>
-            <div class="info-item"><span class="info-label">Selo</span><span class="info-value">{{ container.sealNumber || '—' }}</span></div>
-            <div class="info-item"><span class="info-label">BL</span><span class="info-value">{{ container.blNumber || '—' }}</span></div>
-            <div class="info-item"><span class="info-label">Origem</span><span class="info-value">{{ container.origin }}</span></div>
-            <div class="info-item"><span class="info-label">Destino</span><span class="info-value">{{ container.destination }}</span></div>
-            <div class="info-item"><span class="info-label">Exportação</span><span class="info-value">{{ container.linkedExport }}</span></div>
-          </div>
-        </div>
-      </mat-tab>
-      <mat-tab label="Datas">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item"><span class="info-label">Gate-In</span><span class="info-value">{{ formatDate(container.gateInDate) }}</span></div>
-            <div class="info-item"><span class="info-label">Embarque</span><span class="info-value">{{ formatDate(container.loadDate) }}</span></div>
-            <div class="info-item"><span class="info-label">Descarga</span><span class="info-value">{{ formatDate(container.dischargeDate) }}</span></div>
-            <div class="info-item"><span class="info-label">Gate-Out</span><span class="info-value">{{ formatDate(container.gateOutDate) }}</span></div>
-            <div class="info-item"><span class="info-label">Devolução</span><span class="info-value">{{ formatDate(container.returnDate) }}</span></div>
-            <div class="info-item"><span class="info-label">Última Atualização</span><span class="info-value">{{ formatDate(container.lastUpdate) }}</span></div>
-          </div>
-        </div>
-      </mat-tab>
-      <mat-tab label="Demurrage">
-        <div class="tab-content">
-          <div class="demurrage-panel">
+    <div class="dialog-body" mat-dialog-content>
+      <mat-tab-group>
+        <mat-tab label="Informações">
+          <div class="tab-content">
             <div class="info-grid">
-              <div class="info-item"><span class="info-label">Free Days Contratados</span><span class="info-value">{{ container.freeDays }}</span></div>
-              <div class="info-item"><span class="info-label">Free Days Restantes</span><span class="info-value" [class.critical-value]="container.freeDaysRemaining <= 0">{{ container.freeDaysRemaining }}</span></div>
-              <div class="info-item"><span class="info-label">Taxa Demurrage/dia</span><span class="info-value">{{ formatCurrency(container.demurrageRate) }}</span></div>
-              <div class="info-item"><span class="info-label">Taxa Detention/dia</span><span class="info-value">{{ formatCurrency(container.detentionRate) }}</span></div>
-              <div class="info-item"><span class="info-label">Custo Demurrage Acumulado</span><span class="info-value critical-value">{{ formatCurrency(container.totalDemurrageCost) }}</span></div>
-              <div class="info-item"><span class="info-label">Projeção Demurrage</span><span class="info-value critical-value">{{ formatCurrency(calculateDemurrageProjection(container)) }}</span></div>
+              <div class="info-item"><span class="info-label">Shipper</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.shipperName">{{ c.informacoes.shipperName || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Consignee</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.consigneeName">{{ c.informacoes.consigneeName || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Commodity</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.commodityName">{{ c.informacoes.commodityName || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Peso bruto</span>
+                @if (c.informacoes.grossWeight != null) { <span class="info-value">{{ c.informacoes.grossWeight | number:'1.0-2':'pt-BR' }} kg</span> } @else { <span class="info-value sem-dados">Sem dados</span> }</div>
+              <div class="info-item"><span class="info-label">Selo</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.sealNumber">{{ c.informacoes.sealNumber || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">BL</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.billOfLadingNumber">{{ c.informacoes.billOfLadingNumber || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Origem</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.originPortName">{{ c.informacoes.originPortName || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Destino</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.destinationPortName">{{ c.informacoes.destinationPortName || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Exportação</span>
+                <span class="info-value" [class.sem-dados]="!c.informacoes.exportReference">{{ c.informacoes.exportReference || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Embarque</span>
+                <span class="info-value" [class.sem-dados]="!c.shipmentNumber">{{ c.shipmentNumber || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Booking</span>
+                <span class="info-value" [class.sem-dados]="!c.bookingNumber">{{ c.bookingNumber || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Localização</span>
+                <span class="info-value" [class.sem-dados]="!c.location">{{ c.location || 'Localização não informada' }}</span></div>
             </div>
           </div>
+        </mat-tab>
+
+        <mat-tab label="Datas">
+          <div class="tab-content">
+            <div class="info-grid">
+              <div class="info-item"><span class="info-label">Gate-In</span>
+                <span class="info-value" [class.sem-dados]="!c.datas.gateInDate">{{ formatDate(c.datas.gateInDate) || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Embarque</span>
+                <span class="info-value" [class.sem-dados]="!c.datas.loadDate">{{ formatDate(c.datas.loadDate) || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Descarga</span>
+                <span class="info-value" [class.sem-dados]="!c.datas.dischargeDate">{{ formatDate(c.datas.dischargeDate) || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Gate-Out</span>
+                <span class="info-value" [class.sem-dados]="!c.datas.gateOutDate">{{ formatDate(c.datas.gateOutDate) || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Devolução</span>
+                <span class="info-value" [class.sem-dados]="!c.datas.returnDate">{{ formatDate(c.datas.returnDate) || 'Sem dados' }}</span></div>
+              <div class="info-item"><span class="info-label">Última atualização</span>
+                <span class="info-value">{{ formatDateTime(c.datas.updatedAt) }}</span></div>
+            </div>
+
+            @if (podeEditar) {
+              <form class="status-form" [formGroup]="statusForm" (ngSubmit)="mudarStatus()">
+                <h4>Alterar status</h4>
+                <div class="status-row">
+                  <mat-form-field appearance="outline">
+                    <mat-label>Novo status</mat-label>
+                    <mat-select formControlName="status">
+                      @for (s of statusValues; track s) { <mat-option [value]="s">{{ getStatusLabel(s) }}</mat-option> }
+                    </mat-select>
+                  </mat-form-field>
+                  @if (statusExigeData) {
+                    <mat-form-field appearance="outline">
+                      <mat-label>Data do evento</mat-label>
+                      <input matInput [matDatepicker]="statusPicker" formControlName="date" placeholder="dd/mm/aaaa"
+                             (click)="statusPicker.open()">
+                      <mat-datepicker-toggle matIconSuffix [for]="statusPicker"></mat-datepicker-toggle>
+                      <mat-datepicker #statusPicker></mat-datepicker>
+                      @if (statusForm.controls.date.hasError('matDatepickerParse')) {
+                        <mat-error>Data inválida. Use dd/mm/aaaa.</mat-error>
+                      }
+                    </mat-form-field>
+                  }
+                  <button mat-stroked-button type="submit"
+                          [disabled]="salvandoStatus || statusForm.invalid || statusForm.controls.status.value === c.status">
+                    Aplicar
+                  </button>
+                </div>
+                @if (salvandoStatus) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+                @if (statusErro) { <p class="inline-error" role="alert">{{ statusErro }}</p> }
+              </form>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Demurrage">
+          <div class="tab-content">
+            <div class="info-grid">
+              <div class="info-item"><span class="info-label">Free Days contratados</span><span class="info-value">{{ c.demurrage.freeDays }}</span></div>
+              <div class="info-item"><span class="info-label">Dias usados</span><span class="info-value">{{ c.demurrage.daysUsed }}</span></div>
+              <div class="info-item"><span class="info-label">Free Days restantes</span>
+                <span class="info-value" [class.critical-value]="c.demurrageRisk">{{ c.demurrage.freeDaysRemaining }}</span></div>
+              <div class="info-item"><span class="info-label">Dias excedentes</span><span class="info-value">{{ c.demurrage.excessDays }}</span></div>
+              <div class="info-item"><span class="info-label">Taxa demurrage/dia</span><span class="info-value">{{ formatCurrency(c.demurrage.demurrageDailyRate) }}</span></div>
+              <div class="info-item"><span class="info-label">Custo demurrage</span><span class="info-value">{{ formatCurrency(c.demurrage.demurrageCost) }}</span></div>
+              <div class="info-item"><span class="info-label">Dias de detention</span><span class="info-value">{{ c.demurrage.detentionDays }}</span></div>
+              <div class="info-item"><span class="info-label">Custo detention</span><span class="info-value">{{ formatCurrency(c.demurrage.detentionCost) }}</span></div>
+              <div class="info-item"><span class="info-label">Custo acumulado</span>
+                <span class="info-value" [class.critical-value]="c.demurrage.accumulatedCost > 0">{{ formatCurrency(c.demurrage.accumulatedCost) }}</span></div>
+              <div class="info-item"><span class="info-label">Projeção (+7 dias)</span>
+                @if (c.demurrage.projectedCost != null) { <span class="info-value">{{ formatCurrency(c.demurrage.projectedCost) }}</span> } @else { <span class="info-value sem-dados">Sem dados &mdash; {{ motivo('projectedCost', 'Sem data de descarga') }}</span> }</div>
+              <div class="info-item"><span class="info-label">Cobrança do armador ou terminal</span>
+                <span class="info-value sem-dados">Sem dados &mdash; {{ motivo('cobrancaArmadorTerminal', 'Sem fonte do armador ou terminal') }}</span></div>
+            </div>
+            <p class="note">Valores calculados em USD a partir das datas, Free Days e taxas cadastradas.</p>
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+
+      <section class="ai-section" aria-label="Resumo de IA">
+        <div class="ai-header">
+          <span class="ai-badge"><mat-icon>auto_awesome</mat-icon> Gerado por IA</span>
+          <button mat-stroked-button type="button" [disabled]="iaCarregando" (click)="gerarIa()">
+            {{ ia?.text ? 'Atualizar resumo' : 'Gerar resumo' }}
+          </button>
         </div>
-      </mat-tab>
-    </mat-tab-group>
-  </div>
+        @if (iaCarregando) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+        @if (iaErro) {
+          <p class="ai-text ai-erro" role="alert">{{ iaErro }}</p>
+        } @else if (ia?.text) {
+          <p class="ai-text">{{ ia?.text }}</p>
+          @if (ia?.generatedAt) { <p class="ai-meta">Gerado em {{ formatDateTime(ia?.generatedAt) }}</p> }
+        } @else if (ia?.aiNotice) {
+          <p class="ai-text">{{ ia?.aiNotice }}</p>
+        } @else {
+          <p class="ai-text">Resumo ainda não gerado. Ele descreve apenas os indicadores calculados acima.</p>
+        }
+      </section>
+
+      <section class="files-section" aria-label="Anexos">
+        <div class="files-header">
+          <h4>Anexos</h4>
+          @if (podeEditar) {
+            <div class="upload-row">
+              <mat-form-field appearance="outline" class="doc-kind">
+                <mat-label>Tipo de documento</mat-label>
+                <mat-select [(value)]="docKind">
+                  @for (k of docKinds; track k) { <mat-option [value]="k">{{ docLabel(k) }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+              <input #fileInput type="file" hidden accept="application/pdf,image/png,image/jpeg" (change)="onArquivoSelecionado($event)">
+              <button mat-stroked-button type="button" [disabled]="enviando" (click)="fileInput.click()">
+                <mat-icon>upload_file</mat-icon> Enviar arquivo
+              </button>
+            </div>
+          }
+        </div>
+        @if (enviando || arquivosCarregando) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+        @if (uploadErro) { <p class="inline-error" role="alert">{{ uploadErro }}</p> }
+        @if (arquivosErro) {
+          <p class="inline-error" role="alert">{{ arquivosErro }} <button mat-button type="button" (click)="carregarArquivos()">Tentar novamente</button></p>
+        } @else if (!arquivosCarregando && arquivos.length === 0) {
+          <p class="note">Nenhum anexo enviado. Aceita PDF, PNG ou JPEG até 15 MB.</p>
+        } @else {
+          <ul class="file-list">
+            @for (a of arquivos; track a.id) {
+              <li class="file-item">
+                <mat-icon>description</mat-icon>
+                <div class="file-info">
+                  <span class="file-name">{{ a.fileName }}</span>
+                  <span class="file-meta">{{ docLabel(a.docKind) }} &middot; {{ formatKb(a.sizeBytes) }}@if (a.uploadedAt) { &middot; {{ formatDateTime(a.uploadedAt) }}}@if (a.ocrExecutado) { &middot; OCR executado }</span>
+                </div>
+                <button mat-icon-button type="button" matTooltip="Baixar" aria-label="Baixar" (click)="baixar(a)"><mat-icon>download</mat-icon></button>
+                @if (podeOcr(a)) {
+                  <button mat-stroked-button type="button" [disabled]="ocrEmAndamento !== null" (click)="executarOcr(a)">
+                    {{ ocrEmAndamento === a.id ? 'Lendo...' : 'Ler com OCR' }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (ocrErro) { <p class="inline-error" role="alert">{{ ocrErro }}</p> }
+
+        @if (ocr; as o) {
+          <div class="ocr-panel">
+            <h4>Sugestões do OCR</h4>
+            @if (!o.ocrDisponivel) {
+              <p class="note">OCR indisponível no momento. O arquivo foi mantido.</p>
+            } @else {
+              @if (o.needsReview) { <p class="note">Confiança baixa (score {{ formatConfianca(o.score) }}). Revise antes de aplicar.</p> }
+              @for (d of o.discrepancias; track $index) { <p class="inline-error">{{ d }}</p> }
+              @if (o.sugestoes.length === 0) {
+                <p class="note">Nenhuma sugestão encontrada.</p>
+              } @else {
+                <ul class="sugestoes">
+                  @for (s of o.sugestoes; track s.campo) {
+                    <li>
+                      <mat-checkbox [checked]="camposAceitos.has(s.campo)" [disabled]="!podeEditar || aplicando"
+                                    (change)="alternarCampo(s.campo, $event.checked)">
+                        <strong>{{ campoLabel(s.campo) }}</strong>:
+                        {{ s.valorAtual || 'Sem dados' }} &rarr; {{ s.valorSugerido || 'Sem dados' }}
+                        ({{ formatConfianca(s.confianca) }})
+                      </mat-checkbox>
+                    </li>
+                  }
+                </ul>
+                <button mat-flat-button color="primary" type="button"
+                        [disabled]="camposAceitos.size === 0 || aplicando" (click)="aplicarOcr()">
+                  Aplicar campos selecionados
+                </button>
+              }
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
 </div>

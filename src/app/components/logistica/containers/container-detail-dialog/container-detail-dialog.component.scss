@@ -108,3 +108,23 @@ $danger: #f44336;
   .dialog-hero { padding: 1.25rem; }
   .dialog-body { padding: 0 16px 16px; }
 }
+
+.sem-dados { color: #757575 !important; font-style: italic; font-weight: 400 !important; }
+.note { margin: 12px 0 0; color: #666; font-size: 0.85rem; }
+.inline-error { margin: 8px 0 0; color: #b71c1c; font-size: 0.85rem; }
+.state-message { display: flex; align-items: center; gap: 8px; padding: 16px; }
+.state-error { color: #b71c1c; }
+.status-form { margin-top: 24px; h4 { margin: 0 0 8px; } }
+.status-row { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; mat-form-field { min-width: 200px; } button { margin-top: 8px; } }
+.ai-section, .files-section { margin-top: 16px; padding: 16px; border-radius: 8px; background: #f8f9fa; }
+.ai-section { border-left: 4px solid #7b1fa2; }
+.ai-header, .files-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; h4 { margin: 0; } }
+.ai-badge { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #7b1fa2; }
+.ai-text { margin: 12px 0 0; }
+.ai-erro { color: #b71c1c; }
+.ai-meta { margin: 4px 0 0; font-size: 0.75rem; color: #666; }
+.upload-row { display: flex; align-items: center; gap: 12px; .doc-kind { width: 220px; } }
+.file-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.file-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e0e0e0; .file-info { flex: 1; display: flex; flex-direction: column; min-width: 0; } .file-name { font-weight: 500; overflow-wrap: anywhere; } .file-meta { font-size: 0.75rem; color: #666; } }
+.ocr-panel { margin-top: 16px; padding: 12px; border: 1px dashed #bdbdbd; border-radius: 8px; h4 { margin: 0 0 8px; } }
+.sugestoes { list-style: none; margin: 0 0 12px; padding: 0; }

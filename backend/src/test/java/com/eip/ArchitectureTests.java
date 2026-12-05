@@ -21,6 +21,9 @@ class ArchitectureTests {
 
     private static final List<String> GUARDED_MODULES = List.of("customs", "reference", "integration", "compliance");
 
+    private static final List<String> COMPLIANCE_GUARDED_MODULES =
+            List.of("customs", "export", "reference", "integration", "document");
+
     /**
      * Domain purity: module domain code must not know about the Spring framework.
      * Keeps the core free of infrastructure concerns and trivially unit-testable.
@@ -83,4 +86,28 @@ class ArchitectureTests {
                         return guarded && !pkg.matches("com\\.eip\\.modules\\.[a-z]+\\.api(\\..*)?");
                     }))
             .because("logistics must depend on other modules only through their api named interfaces");
+
+    /**
+     * Module boundary: {@code compliance} may reach customs, export, reference, integration and
+     * document only through their published {@code api} ports (named interfaces), never through
+     * internal classes (Requirement 28.8).
+     */
+    @ArchTest
+    static final ArchRule complianceUsesOtherModulesOnlyThroughApiPorts = noClasses()
+            .that().resideInAPackage("com.eip.modules.compliance..")
+            .should().dependOnClassesThat(DescribedPredicate.describe(
+                    "reside in an internal (non-api) package of customs, export, reference, integration or document",
+                    (JavaClass target) -> {
+                        String pkg = target.getPackageName();
+                        boolean guarded = false;
+                        for (String module : COMPLIANCE_GUARDED_MODULES) {
+                            String base = "com.eip.modules." + module;
+                            if (pkg.equals(base) || pkg.startsWith(base + ".")) {
+                                guarded = true;
+                                break;
+                            }
+                        }
+                        return guarded && !pkg.matches("com\\.eip\\.modules\\.[a-z]+\\.api(\\..*)?");
+                    }))
+            .because("compliance must depend on other modules only through their api named interfaces");
 }

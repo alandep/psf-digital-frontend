@@ -88,6 +88,19 @@ public class ExtractionResultValidator {
                     + ex.getOriginalMessage() + ")");
         }
     }
+    /** Valida a extracao de licenca regulatoria (todos os campos opcionais). */
+    public com.eip.modules.ai.application.extraction.LicencaExtracaoDto validateLicenca(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de licenca invalida: resposta vazia");
+        }
+        try {
+            return objectMapper.readValue(json, com.eip.modules.ai.application.extraction.LicencaExtracaoDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de licenca invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
+
     /**
      * Valida a extração de um Registro de Exportação. O docKind é conhecido pelo
      * chamador, então o JSON é sempre interpretado como RE (campos ausentes são

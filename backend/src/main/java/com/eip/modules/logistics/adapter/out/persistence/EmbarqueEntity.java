@@ -58,6 +58,9 @@ public class EmbarqueEntity {
     private LocalDate etd;
 
     private LocalDate eta;
+    /** V63: primeiro ETA informado do embarque (gravado uma unica vez). */
+    @Column(name = "eta_original")
+    private LocalDate etaOriginal;
 
     private String modal;
 
