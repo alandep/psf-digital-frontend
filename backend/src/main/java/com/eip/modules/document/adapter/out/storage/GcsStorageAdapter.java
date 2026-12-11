@@ -63,11 +63,6 @@ public class GcsStorageAdapter implements StoragePort {
         this.props = props;
         try {
             GoogleCredentials adc = GoogleCredentials.getApplicationDefault();
-            this.storage = StorageOptions.newBuilder()
-                    .setProjectId(props.project())
-                    .setCredentials(adc)
-                    .build()
-                    .getService();
             // Impersonate the signer SA so V4 URL signing goes through IAM signBlob
             // (ADC has no private key). Built once and reused for all signatures.
             this.signer = ImpersonatedCredentials.create(
@@ -76,6 +71,14 @@ public class GcsStorageAdapter implements StoragePort {
                     null,                           // no delegation chain
                     List.of(CLOUD_PLATFORM_SCOPE),
                     IMPERSONATION_LIFETIME_SECONDS);
+            // Server-side calls (upload of avatars/generated files, object metadata) also run AS the
+            // signer SA: it is the only identity with object access on the bucket (custom role
+            // eipSignerObjectRW, bucket-level binding). The runtime SA keeps no direct bucket access.
+            this.storage = StorageOptions.newBuilder()
+                    .setProjectId(props.project())
+                    .setCredentials(signer)
+                    .build()
+                    .getService();
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException(
                     "Failed to initialize Google Cloud Storage adapter. Ensure Application Default "
