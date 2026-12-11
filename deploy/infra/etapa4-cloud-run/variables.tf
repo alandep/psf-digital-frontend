@@ -121,7 +121,7 @@ variable "app_base_url" {
 variable "super_admin_emails" {
   description = "E-mails (separados por vírgula) com acesso às telas de super-admin."
   type        = string
-  default     = ""
+  default     = "alan.francoprg@gmail.com"
 }
 
 # --- Cobrança (Asaas). Secrets: apenas os NOMES; valores no Secret Manager. ---
