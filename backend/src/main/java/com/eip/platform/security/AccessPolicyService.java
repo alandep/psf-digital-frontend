@@ -316,7 +316,7 @@ public class AccessPolicyService {
     private void loadEntitlements(UUID orgId, boolean trialActive,
             Map<String, Boolean> modules, Map<String, BigDecimal> limits) {
         var rows = jdbc.queryForList(
-                "select feature_key, enabled, limit_value from organization_entitlement "
+                "select feature_key, enabled, limit_value, applied_plan from organization_entitlement "
                         + "where organization_id = ?", orgId);
         if (rows.isEmpty()) {
             // Legacy fail-open (see V32): every module enabled, no limits.
@@ -325,21 +325,32 @@ public class AccessPolicyService {
             }
             return;
         }
+        // Convite de Experimentação: o trial respeita os módulos escolhidos no convite (applied_plan = CONVITE).
+        boolean trialLiberaTudo = trialActive && !conviteRestrito(rows);
         for (var row : rows) {
             String key = (String) row.get("feature_key");
             boolean enabled = Boolean.TRUE.equals(row.get("enabled"));
             BigDecimal limit = (BigDecimal) row.get("limit_value");
             if (key.startsWith("mod.")) {
-                modules.put(key, enabled || trialActive);
+                modules.put(key, enabled || trialLiberaTudo);
             } else if (key.startsWith("limit.")) {
                 limits.put(key, enabled ? limit : BigDecimal.ZERO);
             }
         }
-        if (trialActive) {
+        if (trialLiberaTudo) {
             for (String feature : MODULE_PREFIXES.values()) {
                 modules.put(feature, Boolean.TRUE);
             }
         }
+    }
+
+    /** Marca das permissões gravadas por um Convite de Experimentação (ver TenantSubscriptionPort.INVITE_MARK). */
+    static final String CONVITE = "CONVITE";
+
+    /** A organização tem módulos definidos por convite (o trial não libera os demais). */
+    static boolean conviteRestrito(List<Map<String, Object>> rows) {
+        return rows.stream().anyMatch(r -> CONVITE.equals(r.get("applied_plan"))
+                && String.valueOf(r.get("feature_key")).startsWith("mod."));
     }
 
     // ------------------------------------------------------------------ pure rules

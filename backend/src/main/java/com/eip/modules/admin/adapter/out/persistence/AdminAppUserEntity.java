@@ -45,4 +45,12 @@ public class AdminAppUserEntity {
 
     @Column(name = "login_count")
     private int loginCount;
+    /** Documento de pessoa estrangeira (PASSAPORTE, NIF, DOC_NACIONAL, OUTRO), no lugar do CPF. */
+    @Column(name = "doc_tipo")
+    private String docTipo;
+    @Column(name = "doc_numero")
+    private String docNumero;
+    /** ISO-2 do país emissor do documento. */
+    @Column(name = "doc_pais")
+    private String docPais;
 }

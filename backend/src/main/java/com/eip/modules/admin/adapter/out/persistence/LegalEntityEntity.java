@@ -49,6 +49,11 @@ public class LegalEntityEntity {
     private String telefone;
 
     private String segmento;
+    /** Documento fiscal de empresa estrangeira (VAT, NIF, EIN, OUTRO); CNPJ fica vazio. */
+    @Column(name = "tax_id_type")
+    private String taxIdType;
+    @Column(name = "tax_id")
+    private String taxId;
 
     @Column(name = "created_at")
     private OffsetDateTime createdAt;

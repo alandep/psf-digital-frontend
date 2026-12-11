@@ -66,6 +66,39 @@ public final class EmailTemplates {
         return new Rendered(subject, text, wrap(body));
     }
 
+    /**
+     * Convite de Experimentação enviado pelo Super Admin. O link leva à ativação, onde o convidado completa os
+     * dados, aceita os termos e define a própria senha (nenhuma senha vai por e-mail).
+     */
+    public static Rendered trialInvite(String name, String company, String link, int trialDays, int linkValidDays,
+            String personalMessage) {
+        String subject = "Seu acesso de experimentação ao EIP — " + safeName(company);
+        String msg = personalMessage == null || personalMessage.isBlank() ? null : personalMessage.trim();
+        String text = "Olá, " + safeName(name) + ".\n\n"
+                + "Você foi convidado(a) para experimentar o EIP — Export Intelligence Platform por " + trialDays
+                + " dias, sem custo e sem cobrança automática.\n\n"
+                + (msg == null ? "" : msg + "\n\n")
+                + "Para ativar, acesse o link abaixo, complete seus dados, aceite os termos e defina sua senha:\n"
+                + link + "\n\n"
+                + "O link vale por " + linkValidDays + " dias e só pode ser usado uma vez. O período de "
+                + "experimentação começa quando você ativar o acesso.\n\n"
+                + "Se você não esperava este convite, ignore este e-mail.";
+        String body = "<p>Ol&aacute;, " + esc(safeName(name)) + ".</p>"
+                + "<p>Voc&ecirc; foi convidado(a) para experimentar o <strong>EIP &mdash; Export Intelligence "
+                + "Platform</strong> por <strong>" + trialDays + " dias</strong>, sem custo e sem cobran&ccedil;a "
+                + "autom&aacute;tica.</p>"
+                + (msg == null ? "" : "<p style=\"padding:12px 16px;background:#f5f8fd;border-left:4px solid #1e6ff2\">"
+                        + esc(msg).replace("\n", "<br>") + "</p>")
+                + "<p>Para ativar, complete seus dados, aceite os termos e defina sua senha:</p>"
+                + "<p><a href=\"" + esc(link) + "\" style=\"background:#1257c9;color:#fff;padding:12px 22px;"
+                + "border-radius:8px;text-decoration:none;display:inline-block;font-weight:bold\">"
+                + "Ativar meu acesso</a></p>"
+                + "<p style=\"color:#666;font-size:13px\">O link vale por " + linkValidDays + " dias e s&oacute; "
+                + "pode ser usado uma vez. O per&iacute;odo de experimenta&ccedil;&atilde;o come&ccedil;a quando "
+                + "voc&ecirc; ativar o acesso. Se voc&ecirc; n&atilde;o esperava este convite, ignore este e-mail.</p>";
+        return new Rendered(subject, text, wrap(body));
+    }
+
     private static String row(String label, String value) {
         return "<tr><td style=\"padding:4px 12px 4px 0;color:#666\">" + esc(label)
                 + "</td><td style=\"padding:4px 0\">" + esc(safeName(value)) + "</td></tr>";

@@ -124,6 +124,27 @@ public class AssinaturaAdminService implements AssinaturaAdminPort {
         accessPolicy.evict(org);
     }
 
+    @Override
+    @Transactional
+    public OffsetDateTime prorrogarTrial(UUID org, int dias) {
+        if (dias < 1 || dias > 90) {
+            throw new CamposInvalidosException(Map.of("dias", "Prorrogue entre 1 e 90 dias"));
+        }
+        List<OffsetDateTime> fim = tenantScope.runAs(org, ator(), () -> jdbc.query("""
+                update subscription
+                   set trial_end = greatest(coalesce(trial_end, now()), now()) + make_interval(days => ?),
+                       current_period_end = greatest(coalesce(trial_end, now()), now()) + make_interval(days => ?),
+                       updated_at = now(), version = version + 1
+                 where id = (select id from subscription where organization_id = ? order by created_at desc limit 1)
+                   and status = 'TRIALING'
+                returning trial_end""", (rs, i) -> rs.getObject(1, OffsetDateTime.class), dias, dias, org));
+        if (fim.isEmpty()) {
+            throw new BusinessRuleException("A empresa não está em experimentação (a assinatura não está em trial).");
+        }
+        accessPolicy.evict(org);
+        return fim.get(0);
+    }
+
     private static OffsetDateTime odt(Object o) {
         if (o instanceof OffsetDateTime d) {
             return d;

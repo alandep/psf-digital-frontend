@@ -37,4 +37,12 @@ public interface AssinaturaAdminPort {
 
     /** Restaura o status anterior a suspensao. */
     void reativar(UUID organizationId);
+
+    /**
+     * Prorroga a experimentação (assinatura TRIALING) em {@code dias}, a partir do fim atual ou de hoje, o que for
+     * maior. Não gera cobrança.
+     *
+     * @return o novo fim da experimentação
+     */
+    java.time.OffsetDateTime prorrogarTrial(UUID organizationId, int dias);
 }

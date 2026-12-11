@@ -1,0 +1,22 @@
+.estado {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 32px 8px 8px;
+  p { margin: 0; }
+}
+.estado-icone {
+  width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;
+  mat-icon { font-size: 32px; width: 32px; height: 32px; }
+  &.ok { background: #e8f5e9; color: #2e7d32; }
+  &.erro { background: #ffebee; color: #c62828; }
+}
+.actions.centro { justify-content: center; }
+.convite-para { margin: 4px 0 0; font-size: .85rem; color: var(--eip-muted, #5a6b7b); }
+.identidade {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px;
+  span { font-weight: 600; color: #37474f; font-size: .9rem; }
+}
+.aceites { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; a { color: #1976d2; font-weight: 600; } }
+.erro-box {
+  display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding: 10px 14px; border-radius: 10px;
+  background: #ffebee; color: #c62828; font-size: .88rem;
+  mat-icon { flex-shrink: 0; font-size: 20px; width: 20px; height: 20px; }
+}

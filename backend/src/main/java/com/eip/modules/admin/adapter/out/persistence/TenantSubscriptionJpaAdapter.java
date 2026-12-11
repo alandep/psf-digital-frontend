@@ -56,4 +56,54 @@ public class TenantSubscriptionJpaAdapter implements TenantSubscriptionPort {
             orgEntitlementRepo.save(e);
         }
     }
+
+    @Override
+    public void restrictToInvite(UUID organizationId, java.util.Set<String> modules, java.math.BigDecimal aiCredits,
+            java.math.BigDecimal ocrPages, OffsetDateTime now) {
+        java.util.Map<String, AdminOrgEntitlementEntity> atuais = new java.util.HashMap<>();
+        for (AdminOrgEntitlementEntity e : orgEntitlementRepo.findAll()) {
+            if (organizationId.equals(e.getOrganizationId())) {
+                atuais.put(e.getFeatureKey(), e);
+            }
+        }
+        java.util.Set<String> chaves = new java.util.TreeSet<>(atuais.keySet());
+        chaves.addAll(modules);
+        for (String key : chaves) {
+            boolean modulo = key.startsWith("mod.");
+            boolean limiteConvite = ("limit.ai_credits".equals(key) && aiCredits != null)
+                    || ("limit.ocr_pages".equals(key) && ocrPages != null);
+            if (!modulo && !limiteConvite) {
+                continue;
+            }
+            AdminOrgEntitlementEntity e = atuais.get(key);
+            if (e == null) {
+                e = new AdminOrgEntitlementEntity();
+                e.setOrganizationId(organizationId);
+                e.setFeatureKey(key);
+            }
+            if (modulo) {
+                e.setEnabled(modules.contains(key));
+            } else {
+                e.setEnabled(true);
+                e.setLimitValue("limit.ai_credits".equals(key) ? aiCredits : ocrPages);
+            }
+            e.setAppliedPlan(INVITE_MARK);
+            e.setUpdatedAt(now);
+            orgEntitlementRepo.save(e);
+        }
+        // Limites que o plano não trazia.
+        for (String key : java.util.List.of("limit.ai_credits", "limit.ocr_pages")) {
+            java.math.BigDecimal v = "limit.ai_credits".equals(key) ? aiCredits : ocrPages;
+            if (v != null && !atuais.containsKey(key)) {
+                AdminOrgEntitlementEntity e = new AdminOrgEntitlementEntity();
+                e.setOrganizationId(organizationId);
+                e.setFeatureKey(key);
+                e.setEnabled(true);
+                e.setLimitValue(v);
+                e.setAppliedPlan(INVITE_MARK);
+                e.setUpdatedAt(now);
+                orgEntitlementRepo.save(e);
+            }
+        }
+    }
 }

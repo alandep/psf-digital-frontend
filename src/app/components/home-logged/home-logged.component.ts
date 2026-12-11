@@ -1384,6 +1384,7 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
         { name: 'CMS Intelligence', route: 'super-admin/cms-intelligence', icon: 'article' },
         { name: 'Publicidade', route: 'super-admin/publicidade', icon: 'ads_click' },
         { name: 'Leads (CRM)', route: 'super-admin/leads', icon: 'contacts' },
+        { name: 'Convites de Experimentação', route: 'super-admin/convites', icon: 'card_giftcard' },
         { name: 'Conversão por Canal', route: 'super-admin/conversao', icon: 'filter_alt' },
         { name: 'Conteúdo Institucional', route: 'super-admin/institucional', icon: 'corporate_fare' }
       ]

@@ -92,6 +92,11 @@ export const routes: Routes = [
       import('./components/auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent),
   },
   {
+    path: 'ativar-convite',
+    loadComponent: () =>
+      import('./components/public/ativar-convite/ativar-convite.component').then((m) => m.AtivarConviteComponent),
+  },
+  {
     path: 'definir-senha',
     loadComponent: () =>
       import('./components/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent),
@@ -446,6 +451,11 @@ export const routes: Routes = [
         path: 'super-admin/leads',
         loadComponent: () =>
           import('./components/super-admin/leads/leads.component').then((m) => m.LeadsComponent),
+      },
+      {
+        path: 'super-admin/convites',
+        loadComponent: () =>
+          import('./components/super-admin/convites/convites.component').then((m) => m.ConvitesComponent),
       },
       {
         path: 'super-admin/conversao',

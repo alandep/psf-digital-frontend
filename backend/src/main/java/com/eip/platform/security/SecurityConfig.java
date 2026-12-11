@@ -139,7 +139,10 @@ public class SecurityConfig {
                         // cannot carry a CSRF token yet; exempt them. All other
                         // /bff/** endpoints keep cookie-based CSRF protection.
                         // Webhooks are server-to-server and cannot carry a CSRF token.
-                        .ignoringRequestMatchers("/bff/auth/**", "/bff/public/signup/**", "/webhooks/**"))
+                        // Trial-invite activation is pre-auth as well; it is protected by
+                        // the single-use secret token carried in the request body.
+                        .ignoringRequestMatchers("/bff/auth/**", "/bff/public/signup/**",
+                                "/bff/public/convites/**", "/webhooks/**"))
                 .addFilterBefore(sessionOrganizationContextFilter, AuthorizationFilter.class)
                 // Materialize the CSRF token on every request so the cookie is emitted
                 // (see CsrfCookieFilter below for the full rationale).

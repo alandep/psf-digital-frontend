@@ -28,6 +28,13 @@ public class TenantSignupFacade implements TenantSignupApi {
     private final SignupService signupService;
     private final TenantSubscriptionPort tenantSubscriptions;
     private final TenantScope tenantScope;
+    private final ConviteSignupService conviteSignup;
+
+    @Override
+    @Transactional
+    public CreatedTenant createInvitedTenant(InvitedTenant t) {
+        return conviteSignup.criar(t);
+    }
 
     @Override
     @Transactional

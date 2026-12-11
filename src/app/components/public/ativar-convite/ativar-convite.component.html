@@ -1,0 +1,216 @@
+<div class="signup-page eip-public">
+  <aside class="signup-aside">
+    <div class="aside-grid" aria-hidden="true"></div>
+    <a class="aside-brand" routerLink="/home">
+      <img src="icon-192.png" alt="" width="44" height="44" />
+      <span><strong>EIP</strong><small>Export Intelligence Platform</small></span>
+    </a>
+    <div class="aside-copy">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Convite de experimentação</span>
+      <h1>Seu acesso ao EIP<br><span class="eip-gradient-text">está reservado.</span></h1>
+      @if (convite(); as c) {
+        <p>{{ c.diasTeste }} dias para {{ c.empresa }} experimentar o EIP, contados a partir da ativação.</p>
+      } @else {
+        <p>Complete seus dados, defina sua senha e comece a usar.</p>
+      }
+      <ul>
+        <li><mat-icon>check_circle</mat-icon>Sem cartão de crédito e sem cobrança automática</li>
+        <li><mat-icon>check_circle</mat-icon>Empresas brasileiras e estrangeiras</li>
+        <li><mat-icon>check_circle</mat-icon>Você define a própria senha</li>
+        <li><mat-icon>check_circle</mat-icon>Dados isolados por empresa, conforme a LGPD</li>
+      </ul>
+    </div>
+    <div class="aside-foot"><mat-icon>lock</mat-icon>O link é pessoal e só pode ser usado uma vez.</div>
+  </aside>
+
+  <div class="signup-card">
+    <div class="brand-row">
+      <a class="brand" routerLink="/home"><img src="icon-192.png" alt="" width="32" height="32" /><span><strong>EIP</strong><small>Export Intelligence Platform</small></span></a>
+      <span class="login-link">Já possui conta? <a routerLink="/login">Entrar</a></span>
+    </div>
+
+    @if (carregando()) {
+      <div class="estado"><mat-spinner diameter="36"></mat-spinner><p>Validando seu convite…</p></div>
+    } @else if (erroLink()) {
+      <div class="estado">
+        <div class="estado-icone erro"><mat-icon>link_off</mat-icon></div>
+        <h2 class="step-title">Não foi possível abrir o convite</h2>
+        <p class="step-hint">{{ erroLink() }}</p>
+        <p class="step-hint">Se precisar de um novo link, responda ao e-mail do convite ou fale com o time do EIP.</p>
+        <div class="actions centro"><a class="eip-btn eip-btn--primary" routerLink="/login">Ir para o login</a></div>
+      </div>
+    } @else if (ativado(); as r) {
+      <div class="estado">
+        <div class="estado-icone ok"><mat-icon>verified</mat-icon></div>
+        <h2 class="step-title">Acesso ativado!</h2>
+        <p class="step-hint">Sua experimentação vai até <strong>{{ r.trialFim | date:'dd/MM/yyyy' }}</strong>.
+          @if (r.dadosDemo) { Preparamos dados de exemplo marcados como [DEMO] para você explorar. }</p>
+        <p class="step-hint">Entre com {{ estrangeiro() ? 'o e-mail' : 'seu CPF ou e-mail' }} <strong>{{ r.email }}</strong> e a senha que você acabou de definir.</p>
+        <div class="actions centro"><a class="eip-btn eip-btn--primary" routerLink="/login">Entrar no EIP</a></div>
+      </div>
+    } @else if (convite(); as c) {
+      <div class="progress-head">
+        <span class="step-label">Passo {{ step }} de {{ totalSteps }}</span>
+        <div class="progress-bar"><div class="progress-fill" [style.width.%]="(step / totalSteps) * 100"></div></div>
+      </div>
+      <p class="convite-para">Convite para <strong>{{ c.email }}</strong> · válido até {{ c.validoAte | date:'dd/MM/yyyy HH:mm' }}</p>
+
+      @if (step === 1) {
+        <section class="step-body">
+          <h2 class="step-title">Seus dados</h2>
+          <form [formGroup]="pessoa" class="form-grid">
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Nome completo</mat-label>
+              <input matInput formControlName="nome" autocomplete="name" />
+              <mat-error>{{ msg('pessoa', 'nome', 'Informe seu nome.') }}</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Telefone (opcional)</mat-label>
+              <input matInput formControlName="telefone" inputmode="tel" maxlength="24" [placeholder]="'+' + ddi() + ' ...'" />
+              <mat-hint>Com DDI do país, por exemplo +{{ ddi() }}.</mat-hint>
+              <mat-error>{{ msg('pessoa', 'telefone', 'Telefone inválido.') }}</mat-error>
+            </mat-form-field>
+            <div class="full identidade">
+              <span>Documento de identificação</span>
+              <mat-button-toggle-group formControlName="tipoIdentidade" aria-label="Documento de identificação">
+                <mat-button-toggle value="CPF">Tenho CPF</mat-button-toggle>
+                <mat-button-toggle value="ESTRANGEIRO">Documento estrangeiro</mat-button-toggle>
+              </mat-button-toggle-group>
+            </div>
+            @if (!estrangeiro()) {
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>CPF</mat-label>
+                <input matInput formControlName="cpf" appMask="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
+                <mat-error>{{ msg('pessoa', 'cpf', 'Informe um CPF válido.') }}</mat-error>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline">
+                <mat-label>Tipo de documento</mat-label>
+                <mat-select formControlName="docTipo">
+                  @for (d of documentosPessoais; track d.valor) { <mat-option [value]="d.valor">{{ d.rotulo }}</mat-option> }
+                </mat-select>
+                <mat-error>{{ msg('pessoa', 'docTipo', 'Escolha o tipo.') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Número do documento</mat-label>
+                <input matInput formControlName="docNumero" maxlength="40" />
+                <mat-error>{{ msg('pessoa', 'docNumero', 'Informe o número.') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>País emissor</mat-label>
+                <mat-select formControlName="docPais">
+                  @for (p of paises; track p.codigo) { <mat-option [value]="p.codigo">{{ p.nome }}</mat-option> }
+                </mat-select>
+                <mat-error>{{ msg('pessoa', 'docPais', 'Escolha o país.') }}</mat-error>
+              </mat-form-field>
+            }
+          </form>
+          <div class="actions">
+            <button type="button" class="eip-btn eip-btn--primary" (click)="avancar()">Continuar</button>
+          </div>
+        </section>
+      }
+
+      @if (step === 2) {
+        <section class="step-body">
+          <h2 class="step-title">Sua empresa</h2>
+          <form [formGroup]="empresa" class="form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>País da empresa</mat-label>
+              <mat-select formControlName="paisEmpresa">
+                @for (p of paises; track p.codigo) { <mat-option [value]="p.codigo">{{ p.nome }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            @if (empresaBrasileira()) {
+              <mat-form-field appearance="outline">
+                <mat-label>CNPJ</mat-label>
+                <input matInput formControlName="cnpj" appMask="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" />
+                <mat-error>{{ msg('empresa', 'cnpj', 'Informe um CNPJ válido.') }}</mat-error>
+              </mat-form-field>
+            } @else {
+              <mat-form-field appearance="outline">
+                <mat-label>Documento fiscal (opcional)</mat-label>
+                <mat-select formControlName="taxIdType">
+                  <mat-option [value]="null">Não informar</mat-option>
+                  @for (d of documentosFiscais; track d.valor) { <mat-option [value]="d.valor">{{ d.rotulo }}</mat-option> }
+                </mat-select>
+                <mat-error>{{ msg('empresa', 'taxIdType', 'Escolha o tipo.') }}</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="full">
+                <mat-label>Número fiscal (VAT, NIF, EIN…)</mat-label>
+                <input matInput formControlName="taxId" maxlength="40" />
+                <mat-error>{{ msg('empresa', 'taxId', 'Número inválido.') }}</mat-error>
+              </mat-form-field>
+            }
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Razão social</mat-label>
+              <input matInput formControlName="razaoSocial" maxlength="200" />
+              <mat-error>{{ msg('empresa', 'razaoSocial', 'Informe a razão social.') }}</mat-error>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Nome fantasia (opcional)</mat-label>
+              <input matInput formControlName="nomeFantasia" maxlength="200" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Segmento (opcional)</mat-label>
+              <input matInput formControlName="segmento" maxlength="80" />
+            </mat-form-field>
+          </form>
+          <div class="actions">
+            <button type="button" class="eip-btn eip-btn--text" (click)="voltar()">Voltar</button>
+            <button type="button" class="eip-btn eip-btn--primary" (click)="avancar()">Continuar</button>
+          </div>
+        </section>
+      }
+
+      @if (step === 3) {
+        <section class="step-body">
+          <h2 class="step-title">Senha e termos</h2>
+          <form [formGroup]="acesso" class="form-grid">
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Senha</mat-label>
+              <input matInput formControlName="senha" [type]="hidePassword ? 'password' : 'text'" autocomplete="new-password" />
+              <button mat-icon-button matSuffix type="button" (click)="hidePassword = !hidePassword" aria-label="Mostrar senha">
+                <mat-icon>{{ hidePassword ? 'visibility' : 'visibility_off' }}</mat-icon>
+              </button>
+              <mat-error>{{ msg('acesso', 'senha', 'Mínimo de 8 caracteres, com letras e números.') }}</mat-error>
+            </mat-form-field>
+            @if (passwordStrength.level !== 'empty') {
+              <div class="pwd-strength full" aria-live="polite">
+                <div class="pwd-strength-head"><span>Força da senha</span>
+                  <strong [ngClass]="'lvl-' + passwordStrength.level">{{ passwordStrength.label }}</strong></div>
+                <mat-progress-bar mode="determinate" [value]="passwordStrength.percent" [color]="passwordStrength.color"
+                                  [ngClass]="'lvl-' + passwordStrength.level"></mat-progress-bar>
+                <ul class="pwd-checks">
+                  @for (ck of passwordStrength.checks; track ck.label) {
+                    <li [class.ok]="ck.ok"><mat-icon>{{ ck.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>{{ ck.label }}</li>
+                  }
+                </ul>
+              </div>
+            }
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Confirmar senha</mat-label>
+              <input matInput formControlName="confirmar" [type]="hideConfirm ? 'password' : 'text'" autocomplete="new-password" />
+              <button mat-icon-button matSuffix type="button" (click)="hideConfirm = !hideConfirm" aria-label="Mostrar confirmação de senha">
+                <mat-icon>{{ hideConfirm ? 'visibility' : 'visibility_off' }}</mat-icon>
+              </button>
+              <mat-error>As senhas não conferem.</mat-error>
+            </mat-form-field>
+            <div class="full aceites">
+              <mat-checkbox formControlName="aceiteTermos">Li e aceito os <a routerLink="/legal/termos" target="_blank">Termos de Uso</a></mat-checkbox>
+              <mat-checkbox formControlName="aceitePrivacidade">Li e aceito a <a routerLink="/legal/privacidade" target="_blank">Política de Privacidade</a></mat-checkbox>
+            </div>
+          </form>
+          @if (erros().length) { <div class="erro-box"><mat-icon>error_outline</mat-icon><span>{{ erros().join(' • ') }}</span></div> }
+          <div class="actions">
+            <button type="button" class="eip-btn eip-btn--text" (click)="voltar()" [disabled]="enviando()">Voltar</button>
+            <button type="button" class="eip-btn eip-btn--primary" (click)="ativar()" [disabled]="enviando()">
+              @if (enviando()) { <mat-spinner diameter="18" class="btn-spinner"></mat-spinner> Ativando… } @else { Ativar meu acesso }
+            </button>
+          </div>
+        </section>
+      }
+      @if (step !== 3 && erros().length) { <div class="erro-box"><mat-icon>error_outline</mat-icon><span>{{ erros().join(' • ') }}</span></div> }
+    }
+  </div>
+</div>
