@@ -1,5 +1,5 @@
-<!-- Header -->
 <div class="command-center-container">
+  @if (carregando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-content">
       <div class="header-text">
@@ -7,224 +7,162 @@
         <p>Cockpit executivo — visão global em tempo real</p>
       </div>
       <div class="header-actions">
-        <span class="refresh-indicator">
-          <mat-icon>schedule</mat-icon>
-          Atualizado: {{ lastUpdated }}
+        <span class="refresh-indicator" matTooltip="Atualiza automaticamente a cada minuto">
+          <mat-icon>schedule</mat-icon> Atualizado: {{ atualizadoEm() ? (atualizadoEm() | date:'HH:mm') : '—' }}
         </span>
-        <button mat-raised-button class="toggle-btn" (click)="toggleViewMode()">
-          <mat-icon>{{ viewMode === 'operations' ? '3d_rotation' : 'grid_view' }}</mat-icon>
-          {{ viewMode === 'operations' ? 'Digital Twin' : 'Operações' }}
+        <button mat-icon-button matTooltip="Atualizar agora" (click)="carregar()"><mat-icon>refresh</mat-icon></button>
+        <button mat-raised-button class="toggle-btn" (click)="alternarVisao()">
+          <mat-icon>{{ visao() === 'operacoes' ? '3d_rotation' : 'grid_view' }}</mat-icon>
+          {{ visao() === 'operacoes' ? 'Digital Twin' : 'Operações' }}
         </button>
-        <button mat-icon-button matTooltip="Exportar CSV" (click)="exportToCSV()">
-          <mat-icon>download</mat-icon>
-        </button>
-        <button mat-icon-button matTooltip="Exportar PDF" (click)="exportToPDF()">
-          <mat-icon>picture_as_pdf</mat-icon>
-        </button>
+        <ng-container *appHasPermission="'command-center:export'">
+          <button mat-icon-button matTooltip="Exportar CSV" (click)="exportar('csv')" [disabled]="exportando()"><mat-icon>download</mat-icon></button>
+          <button mat-icon-button matTooltip="Exportar PDF" (click)="exportar('pdf')" [disabled]="exportando()"><mat-icon>picture_as_pdf</mat-icon></button>
+        </ng-container>
       </div>
     </div>
   </div>
 
-  <!-- KPI Cards -->
-  <div class="kpi-grid" *ngIf="metrics">
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper blue">
-        <mat-icon>flight_takeoff</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.activeOperations }}</span>
-        <span class="kpi-label">Operações Ativas</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper green">
-        <mat-icon>check_circle</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.onTimeDeliveryRate }}%</span>
-        <span class="kpi-label">OTIF</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper purple">
-        <mat-icon>attach_money</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ formatCurrency(metrics.revenueInTransit) }}</span>
-        <span class="kpi-label">Revenue em Trânsito</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper orange">
-        <mat-icon>description</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.pendingDocuments }}</span>
-        <span class="kpi-label">Docs Pendentes</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper red">
-        <mat-icon>warning</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.complianceAlerts }}</span>
-        <span class="kpi-label">Alertas Compliance</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper teal">
-        <mat-icon>timer</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.averageCycleTime }}d</span>
-        <span class="kpi-label">Ciclo Médio</span>
-      </div>
-    </mat-card>
+  @let m = painel()?.metricas;
+  <div class="kpi-grid">
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper blue"><mat-icon>flight_takeoff</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m?.operacoesAtivas ?? '—' }}</span><span class="kpi-label">Operações Ativas</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper green"><mat-icon>check_circle</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m?.otif != null ? m!.otif + '%' : '—' }}</span>
+        <span class="kpi-label" matTooltip="Entregas dos últimos 12 meses com chegada até o ETA original">OTIF</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper purple"><mat-icon>attach_money</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m ? (m.receitaEmTransitoUsd | currency:'USD':'symbol':'1.0-0':'en-US') : '—' }}</span>
+        <span class="kpi-label" [matTooltip]="m?.semUsd ? m!.semUsd + ' operação(ões) em outra moeda fora da soma' : 'Exportações em USD com embarque em trânsito'">Revenue em Trânsito</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper orange"><mat-icon>description</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m?.docsPendentes ?? '—' }}</span>
+        <span class="kpi-label" matTooltip="Operações sem invoice, packing list, BL ou certificado">Docs Pendentes</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper red"><mat-icon>warning</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m?.alertasCompliance ?? '—' }}</span><span class="kpi-label">Alertas Compliance</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper teal"><mat-icon>timer</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ m?.cicloMedioDias != null ? m!.cicloMedioDias + 'd' : '—' }}</span>
+        <span class="kpi-label" matTooltip="Média de dias entre a criação da exportação e a chegada (12 meses)">Ciclo Médio</span></div></mat-card>
   </div>
 
-  <!-- Operations Map (Hero) -->
-  <div class="operations-map-section">
-    <h2 class="section-title">
-      <mat-icon>map</mat-icon>
-      Mapa de Operações
-    </h2>
-    <div class="operations-grid">
-      <mat-card
-        *ngFor="let op of operations"
-        class="operation-card"
-        [class.selected]="selectedOperation?.id === op.id"
-        [style.border-left-color]="getStatusColor(op.currentStatus)"
-        (click)="selectOperation(op)">
-        <div class="op-card-header">
-          <span class="op-customer">{{ op.customer }}</span>
-          <span class="op-status-badge" [style.background-color]="getStatusColor(op.currentStatus)">
-            {{ getStatusLabel(op.currentStatus) }}
-          </span>
-        </div>
-        <div class="op-card-body">
-          <div class="op-detail">
-            <mat-icon>inventory_2</mat-icon>
-            <span>{{ op.product }}</span>
-          </div>
-          <div class="op-detail">
-            <mat-icon>place</mat-icon>
-            <span>{{ op.destination }}</span>
-          </div>
-          <div class="op-detail">
-            <mat-icon>event</mat-icon>
-            <span>ETA: {{ formatDate(op.eta) }}</span>
-          </div>
-          <div class="op-detail">
-            <mat-icon>attach_money</mat-icon>
-            <span>{{ formatCurrency(op.value) }}</span>
-          </div>
-        </div>
-      </mat-card>
-    </div>
+  <div class="filtros-cc">
+    <mat-form-field appearance="outline" class="busca"><mat-label>Buscar</mat-label><mat-icon matPrefix>search</mat-icon>
+      <input matInput [formControl]="busca" placeholder="Exportação, cliente, produto, porto" maxlength="120"></mat-form-field>
+    <mat-button-toggle-group [formControl]="situacao" aria-label="Situação">
+      <mat-button-toggle value="">Todas</mat-button-toggle>
+      @for (s of situacoes; track s) { <mat-button-toggle [value]="s">{{ situacaoLabel[s] }} ({{ contar(s) }})</mat-button-toggle> }
+    </mat-button-toggle-group>
   </div>
 
-  <!-- Timeline for Selected Operation -->
-  <div class="timeline-section" *ngIf="selectedOperation">
-    <h2 class="section-title">
-      <mat-icon>timeline</mat-icon>
-      Timeline — {{ selectedOperation.exportId }}
-    </h2>
-    <div class="timeline-container">
-      <div class="timeline-track">
-        <div
-          *ngFor="let milestone of selectedOperation.milestones"
-          class="timeline-milestone"
-          [class.completed]="milestone.completed"
-          [class.active]="isLastActiveMilestone(milestone)">
-          <div class="milestone-dot"></div>
-          <div class="milestone-label">{{ milestone.label }}</div>
-          <div class="milestone-date" *ngIf="milestone.date">
-            {{ formatDate(milestone.date) }}
-          </div>
-        </div>
+  @if (erro(); as e) {
+    <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span><button mat-button (click)="carregar()">Tentar novamente</button></div>
+  } @else if (!carregando() && operacoes().length === 0) {
+    <div class="estado"><mat-icon>flight_takeoff</mat-icon><span>Nenhuma exportação confirmada em andamento.</span></div>
+  }
+
+  @if (visao() === 'operacoes') {
+    <div class="operations-map-section">
+      <h2 class="section-title"><mat-icon>map</mat-icon> Mapa de Operações</h2>
+      <div class="operations-grid">
+        @for (op of operacoes(); track op.exportId) {
+          <mat-card class="operation-card" [class.selected]="selecionada()?.exportId === op.exportId"
+                    [style.border-left-color]="cor(op.situacao)" (click)="selecionar(op)">
+            <div class="op-card-header">
+              <span class="op-customer" [matTooltip]="op.cliente ?? ''">{{ op.cliente || op.referencia }}</span>
+              <span class="op-status-badge" [style.background-color]="cor(op.situacao)" [matTooltip]="op.motivos.join(' • ')">{{ situacaoLabel[op.situacao] }}</span>
+            </div>
+            <div class="op-card-body">
+              <div class="op-detail"><mat-icon>inventory_2</mat-icon><span>{{ op.produto || '—' }}</span></div>
+              <div class="op-detail"><mat-icon>place</mat-icon><span>{{ local(op.destinoPorto, op.destinoPais) || '—' }}</span></div>
+              <div class="op-detail"><mat-icon>event</mat-icon><span>ETA: {{ op.eta ? (op.eta | date:'dd/MM/yyyy') : 'sem embarque' }}</span></div>
+              <div class="op-detail"><mat-icon>attach_money</mat-icon><span>{{ op.valor !== null ? (op.valor | currency:(op.moeda || 'USD'):'symbol':'1.0-0':'en-US') : '—' }}</span></div>
+            </div>
+          </mat-card>
+        }
       </div>
     </div>
-  </div>
+  } @else {
+    <div class="operations-map-section">
+      <h2 class="section-title"><mat-icon>3d_rotation</mat-icon> Digital Twin — fluxo por situação</h2>
+      <div class="twin">
+        @for (s of situacoes; track s) {
+          <div class="twin-col">
+            <div class="twin-head" [style.background-color]="cor(s)">{{ situacaoLabel[s] }} · {{ contar(s) }}</div>
+            @for (op of porSituacao(s); track op.exportId) {
+              <div class="twin-card" [class.selected]="selecionada()?.exportId === op.exportId" (click)="selecionar(op)">
+                <strong>{{ op.referencia }}</strong> <span>{{ op.cliente }}</span>
+                <small>{{ local(op.origemPorto, op.origemPais) || 'Origem —' }} → {{ local(op.destinoPorto, op.destinoPais) || 'Destino —' }}</small>
+                @for (mo of op.motivos; track mo) { <small class="motivo">• {{ mo }}</small> }
+              </div>
+            } @empty { <p class="vazio">Nenhuma operação.</p> }
+          </div>
+        }
+      </div>
+    </div>
+  }
 
-  <!-- Operations Table -->
+  @if (selecionada(); as sel) {
+    <div class="timeline-section">
+      <h2 class="section-title"><mat-icon>timeline</mat-icon> Timeline — {{ sel.referencia }}</h2>
+      <div class="timeline-container">
+        @if (carregandoTimeline()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+        <div class="timeline-track">
+          @for (mk of timeline(); track mk.etapa) {
+            <div class="timeline-milestone" [class.completed]="mk.status === 'CONCLUIDO'" [class.active]="mk.status === 'ATUAL'">
+              <div class="milestone-dot"></div>
+              <div class="milestone-label">{{ marcoLabel[mk.etapa] ?? mk.etapa }}</div>
+              @if (mk.data) { <div class="milestone-date">{{ mk.prevista ? 'prev. ' : '' }}{{ mk.data | date:'dd/MM/yyyy' }}</div> }
+            </div>
+          }
+        </div>
+        @if (sel.motivos.length) { <p class="motivos"><mat-icon>report</mat-icon> {{ sel.motivos.join(' • ') }}</p> }
+      </div>
+    </div>
+  }
+
   <div class="table-section">
-    <h2 class="section-title">
-      <mat-icon>table_chart</mat-icon>
-      Todas as Operações
-    </h2>
+    <h2 class="section-title"><mat-icon>table_chart</mat-icon> Todas as Operações</h2>
     <div class="table-container">
       <table mat-table [dataSource]="dataSource" matSort class="operations-table">
-
-        <ng-container matColumnDef="exportId">
+        <ng-container matColumnDef="referencia">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Export ID</th>
-          <td mat-cell *matCellDef="let row">{{ row.exportId }}</td>
+          <td mat-cell *matCellDef="let r">{{ r.referencia }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="customer">
+        <ng-container matColumnDef="cliente">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Cliente</th>
-          <td mat-cell *matCellDef="let row">{{ row.customer }}</td>
+          <td mat-cell *matCellDef="let r">{{ r.cliente || '—' }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="product">
+        <ng-container matColumnDef="produto">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Produto</th>
-          <td mat-cell *matCellDef="let row">{{ row.product }}</td>
+          <td mat-cell *matCellDef="let r">{{ r.produto || '—' }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="origin">
+        <ng-container matColumnDef="origem">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Origem</th>
-          <td mat-cell *matCellDef="let row">{{ row.origin }}</td>
+          <td mat-cell *matCellDef="let r">{{ local(r.origemPorto, r.origemPais) || '—' }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="destination">
+        <ng-container matColumnDef="destino">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Destino</th>
-          <td mat-cell *matCellDef="let row">{{ row.destination }}</td>
+          <td mat-cell *matCellDef="let r">{{ local(r.destinoPorto, r.destinoPais) || '—' }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="currentStatus">
+        <ng-container matColumnDef="situacao">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-          <td mat-cell *matCellDef="let row">
-            <span class="status-chip" [style.background-color]="getStatusColor(row.currentStatus)">
-              {{ getStatusLabel(row.currentStatus) }}
-            </span>
-          </td>
+          <td mat-cell *matCellDef="let r"><span class="status-chip" [style.background-color]="cor(r.situacao)"
+            [matTooltip]="r.motivos.join(' • ')">{{ situacaoLabel[r.situacao] }}</span></td>
         </ng-container>
-
         <ng-container matColumnDef="eta">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>ETA</th>
-          <td mat-cell *matCellDef="let row">{{ formatDate(row.eta) }}</td>
+          <td mat-cell *matCellDef="let r">{{ r.eta ? (r.eta | date:'dd/MM/yyyy') : '—' }}</td>
         </ng-container>
-
-        <ng-container matColumnDef="riskLevel">
+        <ng-container matColumnDef="risco">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Risco</th>
-          <td mat-cell *matCellDef="let row">
-            <span class="risk-chip" [style.background-color]="getRiskColor(row.riskLevel)">
-              {{ getRiskLabel(row.riskLevel) }}
-            </span>
-          </td>
+          <td mat-cell *matCellDef="let r"><span class="risk-chip" [style.background-color]="corRisco(r.risco)">{{ riscoLabel[r.risco] }}</span></td>
         </ng-container>
-
-        <ng-container matColumnDef="value">
+        <ng-container matColumnDef="valor">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Valor</th>
-          <td mat-cell *matCellDef="let row">{{ formatCurrency(row.value) }}</td>
+          <td mat-cell *matCellDef="let r">{{ r.valor !== null ? (r.valor | currency:(r.moeda || 'USD'):'symbol':'1.0-0':'en-US') : '—' }}</td>
         </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-            (click)="selectOperation(row)"
-            [class.selected-row]="selectedOperation?.id === row.id"></tr>
+        <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+        <tr mat-row *matRowDef="let r; columns: colunas;" (click)="selecionar(r)" [class.selected-row]="selecionada()?.exportId === r.exportId"></tr>
       </table>
-
-      <mat-paginator
-        [pageSizeOptions]="[10, 25, 50, 100]"
-        [pageSize]="10"
-        showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </div>
   </div>
 </div>

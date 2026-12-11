@@ -1,3 +1,6 @@
+import { ConfiguracoesHttpService } from '../../services/admin/configuracoes-http.service';
+import { interval } from 'rxjs';
+import { NotificacoesHttpService, tempoRelativo } from '../../services/notificacoes/notificacoes-http.service';
 import { Component, inject, OnInit, OnDestroy, HostListener, ViewChild, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -26,7 +29,6 @@ import { apiErrorMessage } from '../../services/finance/finance-utils';
 import { AiCopilotComponent } from '../shared/ai-copilot/ai-copilot.component';
 import { LicenseBannerComponent } from '../shared/license-banner/license-banner.component';
 import { TrialBannerComponent } from '../shared/trial-banner/trial-banner.component';
-import { DemoBannerComponent } from '../shared/demo-banner/demo-banner.component';
 import { OnboardingProgressComponent } from '../shared/onboarding-progress/onboarding-progress.component';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Subject } from 'rxjs';
@@ -61,7 +63,6 @@ interface LoggedUser {
     AiCopilotComponent,
     LicenseBannerComponent,
     TrialBannerComponent,
-    DemoBannerComponent,
     OnboardingProgressComponent,
     GuidedTourComponent
   ],
@@ -107,9 +108,6 @@ interface LoggedUser {
                 (click)="toggleMenu(item.title)">
                 <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
                 <span matListItemTitle class="menu-text">{{ item.title }}</span>
-                <mat-icon class="expand-icon" [class.expanded]="item.title === expandedMenu">
-                  expand_more
-                </mat-icon>
               </mat-list-item>
 
               <!-- Subitens (mostrados condicionalmente) -->
@@ -194,8 +192,8 @@ interface LoggedUser {
             </button>
 
             <!-- Notifications -->
-            <button mat-icon-button [matMenuTriggerFor]="notificationMenu">
-              <mat-icon [matBadge]="notificationCount" matBadgeColor="warn" aria-hidden="false">
+            <button mat-icon-button [matMenuTriggerFor]="notificationMenu" (menuOpened)="carregarNotificacoes()" aria-label="Notificações">
+              <mat-icon [matBadge]="notificationCount || null" [matBadgeHidden]="!notificationCount" matBadgeColor="warn" aria-hidden="false">
                 notifications
               </mat-icon>
             </button>
@@ -226,7 +224,6 @@ interface LoggedUser {
         <main class="main-content">
           <app-license-banner></app-license-banner>
           <app-trial-banner></app-trial-banner>
-          <app-demo-banner></app-demo-banner>
           <app-onboarding-progress></app-onboarding-progress>
           <router-outlet></router-outlet>
         </main>
@@ -258,9 +255,12 @@ interface LoggedUser {
         </mat-icon>
         <div class="notification-content">
           <span class="notification-title">{{ notification.title }}</span>
-          <span class="notification-time">{{ notification.time }}</span>
+          <span class="notification-time">{{ notification.time }}{{ notification.lida ? '' : ' • nova' }}</span>
         </div>
       </button>
+      <div *ngIf="recentNotifications.length === 0" class="notification-content" style="padding: 12px 16px; color: #757575;">
+        Nenhuma notificação.
+      </div>
       
       <mat-divider></mat-divider>
       <button mat-menu-item (click)="viewAllNotifications()">
@@ -706,8 +706,11 @@ interface LoggedUser {
       cursor: pointer;
       border-radius: 0;
       min-height: 50px !important;
-      
+      height: auto !important;
+
       .menu-text {
+        overflow: visible !important;
+        text-overflow: clip !important;
         font-size: 14px;
         font-weight: 400;
         color: #424242;
@@ -716,6 +719,11 @@ interface LoggedUser {
         overflow-wrap: break-word;
         white-space: normal !important;
         max-width: 200px;
+
+        &::before,
+        &::after {
+          display: none !important;
+        }
       }
       
       mat-icon {
@@ -755,8 +763,13 @@ interface LoggedUser {
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
-      
+      /* O mat-list-item tem altura fixa de linha unica; titulos longos
+         ("Integracoes Governamentais", "Dashboards Personalizados") quebram em 2 linhas. */
+      height: auto !important;
+
       .menu-text {
+        overflow: visible !important;
+        text-overflow: clip !important;
         font-size: 14px;
         font-weight: 500;
         color: #1976d2;
@@ -767,6 +780,11 @@ interface LoggedUser {
         max-width: 170px;
         flex-grow: 1;
         margin: 0 !important;
+
+        &::before,
+        &::after {
+          display: none !important;
+        }
       }
       
       mat-icon[matListItemIcon] {
@@ -778,20 +796,7 @@ interface LoggedUser {
         flex-shrink: 0;
       }
       
-      .expand-icon {
-        color: #666 !important;
-        font-size: 18px !important;
-        width: 18px !important;
-        height: 18px !important;
-        transition: transform 0.3s ease;
-        flex-shrink: 0;
-        margin-left: auto !important;
-        
-        &.expanded {
-          transform: rotate(180deg);
-        }
-      }
-      
+
       &:hover {
         background: rgba(25, 118, 210, 0.06) !important;
         border-left-color: #1976d2;
@@ -800,14 +805,22 @@ interface LoggedUser {
           color: #1565c0;
           font-weight: 600;
         }
-        
-        .expand-icon {
-          color: #1976d2 !important;
-        }
       }
       
       &:active {
         background: rgba(25, 118, 210, 0.12) !important;
+      }
+    }
+
+    /* Icone e texto centralizados na vertical, inclusive quando o titulo ocupa 2 linhas
+       (o wrapper interno do mat-list-item fica fora do encapsulamento do componente). */
+    .menu-header-item,
+    .menu-item {
+      ::ng-deep .mdc-list-item__start,
+      ::ng-deep .mdc-list-item__content {
+        align-self: center !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
       }
     }
 
@@ -1015,22 +1028,22 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
   expandedMenu = '';
   isHandset = false;
   searchQuery = '';
-  notificationCount = 3;
+  private readonly notificacoesApi = inject(NotificacoesHttpService);
+  get notificationCount(): number { return this.notificacoesApi.naoLidas(); }
   integrationIssues = 0;
   private integracoesService = inject(INTEGRACOES_SERVICE);
   integrationsLoading = false;
   integrationsError = '';
 
-  recentNotifications = [
-    { title: 'Exportação aprovada', type: 'success', time: '5 min' },
-    { title: 'Margem baixa detectada', type: 'warning', time: '15 min' },
-    { title: 'Documento pendente', type: 'info', time: '1 h' }
-  ];
+  recentNotifications: { id: string; title: string; type: string; time: string; link: string | null; lida: boolean }[] = [];
 
   integrationStatus: IntegrationStatusItem[] = [];
 
   ngOnInit(): void {
     this.loadIntegrations();
+    this.carregarNotificacoes();
+    this.iniciarTimeoutSessao();
+    interval(60_000).pipe(takeUntil(this.destroy$)).subscribe(() => this.carregarNotificacoes());
     // Compute the visible menu now and whenever the profile changes.
     this.recomputeVisibleMenu();
     this.authProfileService.profile$
@@ -1072,23 +1085,43 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   
   ngOnDestroy(): void {
+    if (this.timerInatividade) clearTimeout(this.timerInatividade);
     this.destroy$.next();
     this.destroy$.complete();
   }
-  
+
+  // Timeout de sessão por inatividade (Admin > Configurações: seguranca.timeout_sessao_min).
+  private readonly configuracoesApi = inject(ConfiguracoesHttpService);
+  private timeoutSessaoMs = 0;
+  private timerInatividade: ReturnType<typeof setTimeout> | null = null;
+
+  private iniciarTimeoutSessao(): void {
+    this.configuracoesApi.efetivas().pipe(takeUntil(this.destroy$)).subscribe((c) => {
+      const min = Number(c['seguranca.timeout_sessao_min']);
+      this.timeoutSessaoMs = Number.isFinite(min) && min >= 5 ? min * 60_000 : 0;
+      this.reiniciarInatividade();
+    });
+  }
+
+  @HostListener('document:mousemove')
+  @HostListener('document:keydown')
+  @HostListener('document:click')
+  @HostListener('document:touchstart')
+  reiniciarInatividade(): void {
+    if (!this.timeoutSessaoMs) return;
+    if (this.timerInatividade) clearTimeout(this.timerInatividade);
+    this.timerInatividade = setTimeout(() => {
+      this.notificationService.showInfo('Sessão encerrada por inatividade.');
+      this.logout();
+    }, this.timeoutSessaoMs);
+  }
+
   // Detecção adicional via HostListener para melhor responsividade
   @HostListener('window:resize', ['$event'])
   onResize(event: any): void {
     const width = event.target.innerWidth;
-    const wasHandset = this.isHandset;
     this.isHandset = width <= 768;
     
-    if (wasHandset !== this.isHandset) {
-      console.log('📱 Device type changed:', { 
-        width, 
-        isHandset: this.isHandset
-      });
-    }
   }
   
   toggleSidenav(): void {
@@ -1180,7 +1213,7 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
       items: [
         { name: 'Embarques', route: 'logistica/embarque', icon: 'departure_board' },
         { name: 'Portos', route: 'logistica/portos', icon: 'anchor' },
-        { name: 'Transportadoras', route: 'logistica/transportadoras', icon: 'truck' },
+        { name: 'Transportadoras', route: 'logistica/transportadoras', icon: 'emoji_transportation' },
         { name: 'Navios', route: 'logistica/navios', icon: 'directions_boat' },
         { name: 'Containers', route: 'logistica/containers', icon: 'view_in_ar' }
       ]
@@ -1212,7 +1245,7 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
       items: [
         { name: 'Análise de Rentabilidade', route: 'rentabilidade/analise', icon: 'trending_up' },
         { name: 'Simulador', route: 'rentabilidade/simulador', icon: 'calculate' },
-        { name: 'Cenários', route: 'rentabilidade/cenarios', icon: 'scenario' }
+        { name: 'Cenários', route: 'rentabilidade/cenarios', icon: 'account_tree' }
       ]
     },
     {
@@ -1248,7 +1281,7 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
       items: [
         { name: 'Nova Tela', route: 'construtor/nova-tela', icon: 'add_box' },
         { name: 'Minhas Telas', route: 'construtor/minhas-telas', icon: 'web' },
-        { name: 'Templates', route: 'construtor/templates', icon: 'template' }
+        { name: 'Templates', route: 'construtor/templates', icon: 'auto_awesome_mosaic' }
       ]
     },
     {
@@ -1278,7 +1311,7 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
       title: 'AI Operations',
       icon: 'smart_toy',
       items: [
-        { name: 'Dashboard IA', route: 'ai-operations/dashboard', icon: 'monitoring' },
+        { name: 'Dashboard IA', route: 'ai-operations/dashboard', icon: 'speed' },
         { name: 'IA (Gemini)', route: 'ai-hub', icon: 'smart_toy' }
       ]
     },
@@ -1344,14 +1377,14 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
     },
     {
       title: 'Super Admin',
-      icon: 'shield_person',
+      icon: 'shield',
       items: [
         { name: 'Command Center SaaS', route: 'super-admin/saas', icon: 'insights' },
         { name: 'Eventos de Produto', route: 'super-admin/eventos-produto', icon: 'timeline' },
         { name: 'CMS Intelligence', route: 'super-admin/cms-intelligence', icon: 'article' },
         { name: 'Publicidade', route: 'super-admin/publicidade', icon: 'ads_click' },
         { name: 'Leads (CRM)', route: 'super-admin/leads', icon: 'contacts' },
-        { name: 'Conversão por Canal', route: 'super-admin/conversao', icon: 'conversion_path' },
+        { name: 'Conversão por Canal', route: 'super-admin/conversao', icon: 'filter_alt' },
         { name: 'Conteúdo Institucional', route: 'super-admin/institucional', icon: 'corporate_fare' }
       ]
     }
@@ -1446,14 +1479,32 @@ export class HomeLoggedComponent implements OnInit, OnDestroy, AfterViewInit {
     // Focus on search input
   }
 
-  markAllAsRead(): void {
-    this.notificationCount = 0;
-    this.notificationService.showSuccess('Todas as notificações foram marcadas como lidas');
+  /** Sino do cabeçalho: últimas 5 notificações e contador de não lidas (GET /bff/notificacoes/recentes e /nao-lidas). */
+  carregarNotificacoes(): void {
+    this.notificacoesApi.contarNaoLidas().subscribe({ error: () => undefined });
+    this.notificacoesApi.recentes(5).subscribe({
+      next: (l) => this.recentNotifications = l.map((n) => ({
+        id: n.id, title: n.titulo, link: n.link, lida: n.lida, time: tempoRelativo(n.criadaEm),
+        type: n.tipo === 'SUCCESS' ? 'success' : n.prioridade === 'CRITICA' ? 'error' : n.prioridade === 'ALTA' ? 'warning' : 'info',
+      })),
+      error: () => this.recentNotifications = [],
+    });
   }
 
-  handleNotification(notification: any): void {
-    console.log('Handling notification:', notification);
-    this.notificationService.showInfo(`Abrindo: ${notification.title}`);
+  markAllAsRead(): void {
+    this.notificacoesApi.marcarTodas().subscribe({
+      next: () => {
+        this.recentNotifications = this.recentNotifications.map((n) => ({ ...n, lida: true }));
+        this.notificationService.showSuccess('Todas as notificações foram marcadas como lidas');
+      },
+      error: (e: Error) => this.notificationService.showError(e.message),
+    });
+  }
+
+  handleNotification(notification: { id: string; link: string | null; lida: boolean }): void {
+    if (!notification.lida) this.notificacoesApi.marcar(notification.id, true).subscribe({ error: () => undefined });
+    if (notification.link && notification.link.startsWith('/')) this.router.navigateByUrl(notification.link);
+    else this.navigateTo('notificacoes/centro');
   }
 
   viewAllNotifications(): void {

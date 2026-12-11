@@ -1,0 +1,125 @@
+<div class="criar-container" [class.fullscreen]="tela()">
+  @if (carregando() || salvando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @if (!tela()) {
+    <div class="hero">
+      <h1><mat-icon>dashboard_customize</mat-icon> Criar Dashboard Personalizado</h1>
+      <p>Construa dashboards inteligentes sem programação — descreva o que quer ver e a IA monta para você</p>
+    </div>
+  }
+  @if (erro(); as e) { <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span></div> }
+
+  <div class="layout">
+    @if (!tela()) {
+      <aside class="painel">
+        <section class="bloco ia">
+          <h3><mat-icon>auto_awesome</mat-icon> Console de IA</h3>
+          <textarea class="prompt" rows="4" [ngModel]="prompt()" (ngModelChange)="prompt.set($event)"
+            placeholder="Ex.: quero acompanhar exportações por país, câmbio do dólar e embarques atrasados"></textarea>
+          <button mat-flat-button color="primary" [disabled]="gerando() || prompt().trim().length < 5" (click)="gerar()">
+            <mat-icon>bolt</mat-icon> {{ gerando() ? 'Gerando…' : 'Gerar com IA' }}</button>
+          @if (gerando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+          @if (origemIa(); as o) { <p class="nota">{{ o === 'IA' ? 'Layout sugerido pela IA. Revise antes de salvar.' : 'Layout do modelo didático.' }}</p> }
+          @for (a of avisosIa(); track a) { <p class="nota aviso"><mat-icon>info</mat-icon>{{ a }}</p> }
+          <div class="exemplos">
+            <span class="lbl">Exemplos didáticos</span>
+            @for (e of exemplos(); track e.id) {
+              <button mat-stroked-button class="exemplo" [matTooltip]="e.descricao" (click)="usarExemplo(e)">{{ e.titulo }}</button>
+            }
+          </div>
+        </section>
+
+        <section class="bloco">
+          <h3><mat-icon>settings</mat-icon> Configurações</h3>
+          <form [formGroup]="form">
+            <mat-form-field appearance="outline" class="full"><mat-label>Nome do Dashboard</mat-label>
+              <input matInput formControlName="nome" required maxlength="80"><mat-error>Informe o nome.</mat-error></mat-form-field>
+            <mat-form-field appearance="outline" class="full"><mat-label>Descrição</mat-label>
+              <textarea matInput formControlName="descricao" rows="2" maxlength="300"></textarea></mat-form-field>
+            <span class="lbl">Colunas</span>
+            <mat-button-toggle-group formControlName="colunas" class="full">
+              <mat-button-toggle [value]="1">1</mat-button-toggle><mat-button-toggle [value]="2">2</mat-button-toggle><mat-button-toggle [value]="3">3</mat-button-toggle>
+            </mat-button-toggle-group>
+            @if (donoEdita) {
+              <mat-slide-toggle formControlName="compartilhado" class="share">Compartilhar com a minha empresa</mat-slide-toggle>
+              @if (form.controls.compartilhado.value) {
+                <mat-button-toggle-group formControlName="permissao" class="full share">
+                  <mat-button-toggle value="LEITURA">Somente leitura</mat-button-toggle><mat-button-toggle value="EDICAO">Edição</mat-button-toggle>
+                </mat-button-toggle-group>
+              }
+            }
+          </form>
+        </section>
+
+        <section class="bloco">
+          <h3><mat-icon>widgets</mat-icon> Métricas disponíveis</h3>
+          <mat-accordion multi>
+            @for (g of grupos(); track g.grupo) {
+              <mat-expansion-panel [expanded]="$first">
+                <mat-expansion-panel-header><mat-panel-title>{{ g.label }} ({{ g.metricas.length }})</mat-panel-title></mat-expansion-panel-header>
+                @for (m of g.metricas; track m.metricCode) {
+                  <button mat-button class="metrica" (click)="adicionar(m)" [matTooltip]="'Tipos: ' + m.tiposCompativeis.length"><mat-icon>add_circle</mat-icon>{{ m.rotulo }}</button>
+                }
+              </mat-expansion-panel>
+            }
+          </mat-accordion>
+        </section>
+      </aside>
+    }
+
+    <main class="canvas">
+      <div class="canvas-head">
+        <div><h2>{{ form.controls.nome.value || 'Novo Dashboard' }}</h2><span class="muted">{{ widgets().length }} widget(s) adicionado(s)</span></div>
+        <div class="acoes">
+          <button mat-icon-button [matTooltip]="tela() ? 'Sair da tela cheia' : 'Tela cheia'" (click)="tela.set(!tela())"><mat-icon>{{ tela() ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon></button>
+          <button mat-icon-button matTooltip="Recarregar dados" (click)="recarregarTudo()"><mat-icon>refresh</mat-icon></button>
+          <button mat-icon-button matTooltip="Limpar" (click)="limpar()"><mat-icon>delete_sweep</mat-icon></button>
+          <button mat-flat-button color="primary" [disabled]="salvando() || widgets().length === 0" (click)="salvar()"><mat-icon>save</mat-icon> Salvar</button>
+        </div>
+      </div>
+
+      @if (widgets().length === 0) {
+        <div class="vazio"><mat-icon>dashboard</mat-icon><p>Descreva o dashboard no console de IA, escolha um exemplo ou adicione métricas do catálogo.</p></div>
+      } @else {
+        <div class="grade" [style.grid-template-columns]="'repeat(' + form.controls.colunas.value + ', minmax(0, 1fr))'"
+          cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="soltar($event)">
+          @for (w of widgets(); track w.chave) {
+            @let m = metrica(w.metricCode);
+            <div class="card" cdkDrag [style.grid-column]="'span ' + span(w)">
+              <div class="card-tools">
+                <mat-icon cdkDragHandle class="handle" matTooltip="Arrastar">drag_indicator</mat-icon>
+                <button mat-icon-button (click)="editando.set(editando() === w.chave ? null : w.chave)" matTooltip="Configurar"><mat-icon>tune</mat-icon></button>
+                <button mat-icon-button (click)="remover(w)" matTooltip="Remover"><mat-icon>close</mat-icon></button>
+              </div>
+              <app-widget-view [titulo]="w.titulo" [tipo]="w.tipo" [unidade]="m?.unidade ?? ''" [dado]="dados()[w.chave]" [carregando]="carregandoDados().has(w.chave)"></app-widget-view>
+              @if (editando() === w.chave) {
+                <div class="config">
+                  <mat-form-field appearance="outline" class="full"><mat-label>Título</mat-label>
+                    <input matInput [ngModel]="w.titulo" (ngModelChange)="atualizar(w, { titulo: $event })" maxlength="80"></mat-form-field>
+                  <mat-form-field appearance="outline"><mat-label>Tipo</mat-label>
+                    <mat-select [ngModel]="w.tipo" (ngModelChange)="atualizar(w, { tipo: $event })">
+                      @for (t of m?.tiposCompativeis ?? []; track t) { <mat-option [value]="t"><mat-icon>{{ tipoIcone[t] }}</mat-icon>{{ tipoLabel[t] }}</mat-option> }
+                    </mat-select></mat-form-field>
+                  <mat-form-field appearance="outline"><mat-label>Largura</mat-label>
+                    <mat-select [ngModel]="w.largura" (ngModelChange)="atualizar(w, { largura: $event })">
+                      <mat-option [value]="1">1 coluna</mat-option><mat-option [value]="2">2 colunas</mat-option><mat-option [value]="3">3 colunas</mat-option>
+                    </mat-select></mat-form-field>
+                  @if (aceita(w, 'periodoInicio')) {
+                    <mat-form-field appearance="outline"><mat-label>Período início</mat-label>
+                      <input matInput [matDatepicker]="dpI" [ngModel]="data(w.parametros.periodoInicio)" (dateChange)="parametro(w, 'periodoInicio', $event.value)" placeholder="dd/mm/aaaa">
+                      <mat-datepicker-toggle matIconSuffix [for]="dpI"></mat-datepicker-toggle><mat-datepicker #dpI></mat-datepicker></mat-form-field>
+                    <mat-form-field appearance="outline"><mat-label>Período fim</mat-label>
+                      <input matInput [matDatepicker]="dpF" [ngModel]="data(w.parametros.periodoFim)" (dateChange)="parametro(w, 'periodoFim', $event.value)" placeholder="dd/mm/aaaa">
+                      <mat-datepicker-toggle matIconSuffix [for]="dpF"></mat-datepicker-toggle><mat-datepicker #dpF></mat-datepicker></mat-form-field>
+                  }
+                  @if (aceita(w, 'pais')) {
+                    <app-ref-autocomplete label="País" [options]="paises()" [ngModel]="w.parametros.pais ?? ''" (ngModelChange)="parametro(w, 'pais', $event)" placeholder="Todos"></app-ref-autocomplete>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </main>
+  </div>
+</div>

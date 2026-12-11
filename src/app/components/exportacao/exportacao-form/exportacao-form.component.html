@@ -38,6 +38,13 @@
             <p>Configure as informações principais da operação</p>
           </div>
 
+          <app-preencher-com-ia *ngIf="!isEditMode" [enviar]="iaDocumento" [descrever]="iaTexto" [rotulos]="rotulosIa"
+            descricao="Envie um pedido, proforma, invoice ou RE já preenchido (PDF, PNG ou JPEG até 15 MB). A IA lê o documento e sugere os campos para revisão."
+            exemploTexto="Ex.: 500 toneladas de soja em grãos para a Shanghai Trading, China, FOB Santos, USD 420 por tonelada, embarque em 15/08."
+            (aplicado)="aplicarIa($event)"></app-preencher-com-ia>
+          <div class="form-info" *ngIf="avisoIa"><mat-icon>auto_awesome</mat-icon><span>{{ avisoIa }}</span></div>
+          <div class="form-error" role="alert" *ngIf="erroGeral"><mat-icon>error_outline</mat-icon><span>{{ erroGeral }}</span></div>
+
           <form [formGroup]="basicInfoForm" class="step-form">
             <div class="form-row">
               <mat-form-field appearance="outline">
@@ -70,14 +77,6 @@
             </div>
 
             <div class="form-row">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Responsável</mat-label>
-                <input matInput formControlName="created_by" placeholder="Nome do responsável">
-                <mat-error *ngIf="basicInfoForm.get('created_by')?.hasError('required')">
-                  Campo obrigatório
-                </mat-error>
-              </mat-form-field>
-
               <mat-slide-toggle formControlName="is_urgent" class="urgent-toggle">
                 <span class="toggle-label">
                   <mat-icon>schedule</mat-icon>
@@ -97,17 +96,9 @@
             </div>
 
             <div class="form-row importador-row">
-              <mat-form-field appearance="outline" class="importador-field">
-                <mat-label>Importador</mat-label>
-                <mat-select formControlName="customer_id" aria-label="Importador">
-                  <mat-option *ngFor="let imp of importadores" [value]="imp.id">
-                    {{ imp.name }}<span *ngIf="imp.document"> — {{ imp.document }}</span>
-                  </mat-option>
-                </mat-select>
-                <mat-error *ngIf="basicInfoForm.get('customer_id')?.hasError('required')">
-                  Campo obrigatório
-                </mat-error>
-              </mat-form-field>
+              <app-ref-autocomplete class="importador-field" formControlName="customer_id" label="Importador"
+                placeholder="Buscar importador por nome ou documento" [required]="true"
+                [options]="importadorOptions" [loading]="importadoresLoading"></app-ref-autocomplete>
 
               <button mat-stroked-button type="button" class="novo-importador-button"
                       (click)="abrirNovoImportador()"
@@ -150,25 +141,14 @@
             </div>
 
             <div class="form-row">
-              <app-pais-combo formControlName="destination_country" label="País de Destino" [required]="true"></app-pais-combo>
+              <app-ref-autocomplete formControlName="destination_country" label="País de Destino" [required]="true"
+                placeholder="Buscar país" [options]="paises"></app-ref-autocomplete>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Porto de Destino</mat-label>
-                <mat-select formControlName="destination_port">
-                  <mat-option *ngFor="let port of ports" [value]="port">
-                    {{ port }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
+              <app-ref-autocomplete formControlName="destination_port" label="Porto de Destino"
+                placeholder="Buscar porto (nome ou UN/LOCODE)" [options]="portosDestino"></app-ref-autocomplete>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Porto de Origem</mat-label>
-                <mat-select formControlName="origin_port">
-                  <mat-option *ngFor="let port of ports" [value]="port">
-                    {{ port }}
-                  </mat-option>
-                </mat-select>
-              </mat-form-field>
+              <app-ref-autocomplete formControlName="origin_port" label="Porto de Origem"
+                placeholder="Buscar porto (nome ou UN/LOCODE)" [options]="portosOrigem"></app-ref-autocomplete>
             </div>
 
             <div class="form-row">
@@ -187,16 +167,17 @@
               <mat-form-field appearance="outline">
                 <mat-label>Moeda</mat-label>
                 <mat-select formControlName="currency">
-                  <mat-option *ngFor="let curr of currencies" [value]="curr">
-                    {{ curr }}
+                  <mat-option *ngFor="let curr of currencies" [value]="curr.value">
+                    {{ curr.value }} — {{ curr.nome }}
                   </mat-option>
                 </mat-select>
               </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Taxa de Câmbio</mat-label>
+                <mat-label>Taxa de Câmbio contratada (R$)</mat-label>
                 <input matInput type="number" formControlName="exchange_rate" 
                        step="0.0001" min="0.0001">
+                <mat-hint>Opcional. Taxa do contrato de câmbio, se já fechado.</mat-hint>
               </mat-form-field>
             </div>
 
@@ -204,8 +185,8 @@
               <mat-form-field appearance="outline">
                 <mat-label>Incoterm</mat-label>
                 <mat-select formControlName="incoterm">
-                  <mat-option *ngFor="let inc of incoterms" [value]="inc">
-                    {{ inc }}
+                  <mat-option *ngFor="let inc of incoterms" [value]="inc.value">
+                    {{ inc.value }} — {{ inc.nome }}
                   </mat-option>
                 </mat-select>
                 <mat-error *ngIf="basicInfoForm.get('incoterm')?.hasError('required')">
@@ -214,15 +195,8 @@
               </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Valor Estimado</mat-label>
-                <input matInput type="number" formControlName="estimated_value" 
-                       step="0.01" min="0.01">
-                <mat-error *ngIf="basicInfoForm.get('estimated_value')?.hasError('required')">
-                  Campo obrigatório
-                </mat-error>
-                <mat-error *ngIf="basicInfoForm.get('estimated_value')?.hasError('min')">
-                  Valor deve ser maior que zero
-                </mat-error>
+                <mat-label>Valor Total (calculado dos produtos)</mat-label>
+                <input matInput type="number" formControlName="estimated_value" readonly>
               </mat-form-field>
             </div>
 
@@ -351,8 +325,10 @@
 
                       <mat-form-field appearance="outline">
                         <mat-label>Preço Unitário</mat-label>
-                        <input matInput type="number" [value]="item.unit_price" readonly
-                               aria-label="Preço unitário do produto selecionado">
+                        <input matInput type="number" [(ngModel)]="item.unit_price"
+                               (ngModelChange)="updateProductValue(item)" min="0" step="0.01"
+                               aria-label="Preço unitário negociado">
+                        <mat-hint>Preço padrão do catálogo; ajuste se negociado.</mat-hint>
                       </mat-form-field>
 
                       <mat-form-field appearance="outline">
@@ -496,11 +472,9 @@
               <mat-form-field appearance="outline">
                 <mat-label>Modal de Transporte</mat-label>
                 <mat-select formControlName="transport_mode">
-                  <mat-option *ngFor="let mode of transportModes" [value]="mode">
-                    <mat-icon>{{ mode === 'Maritime' ? 'directions_boat' : 
-                                 mode === 'Air' ? 'flight' :
-                                 mode === 'Road' ? 'local_shipping' : 'train' }}</mat-icon>
-                    {{ mode }}
+                  <mat-option *ngFor="let mode of transportModes" [value]="mode.value">
+                    <mat-icon>{{ iconeModal(mode.value) }}</mat-icon>
+                    {{ mode.nome }}
                   </mat-option>
                 </mat-select>
                 <mat-error *ngIf="logisticsForm.get('transport_mode')?.hasError('required')">
@@ -508,24 +482,18 @@
                 </mat-error>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Transportadora</mat-label>
-                <input matInput formControlName="carrier_name" 
-                       placeholder="Nome da empresa transportadora">
-              </mat-form-field>
+              <app-ref-autocomplete formControlName="carrier_id" label="Transportadora / Armador"
+                placeholder="Buscar no cadastro de transportadoras" [options]="transportadoras"></app-ref-autocomplete>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Navio/Voo</mat-label>
-                <input matInput formControlName="vessel_flight" 
-                       placeholder="Nome do navio ou número do voo">
-              </mat-form-field>
+              <app-ref-autocomplete formControlName="vessel_id" label="Navio"
+                placeholder="Buscar navio (nome ou IMO)" [options]="navios"></app-ref-autocomplete>
             </div>
 
             <div class="form-row">
               <mat-form-field appearance="outline">
                 <mat-label>Número do Container</mat-label>
-                <input matInput formControlName="container_number" 
-                       placeholder="ABCD1234567">
+                <input matInput formControlName="container_number" appMask="container"
+                       placeholder="ABCU 123456-7">
               </mat-form-field>
 
               <mat-form-field appearance="outline">
@@ -545,7 +513,7 @@
             <div class="form-row">
               <mat-form-field appearance="outline">
                 <mat-label>ETD - Estimated Time of Departure</mat-label>
-                <input matInput formControlName="etd" [matDatepicker]="etdPicker">
+                <input matInput formControlName="etd" [matDatepicker]="etdPicker" placeholder="dd/mm/aaaa">
                 <mat-datepicker-toggle matSuffix [for]="etdPicker"></mat-datepicker-toggle>
                 <mat-datepicker #etdPicker></mat-datepicker>
                 <mat-error *ngIf="logisticsForm.get('etd')?.hasError('required')">
@@ -555,7 +523,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>ETA - Estimated Time of Arrival</mat-label>
-                <input matInput formControlName="eta" [matDatepicker]="etaPicker">
+                <input matInput formControlName="eta" [matDatepicker]="etaPicker" placeholder="dd/mm/aaaa">
                 <mat-datepicker-toggle matSuffix [for]="etaPicker"></mat-datepicker-toggle>
                 <mat-datepicker #etaPicker></mat-datepicker>
               </mat-form-field>
@@ -723,52 +691,11 @@
               </h4>
             </div>
 
-            <div class="documents-upload">
-              <div *ngIf="documents.length === 0" class="empty-documents">
-                <mat-icon>cloud_upload</mat-icon>
-                <h4>Nenhum documento adicional</h4>
-                <p>Adicione documentos específicos conforme necessário</p>
-              </div>
-
-              <div *ngFor="let doc of documents; let i = index" class="document-card">
-                <mat-card class="document-item">
-                  <mat-card-content>
-                    <div class="document-info">
-                      <mat-icon class="document-icon">description</mat-icon>
-                      <div class="document-details">
-                        <div class="document-name">{{ doc.document_name }}</div>
-                        <div class="document-type">{{ doc.document_type }}</div>
-                        <div class="document-status" [class]="'status-' + doc.status.toLowerCase()">
-                          {{ doc.status }}
-                        </div>
-                      </div>
-                      <button mat-icon-button (click)="removeDocument(i)" color="warn">
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </div>
-                  </mat-card-content>
-                </mat-card>
-              </div>
-
-              <div class="add-documents-section">
-                <mat-form-field appearance="outline" class="document-type-select">
-                  <mat-label>Tipo de Documento</mat-label>
-                  <mat-select #documentTypeSelect>
-                    <mat-option *ngFor="let type of documentTypes" [value]="type">
-                      {{ type }}
-                    </mat-option>
-                  </mat-select>
-                </mat-form-field>
-
-                <button mat-raised-button 
-                        [disabled]="!documentTypeSelect.value"
-                        (click)="addDocument(documentTypeSelect.value); documentTypeSelect.value = ''">
-                  <mat-icon>add</mat-icon>
-                  Adicionar Documento
-                </button>
-              </div>
+            <div class="form-info">
+              <mat-icon>info</mat-icon>
+              <span>Os documentos são emitidos nos módulos de Documentos (Commercial Invoice, Packing List, DU-E, Bill of Lading, Certificados) depois de salvar.
+                Os certificados obrigatórios para o destino e o NCM dos produtos são verificados automaticamente e aparecem como pendência na lista de exportações.</span>
             </div>
-
             <div class="form-row">
               <mat-form-field appearance="outline" class="full-width">
                 <mat-label>Documentos Adicionais</mat-label>
@@ -839,12 +766,12 @@
 
                   <div class="summary-item">
                     <label>Destino:</label>
-                    <span>{{ basicInfoForm.get('destination_country')?.value }}</span>
+                    <span>{{ nomeDestino }}</span>
                   </div>
 
                   <div class="summary-item">
                     <label>Valor Total:</label>
-                    <span>{{ basicInfoForm.get('currency')?.value }} {{ basicInfoForm.get('estimated_value')?.value | number:'1.2-2' }}</span>
+                    <span>{{ basicInfoForm.get('currency')?.value }} {{ basicInfoForm.getRawValue().estimated_value | number:'1.2-2' }}</span>
                   </div>
 
                   <div class="summary-item">
@@ -854,7 +781,7 @@
 
                   <div class="summary-item">
                     <label>Modal:</label>
-                    <span>{{ logisticsForm.get('transport_mode')?.value }}</span>
+                    <span>{{ modalSelecionado }}</span>
                   </div>
 
                   <div class="summary-item">
@@ -864,7 +791,7 @@
 
                   <div class="summary-item">
                     <label>Documentos:</label>
-                    <span>{{ documents.length }} adicional(is)</span>
+                    <span>{{ documentosExigidos }} exigido(s)</span>
                   </div>
                 </div>
               </mat-card-content>
@@ -899,29 +826,7 @@
                 </mat-error>
               </mat-form-field>
             </div>
-
-            <div class="section-header">
-              <h4>
-                <mat-icon>settings</mat-icon>
-                Opções de Processamento
-              </h4>
-            </div>
-
-            <div class="review-options">
-              <mat-slide-toggle formControlName="submit_to_siscomex">
-                <span class="toggle-label">
-                  <mat-icon>cloud_upload</mat-icon>
-                  Enviar automaticamente para Siscomex
-                </span>
-              </mat-slide-toggle>
-
-              <mat-slide-toggle formControlName="ai_validation_enabled">
-                <span class="toggle-label">
-                  <mat-icon>smart_toy</mat-icon>
-                  Ativar validação inteligente por IA
-                </span>
-              </mat-slide-toggle>
-            </div>
+            <div class="form-info"><mat-icon>info</mat-icon><span>A exportação é criada como rascunho. Confirme-a na lista; a DU-E é registrada no módulo DU-E (o Siscomex é consultado somente para leitura).</span></div>
 
             <div class="section-header">
               <h4>
@@ -934,12 +839,6 @@
               <mat-checkbox formControlName="final_review">
                 <span class="confirmation-text">
                   Confirmo que revisei todos os dados e estão corretos
-                </span>
-              </mat-checkbox>
-
-              <mat-checkbox formControlName="terms_accepted">
-                <span class="confirmation-text">
-                  Aceito os termos e condições de exportação
                 </span>
               </mat-checkbox>
             </div>

@@ -98,7 +98,7 @@
             <mat-label>Moeda</mat-label>
             <mat-select formControlName="currency" multiple>
               <mat-option *ngFor="let currency of filterOptions.currencies" [value]="currency">
-                {{ getCurrencyLabel(currency) }}
+                {{ currency }}
               </mat-option>
             </mat-select>
           </mat-form-field>
@@ -219,20 +219,17 @@
               </button>
 
               <mat-menu #contractMenu="matMenu">
-                <button mat-menu-item (click)="editContract(contract)">
+                <button mat-menu-item (click)="editContract(contract)" *appHasPermission="'contratos/novo:edit'">
                   <mat-icon>edit</mat-icon>
                   Editar
                 </button>
-                <button mat-menu-item (click)="generateDocuments(contract)">
-                  <mat-icon>description</mat-icon>
-                  Gerar Documentos
-                </button>
-                <button mat-menu-item (click)="sendToReceita(contract)">
-                  <mat-icon>send</mat-icon>
-                  Enviar p/ Receita
+                <button mat-menu-item (click)="baixarPdf(contract)">
+                  <mat-icon>picture_as_pdf</mat-icon>
+                  Baixar contrato (PDF)
                 </button>
                 <mat-divider></mat-divider>
-                <button mat-menu-item class="menu-danger" (click)="deleteContract(contract)">
+                <button mat-menu-item class="menu-danger" (click)="deleteContract(contract)"
+                        *ngIf="contract.status === 'Draft'">
                   <mat-icon>delete</mat-icon>
                   Excluir
                 </button>

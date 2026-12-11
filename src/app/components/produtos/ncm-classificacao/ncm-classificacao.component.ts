@@ -29,7 +29,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatStepperModule } from '@angular/material/stepper';
 
 // Services e Types
-import { NCMClassificationMockService } from '../../../../services/ncm-classification-mock.service';
+import { NcmClassificacaoCrudService } from '../../../services/ncm-classificacao/ncm-classificacao-crud.service';
 import { AI_SERVICE } from '../../../services/ai/ai-service.token';
 import { IAiService } from '../../../services/ai/ai-service.interface';
 import { NcmClassificationResult } from '../../../../types/ai-hub';
@@ -95,8 +95,7 @@ import {
   styleUrls: ['./ncm-classificacao.component.scss']
 })
 export class NCMClassificacaoComponent implements OnInit {
-  // CRUD de classificações permanece no mock enquanto não há endpoint real.
-  private readonly clasificacaoService = inject(NCMClassificationMockService);
+  private readonly clasificacaoService = inject(NcmClassificacaoCrudService);
   // A SUGESTÃO DE NCM POR IA passa a vir do backend real via AI_SERVICE
   // (POST /bff/ai/ncm/classificar). O mock de IA não participa mais do caminho
   // de IA desta tela.

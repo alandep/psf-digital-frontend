@@ -8,10 +8,20 @@
         <mat-icon class="header-icon">timeline</mat-icon>
         <div class="title-content">
           <h1>Eventos de Produto</h1>
-          <p class="subtitle">Analytics de adoção — instrumentação de eventos (mock, somente visualização)</p>
+          <p class="subtitle">Analytics de adoção — eventos reais de todos os tenants (somente leitura)</p>
         </div>
       </div>
-      <span class="env-chip">Somente leitura</span>
+      <div class="header-acoes">
+        <mat-form-field appearance="outline" class="periodo-field" subscriptSizing="dynamic">
+          <mat-label>Período</mat-label>
+          <mat-select [(ngModel)]="dias" (ngModelChange)="load()">
+            <mat-option [value]="7">Últimos 7 dias</mat-option>
+            <mat-option [value]="30">Últimos 30 dias</mat-option>
+            <mat-option [value]="90">Últimos 90 dias</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <span class="env-chip">Somente leitura</span>
+      </div>
     </div>
   </div>
 
@@ -19,10 +29,16 @@
   <mat-card class="note-card">
     <div class="note-icon"><mat-icon>info</mat-icon></div>
     <div class="note-text">
-      Cada ação relevante no EIP gera um evento (tenant_id, user_id, event, properties, occurred_at),
-      permitindo analisar adoção sem depender de achismo.
+      Os eventos de negócio (cadastro, assinatura, pagamento, produto, cliente, exportação, documento e uso de IA) são lidos
+      diretamente dos registros do EIP de cada tenant, com data, empresa e usuário. Eventos de interface registrados pelo
+      front-end complementam a lista.
     </div>
   </mat-card>
+
+  @if (erro) {
+    <div class="pe-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+      <button mat-button color="primary" (click)="load()">Tentar novamente</button></div>
+  }
 
   <!-- KPI CARDS -->
   <div class="kpi-grid">
@@ -62,6 +78,7 @@
       <mat-card-title><mat-icon>bar_chart</mat-icon> Eventos por tipo</mat-card-title>
     </mat-card-header>
     <mat-card-content>
+      @if (!typeBars.length && !isLoading) { <p class="vazio">Nenhum evento no período.</p> }
       <div class="type-bar-row" *ngFor="let b of typeBars; trackBy: trackByEvent">
         <div class="type-bar-head">
           <span class="type-label">{{ b.label }}</span>
@@ -83,13 +100,14 @@
       <div class="filter-row">
         <mat-form-field appearance="outline" class="search-field">
           <mat-label>Buscar por empresa, usuário ou detalhes</mat-label>
-          <input matInput [(ngModel)]="searchTerm" (ngModelChange)="applyFilter()" placeholder="Digite para filtrar" />
+          <input matInput [(ngModel)]="searchTerm" (ngModelChange)="buscar$.next($event)" maxlength="120" placeholder="Digite para filtrar" />
           <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
         <mat-form-field appearance="outline" class="event-field">
           <mat-label>Tipo de evento</mat-label>
-          <mat-select [(ngModel)]="eventFilter" (ngModelChange)="applyFilter()">
-            <mat-option *ngFor="let o of eventOptions" [value]="o.value">{{ o.label }}</mat-option>
+          <mat-select [(ngModel)]="eventFilter" (ngModelChange)="carregarFluxo()">
+            <mat-option value="ALL">Todos os eventos</mat-option>
+            <mat-option *ngFor="let o of eventOptions" [value]="o.evento">{{ o.rotulo }}</mat-option>
           </mat-select>
         </mat-form-field>
       </div>
@@ -98,46 +116,42 @@
         <table mat-table [dataSource]="dataSource" class="events-table">
           <ng-container matColumnDef="occurredAt">
             <th mat-header-cell *matHeaderCellDef>Data/hora</th>
-            <td mat-cell *matCellDef="let e">{{ e.occurredAt | date:'dd/MM HH:mm' }}</td>
+            <td mat-cell *matCellDef="let e">{{ e.quando | date:'dd/MM HH:mm' }}</td>
           </ng-container>
-
           <ng-container matColumnDef="company">
             <th mat-header-cell *matHeaderCellDef>Empresa</th>
-            <td mat-cell *matCellDef="let e">{{ e.company }}</td>
+            <td mat-cell *matCellDef="let e">{{ e.empresa || '—' }}</td>
           </ng-container>
-
           <ng-container matColumnDef="event">
             <th mat-header-cell *matHeaderCellDef>Evento</th>
             <td mat-cell *matCellDef="let e">
-              <span class="event-chip"
-                    [style.color]="eventView(e.event).color"
-                    [style.background]="eventView(e.event).bg">
-                {{ eventView(e.event).label }}
+              <span class="event-chip" [style.color]="eventView(e.evento).color" [style.background]="eventView(e.evento).bg">
+                {{ e.rotulo }}
               </span>
             </td>
           </ng-container>
-
           <ng-container matColumnDef="properties">
             <th mat-header-cell *matHeaderCellDef>Detalhes</th>
-            <td mat-cell *matCellDef="let e">{{ e.properties }}</td>
+            <td mat-cell *matCellDef="let e">{{ e.detalhe }}</td>
           </ng-container>
-
           <ng-container matColumnDef="userId">
             <th mat-header-cell *matHeaderCellDef>Usuário</th>
-            <td mat-cell *matCellDef="let e">{{ e.userId }}</td>
+            <td mat-cell *matCellDef="let e">{{ e.usuario || '—' }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
           <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
           <tr class="no-data-row" *matNoDataRow>
             <td class="no-data-cell" [attr.colspan]="displayedColumns.length">
-              Nenhum evento encontrado com os filtros atuais.
+              {{ carregandoFluxo ? 'Carregando…' : 'Nenhum evento encontrado com os filtros atuais.' }}
             </td>
           </tr>
         </table>
       </div>
-
-      <mat-paginator [pageSizeOptions]="[10, 20, 30]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+      @if (dataSource.data.length >= limite) {
+        <p class="vazio">Exibindo os {{ limite }} eventos mais recentes. Refine os filtros para ver outros.</p>
+      }
+      <mat-paginator [pageSizeOptions]="[10, 20, 50]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
 </div>

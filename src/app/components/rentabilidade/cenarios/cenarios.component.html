@@ -262,7 +262,14 @@
             <td mat-cell *matCellDef="let row">{{ row.createdBy }}</td>
           </ng-container>
 
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let row">
+            <button mat-icon-button matTooltip="Editar" *appHasPermission="'rentabilidade/cenarios:edit'" (click)="editarCenario(row); $event.stopPropagation()"><mat-icon>edit</mat-icon></button>
+            <button mat-icon-button matTooltip="Excluir" *appHasPermission="'rentabilidade/cenarios:delete'" (click)="excluirCenario(row); $event.stopPropagation()"><mat-icon>delete</mat-icon></button>
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
           <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="clickable-row"></tr>
         </table>
       </div>

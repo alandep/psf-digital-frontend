@@ -21,7 +21,8 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
-import { TradeFinanceMockService } from '../../../../services/tradeFinanceMockService';
+import { TradeFinanceHttpService, InstrumentoTf } from '../../../services/finance/trade-finance-http.service';
+import { InstrumentoTfDialogComponent } from '../dialogs/instrumento-tf-dialog.component';
 import { ExportService } from '../../../../services/exportService';
 import {
   TradeFinanceInstrument,
@@ -63,7 +64,7 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
 })
 export class TradeFinanceComponent implements OnInit, OnDestroy, AfterViewInit {
 
-  private tradeFinanceService = inject(TradeFinanceMockService);
+  private tradeFinanceService = inject(TradeFinanceHttpService);
   private exportService = inject(ExportService);
   private formBuilder = inject(FormBuilder);
   private snackBar = inject(MatSnackBar);
@@ -120,10 +121,18 @@ export class TradeFinanceComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private loadDropdownData(): void {
-    this.banks = this.tradeFinanceService.getBanks();
-    this.types = this.tradeFinanceService.getTypes();
-    this.statuses = this.tradeFinanceService.getStatuses();
-    this.currencies = this.tradeFinanceService.getCurrencies();
+    this.types = ['LC', 'COBRANCA_DOCUMENTARIA', 'GARANTIA_BANCARIA', 'SBLC', 'AVAL'];
+    this.statuses = ['EM_NEGOCIACAO', 'PENDENTE', 'ATIVA', 'VENCIDA', 'UTILIZADA', 'CANCELADA'];
+    this.tradeFinanceService.opcoes().subscribe({
+      next: (o) => {
+        this.banks = o.bancos;
+        this.currencies = o.moedas;
+      },
+      error: () => {
+        this.banks = [];
+        this.currencies = ['USD', 'EUR', 'BRL'];
+      }
+    });
   }
 
   private setupFilterListeners(): void {
@@ -138,35 +147,36 @@ export class TradeFinanceComponent implements OnInit, OnDestroy, AfterViewInit {
 
   loadInstruments(): void {
     this.isLoading = true;
-    this.tradeFinanceService.getInstruments()
+    this.tradeFinanceService.listar()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
           this.instruments = data;
-          this.dataSource.data = data;
+          this.kpis = TradeFinanceHttpService.kpis(data);
+          this.banks = [...new Set([...this.banks, ...data.map((d) => d.bank)])].sort();
+          this.applyFilters();
           this.isLoading = false;
         },
-        error: () => {
-          this.snackBar.open('Erro ao carregar instrumentos', 'Fechar', { duration: 3000 });
+        error: (e: Error) => {
+          this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
           this.isLoading = false;
         }
       });
   }
 
   loadKPIs(): void {
-    this.tradeFinanceService.getKPIs()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(kpis => this.kpis = kpis);
+    this.kpis = TradeFinanceHttpService.kpis(this.instruments);
   }
 
   applyFilters(): void {
-    const filters: TradeFinanceFilters = this.filterForm.value;
-    this.tradeFinanceService.getInstruments(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(data => {
-        this.instruments = data;
-        this.dataSource.data = data;
-      });
+    const f: TradeFinanceFilters = this.filterForm.value;
+    const q = (f.searchText ?? '').toLowerCase().trim();
+    this.dataSource.data = this.instruments.filter((i) =>
+      (!q || [i.instrumentNumber, i.bank, i.beneficiary, i.applicant, i.linkedContract].some((x) => (x ?? '').toLowerCase().includes(q))) &&
+      (!f.type || i.type === f.type) &&
+      (!f.status || i.status === f.status) &&
+      (!f.bank || i.bank === f.bank) &&
+      (!f.currency || i.currency === f.currency));
   }
 
   clearFilters(): void {
@@ -174,59 +184,48 @@ export class TradeFinanceComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   selectInstrument(instrument: TradeFinanceInstrument): void {
-    this.dialog.open(TradeFinanceDetailDialogComponent, {
-      data: { instrument },
-      width: '900px',
-      maxWidth: '92vw',
-      maxHeight: '90vh',
-      autoFocus: false,
-      panelClass: 'trade-finance-detail-dialog-panel'
+    this.tradeFinanceService.detalhe(instrument.id).subscribe({
+      next: (det) =>
+        this.dialog
+          .open(TradeFinanceDetailDialogComponent, {
+            data: { instrument: det },
+            width: '900px',
+            maxWidth: '92vw',
+            maxHeight: '90vh',
+            autoFocus: false,
+            panelClass: 'trade-finance-detail-dialog-panel'
+          })
+          .afterClosed()
+          .subscribe((acao?: { editar?: boolean; alterado?: boolean }) => {
+            if (acao?.editar) this.abrirInstrumento(det.type, det);
+            if (acao?.alterado || acao?.editar) this.loadInstruments();
+          }),
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
     });
+  }
+
+  private abrirInstrumento(tipo: InstrumentType, instrumento?: InstrumentoTf): void {
+    this.dialog
+      .open(InstrumentoTfDialogComponent, { width: '880px', maxWidth: '96vw', maxHeight: '92vh', data: { tipo, instrumento } })
+      .afterClosed()
+      .subscribe((r?: InstrumentoTf) => {
+        if (r) {
+          this.snackBar.open(instrumento ? 'Instrumento atualizado.' : `Instrumento ${r.instrumentNumber} registrado.`, 'OK', { duration: 3000 });
+          this.loadInstruments();
+        }
+      });
   }
 
   openNovaLCDialog(): void {
-    import('../dialogs/nova-lc-dialog.component').then(m => {
-      this.dialog.open(m.NovaLcDialogComponent, {
-        width: '700px',
-        panelClass: 'novo-usuario-panel'
-      }).afterClosed().subscribe(result => {
-        if (result) {
-          this.snackBar.open('Nova Carta de Crédito registrada com sucesso!', 'OK', { duration: 3000 });
-          this.loadInstruments();
-          this.loadKPIs();
-        }
-      });
-    });
+    this.abrirInstrumento('LC');
   }
 
   openNovaCobrancaDialog(): void {
-    import('../dialogs/nova-cobranca-dialog.component').then(m => {
-      this.dialog.open(m.NovaCobrancaDialogComponent, {
-        width: '700px',
-        panelClass: 'novo-usuario-panel'
-      }).afterClosed().subscribe(result => {
-        if (result) {
-          this.snackBar.open('Nova Cobrança Documentária registrada!', 'OK', { duration: 3000 });
-          this.loadInstruments();
-          this.loadKPIs();
-        }
-      });
-    });
+    this.abrirInstrumento('COBRANCA_DOCUMENTARIA');
   }
 
   openNovaGarantiaDialog(): void {
-    import('../dialogs/nova-garantia-dialog.component').then(m => {
-      this.dialog.open(m.NovaGarantiaDialogComponent, {
-        width: '700px',
-        panelClass: 'novo-usuario-panel'
-      }).afterClosed().subscribe(result => {
-        if (result) {
-          this.snackBar.open('Nova Garantia Bancária registrada!', 'OK', { duration: 3000 });
-          this.loadInstruments();
-          this.loadKPIs();
-        }
-      });
-    });
+    this.abrirInstrumento('GARANTIA_BANCARIA');
   }
 
   exportCSV(): void {

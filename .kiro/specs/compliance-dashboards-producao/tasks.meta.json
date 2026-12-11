@@ -1,0 +1,977 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "12. Checkpoint final - Ensure all tests pass": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473679937
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473694246
+      }
+    ],
+    "1.1 Criar V78 e V79 (tabela `regulamentacao` e produtos/NCM afetados)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473680560
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473700821
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473783545
+      }
+    ],
+    "1.2 Criar V80, V81 e V82 (histórico, anexos e insight de IA de Regulamentacao)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473680728
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473701034
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473783987
+      }
+    ],
+    "1.3 Criar V83 e V84 (evolução de `screening` e verificações)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473680808
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473701616
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473784264
+      }
+    ],
+    "1.5 Criar V85, V86, V87, V88 e V89 (listas, entradas, verificações e histórico de Sanções)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473680887
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473702451
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473784941
+      }
+    ],
+    "1.6 Criar V90 e V91 (layout, colunas, compartilhamento e Widget com métrica)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473680987
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473702867
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473785767
+      }
+    ],
+    "1.7 Definir os vocabulários únicos novos como enums Java": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681112
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473786506
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473848620
+      }
+    ],
+    "1.8 Criar `RegulamentacaoIndicadoresPort` e `SancoesIndicadoresPort` em `compliance.api`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681249
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473851224
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473934394
+      }
+    ],
+    "1.9 Criar `FinanceIndicadoresPort` em `finance.api`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681340
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473852287
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473934069
+      }
+    ],
+    "1.10 Estender a regra ArchUnit de `compliance` e criar a regra de `bi`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681430
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473939711
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796474000648
+      }
+    ],
+    "1.11 Adicionar `ComplianceInsightKind.REGULAMENTACAO` e `.SANCAO`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681523
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473852846
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473933714
+      }
+    ],
+    "1.13 Estender `scripts/check-no-mocks.mjs` para as cinco telas novas": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681616
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473853334
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473935216
+      }
+    ],
+    "2. Checkpoint - Fundações compartilhadas": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681719
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796474006754
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476720326
+      }
+    ],
+    "3.1 Implementar `MotorRegulatorio.calcularStatusEfetivo` e `calcularKpis`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681816
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476723399
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477021471
+      }
+    ],
+    "3.3 Implementar `MotorRegulatorio.calcularMotorImpacto`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473681915
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477028799
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477351710
+      }
+    ],
+    "3.5 Implementar `MotorRegulatorio.calcularMatrizPaisProduto`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682004
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477357725
+      }
+    ],
+    "3.7 Criar os DTOs de Regulamentacao em `camelCase` e reescrever `src/types/regulamentacoes.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682099
+      }
+    ],
+    "3.8 Backend: gerar o snapshot das chaves JSON dos DTOs de Regulamentacao": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682201
+      }
+    ],
+    "3.9 Frontend: checar as chaves do backend contra os tipos TS de Regulamentacao": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682297
+      }
+    ],
+    "3.11 Publicar `docs/regulamentacoes-contract.md`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682392
+      }
+    ],
+    "3.12 Implementar `RegulamentacoesBffController` e `RegulamentacaoApplicationService`: cadastro": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682569
+      }
+    ],
+    "3.13 Implementar a edição com concorrência otimista": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682659
+      }
+    ],
+    "3.14 Implementar `GET /bff/compliance/regulamentacoes` (lista, filtros e KPIs)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473682753
+      }
+    ],
+    "3.15 Implementar `GET /{id}` (detalhe) e o estado vazio da lista": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473683324
+      }
+    ],
+    "3.16 Implementar `GET /matriz` (Matriz_Pais_Produto)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473683546
+      }
+    ],
+    "3.17 Implementar `POST /{id}/analisar-impacto` e o impacto consolidado": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473683753
+      }
+    ],
+    "3.18 Ligar `ComplianceAiService` ao resumo de impacto": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684013
+      }
+    ],
+    "3.19 Implementar upload de PDF da Regulamentacao com sugestão de OCR": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684308
+      }
+    ],
+    "3.20 Implementar `GET /relatorio.pdf`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684533
+      }
+    ],
+    "3.21 Frontend: `regulamentacoes-http.service.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684619
+      }
+    ],
+    "3.22 Frontend: `regulamentacoes.component.ts` — trocar o serviço de dados": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684700
+      }
+    ],
+    "3.23 Frontend: diálogo de cadastro de Regulamentacao": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684783
+      }
+    ],
+    "3.24 Frontend: `regulamentacao-detail-dialog` — matriz, impacto e histórico": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684874
+      }
+    ],
+    "3.25 Frontend: remover `RegulamentacoesMockService` e confirmar ausência de mocks": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473684998
+      }
+    ],
+    "4. Checkpoint - Tela Regulamentações": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685108
+      }
+    ],
+    "5.1 Implementar `MotorScreening.calcularStatusEfetivo`, `calcularRisco` e `calcularSla`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685188
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476723996
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477021955
+      }
+    ],
+    "5.3 Implementar `MotorScreening.calcularKpis`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685268
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477029029
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477351927
+      }
+    ],
+    "5.5 Criar os DTOs de Screening em `camelCase` e reescrever `src/types/due-diligence.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685348
+      }
+    ],
+    "5.6 Backend: gerar o snapshot das chaves JSON dos DTOs de Screening": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685432
+      }
+    ],
+    "5.7 Frontend: checar as chaves do backend contra os tipos TS de Screening": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685519
+      }
+    ],
+    "5.8 Publicar `docs/due-diligence-contract.md`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685600
+      }
+    ],
+    "5.9 Implementar `GET /bff/compliance/screening` (lista, filtros, abas, KPIs)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685683
+      }
+    ],
+    "5.10 Implementar `POST /bff/compliance/screening` (Nova Screening)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685767
+      }
+    ],
+    "5.12 Implementar `POST /{id}/resolucao` (Resolução de Screening)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685843
+      }
+    ],
+    "5.13 Implementar upload de evidência de resolução": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473685928
+      }
+    ],
+    "5.14 Implementar `GET /relatorio.csv` de Due Diligence": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686017
+      }
+    ],
+    "5.16 Frontend: `due-diligence-http.service.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686103
+      }
+    ],
+    "5.17 Frontend: `due-diligence.component.ts` — trocar o serviço de dados": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686203
+      }
+    ],
+    "5.18 Frontend: `nova-screening-dialog.component.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686291
+      }
+    ],
+    "5.19 Frontend: `resolucao-dialog.component.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686394
+      }
+    ],
+    "5.20 Frontend: remover `DueDiligenceMockService` e confirmar ausência de mocks": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686525
+      }
+    ],
+    "6. Checkpoint - Tela Due Diligence": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686663
+      }
+    ],
+    "7.1 Implementar `MotorCorrespondencia.normalizar` e `similaridade`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473686822
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476724837
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477022671
+      }
+    ],
+    "7.3 Implementar `MotorCorrespondencia.verificar`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687010
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477029306
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477352198
+      }
+    ],
+    "7.5 Implementar `ImportadorSancoes` e `PrinterSancoes`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687173
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476726631
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477023417
+      }
+    ],
+    "7.7 Criar os DTOs de Sanções em `camelCase` e reescrever `src/types/sancoes.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687303
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477357930
+      }
+    ],
+    "7.8 Backend: gerar o snapshot das chaves JSON dos DTOs de Sanções": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687430
+      }
+    ],
+    "7.9 Frontend: checar as chaves do backend contra os tipos TS de Sanções": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687558
+      }
+    ],
+    "7.11 Publicar `docs/sancoes-contract.md`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687683
+      }
+    ],
+    "7.12 Implementar `SancoesBffController`: cadastro e importação de listas": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687805
+      }
+    ],
+    "7.13 Implementar a leitura de Fonte_Oficial_Configurada": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473687918
+      }
+    ],
+    "7.14 Implementar `GET /bff/compliance/sancoes` (KPIs, filtros, tabela)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688064
+      }
+    ],
+    "7.15 Implementar `POST /nova-verificacao` e `POST /{id}/reverificar`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688229
+      }
+    ],
+    "7.16 Implementar `GET /{id}` (Ver detalhes) e a decisão do analista": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688472
+      }
+    ],
+    "7.17 Ligar o risco do Screening ao resultado da decisão de Sanções": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688620
+      }
+    ],
+    "7.18 Implementar `SancoesIndicadoresPort`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688746
+      }
+    ],
+    "7.20 Ligar `ComplianceAiService` ao resumo de matches e implementar auto-refresh": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473688873
+      }
+    ],
+    "7.21 Implementar `GET /relatorio.csv` e `GET /relatorio.pdf` de Sanções": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689009
+      }
+    ],
+    "7.23 Frontend: `sancoes-http.service.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689141
+      }
+    ],
+    "7.24 Frontend: `sancoes.component.ts` — trocar o serviço de dados": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689270
+      }
+    ],
+    "7.25 Frontend: diálogo \"Nova Verificação\" com `Combo_Referencia` e `taxid`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689408
+      }
+    ],
+    "7.26 Frontend: remover `SancoesMockService` e confirmar ausência de mocks": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689548
+      }
+    ],
+    "8. Checkpoint - Tela Sanções": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689688
+      }
+    ],
+    "9.1 Implementar `MetricaCatalogService` (Catalogo_Metricas)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473689897
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796476727201
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477024205
+      }
+    ],
+    "9.2 Implementar `WidgetDataService.dados`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690044
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477030019
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477352973
+      }
+    ],
+    "9.4 Implementar o Widget do tipo `MAPA`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690171
+      },
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796477358488
+      }
+    ],
+    "9.5 Criar os DTOs de Dashboard/Widget em `camelCase` e criar `src/types/dashboards.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690342
+      }
+    ],
+    "9.6 Backend: gerar o snapshot das chaves JSON dos DTOs de Dashboard": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690515
+      }
+    ],
+    "9.7 Frontend: checar as chaves do backend contra os tipos TS de Dashboard": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690669
+      }
+    ],
+    "9.9 Publicar `docs/dashboards-contract.md`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690795
+      }
+    ],
+    "9.10 Implementar `GET /bff/bi/metricas`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473690920
+      }
+    ],
+    "9.11 Estender `DashboardBffController`: cadastro com Widgets e colunas": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691061
+      }
+    ],
+    "9.13 Implementar `GET /{id}/widgets/{widgetId}/dados`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691177
+      }
+    ],
+    "9.14 Implementar compartilhamento e concorrência otimista de Dashboard": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691292
+      }
+    ],
+    "9.15 Implementar `GET /bff/bi/dashboards` (Meus Dashboards): KPIs e lista": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691419
+      }
+    ],
+    "9.16 Implementar `DELETE /{id}` e `GET /relatorio.csv` de Meus Dashboards": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691547
+      }
+    ],
+    "9.18 Frontend: `dashboards-http.service.ts`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691665
+      }
+    ],
+    "9.19 Frontend: `dashboards-criar.component.ts` — construtor sobre dados reais": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691792
+      }
+    ],
+    "9.20 Frontend: configuração de Widget e templates": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473691937
+      }
+    ],
+    "9.21 Frontend: \"Visualizar\" e \"Salvar\" do construtor": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692076
+      }
+    ],
+    "9.22 Frontend: `meus-dashboards.component.ts` — trocar o serviço de dados": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692319
+      }
+    ],
+    "9.23 Frontend: diálogo \"Novo Dashboard\" e preview real": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692449
+      }
+    ],
+    "9.24 Frontend: remover `DashboardBuilderMockService` e confirmar ausência de mocks": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692560
+      }
+    ],
+    "10. Checkpoint - Dashboards": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692677
+      }
+    ],
+    "11.1 Ligar o dashboard principal aos indicadores novos": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692810
+      }
+    ],
+    "11.4 Frontend: aplicar o tipo `taxid` ao `InputMaskDirective`": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473692955
+      }
+    ],
+    "11.6 Backend: validar CPF/CNPJ/Tax ID no servidor": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693073
+      }
+    ],
+    "11.7 Frontend: aplicar `Campo_Mascarado`/`Campo_Data`/`Combo_Referencia` aos campos restantes": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693195
+      }
+    ],
+    "11.8 Confirmar reaproveitamento das propriedades de máscara/data/busca normalizada já existentes": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693326
+      }
+    ],
+    "11.9 Confirmar o uso somente leitura das integrações regulatórias": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693493
+      }
+    ],
+    "11.10 Registrar consultas externas e publicar eventos de auditoria sensíveis": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693629
+      }
+    ],
+    "11.11 Confirmar RBAC e nomes de tela alinhados": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693746
+      }
+    ],
+    "11.13 Frontend: limpeza final dos mocks e consistência de flags": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693868
+      }
+    ],
+    "11.14 Rodar `lint:mocks` no CI para as cinco telas": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473693991
+      }
+    ],
+    "11.15 Verificação final única (Docker): `mvn verify`, `ng build`, Karma": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796473694115
+      }
+    ],
+    "1. Fundações compartilhadas (vocabulários, portas, ArchUnit, catálogo)": [
+      {
+        "executionId": "80a66c33-3299-4bf3-bb39-4e0a855e87f5",
+        "chatSessionId": "sess_f558c36e-74bd-4875-873d-f5997c4ba229",
+        "timestamp": 1796474000869
+      }
+    ]
+  }
+}

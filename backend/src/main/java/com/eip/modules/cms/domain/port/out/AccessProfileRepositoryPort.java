@@ -18,4 +18,7 @@ public interface AccessProfileRepositoryPort {
     List<AccessProfile> listar(UUID org);
 
     void remover(UUID id, UUID org);
+
+    /** Membros ACTIVE/PENDING da organizacao por papel (em maiusculas). */
+    java.util.Map<String, Long> membrosPorPapel(UUID org);
 }

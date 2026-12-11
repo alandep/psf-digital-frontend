@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.eip.modules.export.adapter.out.persistence.NcmClassificationEntity;
 import com.eip.modules.export.adapter.out.persistence.NcmClassificationJpaRepository;
 import com.eip.modules.export.domain.port.in.NcmClassificationUseCase;
+import com.eip.modules.export.domain.port.out.NcmClassificationExclusaoPort;
 import com.eip.platform.error.BusinessRuleException;
 import com.eip.platform.error.ResourceNotFoundException;
 import com.eip.platform.tenant.OrganizationContextHolder;
@@ -22,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class NcmClassificationService implements NcmClassificationUseCase {
 
     private final NcmClassificationJpaRepository repo;
+    private final NcmClassificationExclusaoPort exclusao;
 
     private static UUID currentOrg() {
         return OrganizationContextHolder.current().organizationId().value();
@@ -60,6 +62,14 @@ public class NcmClassificationService implements NcmClassificationUseCase {
 
         NcmClassificationEntity saved = repo.save(e);
         return toView(saved);
+    }
+
+    @Override
+    @Transactional
+    public void excluir(UUID id) {
+        if (!exclusao.excluir(currentOrg(), id)) {
+            throw new ResourceNotFoundException("Classificacao NCM nao encontrada");
+        }
     }
 
     private static void apply(NcmClassificationEntity e, SalvarNcmClassificationCommand cmd) {

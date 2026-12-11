@@ -25,15 +25,22 @@ public class NcmClassificationBffController {
     private final NcmClassificationUseCase useCase;
 
     @GetMapping
-    @PreAuthorize("@rbac.can('exportacoes/gerenciar','view')")
+    @PreAuthorize("@rbac.can('produtos/ncm','view')")
     public List<NcmClassificationView> listar() {
         return useCase.listar();
     }
 
     @PostMapping
-    @PreAuthorize("@rbac.can('exportacoes/gerenciar','create')")
+    @PreAuthorize("@rbac.can('produtos/ncm','create')")
     public NcmClassificationView salvar(@Valid @RequestBody SalvarNcmClassificationRequest request,
                                         Principal principal) {
         return useCase.salvar(request.toCommand(principal != null ? principal.getName() : "sistema"));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @PreAuthorize("@rbac.can('produtos/ncm','delete')")
+    public void excluir(@org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+        useCase.excluir(id);
     }
 }

@@ -68,7 +68,12 @@ public final class BillingCommands {
     }
 
     public record DemoCommand(String nome, String email, String telefone, String empresa,
-            String cnpj, String mensagem, String origem) {
+            String cnpj, String mensagem, String origem, String utmSource, String utmCampaign) {
+
+        public DemoCommand(String nome, String email, String telefone, String empresa, String cnpj, String mensagem,
+                String origem) {
+            this(nome, email, telefone, empresa, cnpj, mensagem, origem, null, null);
+        }
     }
 
     /** Caller network info (IP = first X-Forwarded-For value, else remote address). */

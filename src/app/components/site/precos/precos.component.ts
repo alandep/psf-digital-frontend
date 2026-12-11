@@ -2,16 +2,15 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PublicBillingService } from '../../../services/public-billing/public-billing.service';
-import { ApiPlan, BillingIntervalCode, CouponValidation } from '../../../../types/billing-api';
+import { ApiPlan, BillingIntervalCode, CouponValidation, DemoOrigin } from '../../../../types/billing-api';
 import { PLAN_CATALOG, PLAN_FEATURES, PlanFeature } from '../../../../types/saas-billing';
 import { DemoDialogComponent } from '../demo-dialog/demo-dialog.component';
+import { PublicHeaderComponent } from '../../public/public-header/public-header.component';
+import { PublicFooterComponent } from '../../public/public-footer/public-footer.component';
 
 /** Plano da API combinado com os textos comerciais estáticos (bullets e CTA). */
 interface PlanView extends ApiPlan {
@@ -26,12 +25,11 @@ interface PlanView extends ApiPlan {
   imports: [
     CommonModule,
     RouterModule,
-    MatButtonModule,
-    MatButtonToggleModule,
     MatIconModule,
-    MatCardModule,
     MatDialogModule,
     MatProgressSpinnerModule,
+    PublicHeaderComponent,
+    PublicFooterComponent,
   ],
   templateUrl: './precos.component.html',
   styleUrls: ['./precos.component.scss'],
@@ -98,10 +96,22 @@ export class PrecosComponent implements OnInit {
   }
 
   openEnterpriseDemo(): void {
+    this.abrirDemo('PRECOS_ENTERPRISE');
+  }
+
+  /** "Não sabe qual plano escolher?": mesma solicitação de demonstração do site (origem SITE). */
+  openDemo(): void {
+    this.abrirDemo('SITE');
+  }
+
+  private abrirDemo(origem: DemoOrigin): void {
     this.dialog.open(DemoDialogComponent, {
-      width: '520px',
+      width: '640px',
       maxWidth: '95vw',
-      data: { origem: 'PRECOS_ENTERPRISE' },
+      panelClass: 'eip-dialog',
+      backdropClass: 'eip-backdrop',
+      autoFocus: 'first-tabbable',
+      data: { origem },
     });
   }
 

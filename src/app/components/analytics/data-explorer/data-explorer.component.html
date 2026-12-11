@@ -1,164 +1,137 @@
 <div class="data-explorer-container">
-  <!-- Header -->
+  @if (executando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
   <div class="page-header">
-    <h1>
-      <mat-icon>query_stats</mat-icon>
-      Data Explorer
-    </h1>
+    <h1><mat-icon>query_stats</mat-icon> Data Explorer</h1>
     <div class="header-actions">
-      <button *appHasPermission="'analytics/data-explorer:export'" mat-stroked-button (click)="exportResults()">
-        <mat-icon>download</mat-icon>
-        Exportar
+      <button *appHasPermission="'analytics/data-explorer:export'" mat-stroked-button [matMenuTriggerFor]="exp" [disabled]="!resultado()">
+        <mat-icon>download</mat-icon> Exportar
       </button>
+      <mat-menu #exp="matMenu">
+        <button mat-menu-item (click)="exportar('xlsx')"><mat-icon>table_view</mat-icon> Excel (.xlsx)</button>
+        <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> CSV</button>
+        <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
+      </mat-menu>
     </div>
   </div>
 
-  <!-- Saved Queries -->
+  <mat-card class="ia-card">
+    <div class="ia-row">
+      <mat-icon class="ia-icon">auto_awesome</mat-icon>
+      <mat-form-field appearance="outline" class="ia-field"><mat-label>Pergunte em linguagem natural (IA)</mat-label>
+        <input matInput [formControl]="pergunta" maxlength="500" placeholder="Ex.: top 10 destinos por valor exportado nos últimos 12 meses" (keyup.enter)="perguntar()"></mat-form-field>
+      <button mat-flat-button color="primary" [disabled]="executando()" (click)="perguntar()"><mat-icon>send</mat-icon> Consultar</button>
+    </div>
+    @if (plano(); as p) {
+      <p class="ia-msg"><mat-icon>{{ p.origem === 'IA' ? 'psychology' : 'rule' }}</mat-icon>{{ p.explicacao }}
+        <span class="origem">({{ p.origem === 'IA' ? 'interpretado pela IA' : 'planejador local' }})</span></p>
+      @for (a of p.avisos; track a) { <p class="ia-aviso">{{ a }}</p> }
+    }
+  </mat-card>
+
   <div class="saved-queries-section">
     <h3>Consultas Rápidas</h3>
     <div class="queries-grid">
-      <mat-card *ngFor="let query of savedQueries" class="query-card" (click)="loadSavedQuery(query)">
-        <div class="query-card-content">
-          <mat-icon>{{ query.icon }}</mat-icon>
-          <div class="query-info">
-            <h4>{{ query.name }}</h4>
-            <p>{{ query.description }}</p>
+      @for (r of rapidas(); track r.id) {
+        <mat-card class="query-card" [class.active]="rapidaAtiva() === r.id" (click)="usarRapida(r)">
+          <div class="query-card-content"><mat-icon>{{ r.icone }}</mat-icon>
+            <div class="query-info"><h4>{{ r.titulo }}</h4><p>{{ r.descricao }}</p></div></div>
+        </mat-card>
+      }
+      @for (s of salvas(); track s.id) {
+        <mat-card class="query-card" (click)="usarSalva(s)">
+          <div class="query-card-content"><mat-icon>bookmark</mat-icon>
+            <div class="query-info"><h4>{{ s.name }}</h4><p>Consulta salva</p></div>
+            <button mat-icon-button *appHasPermission="'analytics/data-explorer:delete'" matTooltip="Excluir" (click)="removerSalva(s); $event.stopPropagation()"><mat-icon>delete</mat-icon></button>
           </div>
-        </div>
-      </mat-card>
+        </mat-card>
+      }
     </div>
   </div>
 
-  <!-- Query Builder -->
   <mat-card class="query-builder-card">
-    <div class="builder-header">
-      <h3>Construtor de Consulta</h3>
-    </div>
-    <form [formGroup]="queryForm" class="builder-form">
-      <mat-form-field appearance="outline">
-        <mat-label>Dataset</mat-label>
-        <mat-select formControlName="dataset" (selectionChange)="onDatasetChange()">
-          <mat-option *ngFor="let ds of datasets" [value]="ds.type">{{ ds.name }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Agrupar por</mat-label>
-        <mat-select formControlName="groupBy">
-          <mat-option *ngFor="let dim of currentDimensions" [value]="dim">{{ dim }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Métrica</mat-label>
-        <mat-select formControlName="metric">
-          <mat-option value="COUNT">Contagem</mat-option>
-          <mat-option value="SUM">Soma</mat-option>
-          <mat-option value="AVG">Média</mat-option>
-          <mat-option value="MIN">Mínimo</mat-option>
-          <mat-option value="MAX">Máximo</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Campo Métrica</mat-label>
-        <mat-select formControlName="metricField">
-          <mat-option *ngFor="let m of currentMetrics" [value]="m">{{ m }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Filtro (opcional)</mat-label>
-        <mat-select formControlName="filterField">
-          <mat-option value="">Nenhum</mat-option>
-          <mat-option *ngFor="let f of currentFilters" [value]="f">{{ f }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" *ngIf="queryForm.get('filterField')?.value">
-        <mat-label>Valor do Filtro</mat-label>
-        <input matInput formControlName="filterValue" placeholder="Valor...">
-      </mat-form-field>
+    <div class="builder-header"><h3>Construtor de Consulta</h3></div>
+    <form [formGroup]="form" class="builder-form">
+      <mat-form-field appearance="outline"><mat-label>Dataset</mat-label>
+        <mat-select formControlName="dataset" required>@for (d of datasets(); track d.codigo) { <mat-option [value]="d.codigo">{{ d.rotulo }}</mat-option> }</mat-select></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Agrupar por</mat-label>
+        <mat-select formControlName="dimensao" required>@for (o of ds()?.dimensoes ?? []; track o.codigo) { <mat-option [value]="o.codigo">{{ o.rotulo }}</mat-option> }</mat-select></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Métrica</mat-label>
+        <mat-select formControlName="agregacao">@for (a of agregacoes; track a) { <mat-option [value]="a">{{ agLabel[a] }}</mat-option> }</mat-select></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Campo Métrica</mat-label>
+        <mat-select formControlName="campo" [required]="form.controls.agregacao.value !== 'CONTAGEM'">
+          @for (o of ds()?.campos ?? []; track o.codigo) { <mat-option [value]="o.codigo">{{ o.rotulo }}</mat-option> }</mat-select></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Filtro (opcional)</mat-label>
+        <mat-select formControlName="filtroDimensao"><mat-option [value]="''">Nenhum</mat-option>
+          @for (o of ds()?.dimensoes ?? []; track o.codigo) { <mat-option [value]="o.codigo">{{ o.rotulo }}</mat-option> }</mat-select></mat-form-field>
+      @if (form.controls.filtroDimensao.value) {
+        <mat-form-field appearance="outline"><mat-label>Valor do Filtro</mat-label>
+          <mat-select formControlName="filtroValor">@for (v of valoresFiltro(); track v) { <mat-option [value]="v">{{ v }}</mat-option> }</mat-select></mat-form-field>
+      }
+      <mat-form-field appearance="outline"><mat-label>{{ ds()?.campoData ?? 'Data' }} de</mat-label>
+        <input matInput [matDatepicker]="di" formControlName="dataInicio" placeholder="dd/mm/aaaa">
+        <mat-datepicker-toggle matIconSuffix [for]="di"></mat-datepicker-toggle><mat-datepicker #di></mat-datepicker></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>até</mat-label>
+        <input matInput [matDatepicker]="df" formControlName="dataFim" placeholder="dd/mm/aaaa" [min]="form.controls.dataInicio.value">
+        <mat-datepicker-toggle matIconSuffix [for]="df"></mat-datepicker-toggle><mat-datepicker #df></mat-datepicker></mat-form-field>
+      <mat-form-field appearance="outline"><mat-label>Limite</mat-label>
+        <input matInput type="number" min="1" max="200" formControlName="limite"></mat-form-field>
     </form>
     <div class="builder-actions">
-      <button mat-raised-button color="primary" (click)="executeQuery()" [disabled]="!queryForm.valid">
-        <mat-icon>play_arrow</mat-icon>
-        Executar Consulta
-      </button>
+      <button mat-stroked-button *appHasPermission="'analytics/data-explorer:create'" [disabled]="!resultado()" (click)="salvar()"><mat-icon>bookmark_add</mat-icon> Salvar consulta</button>
+      <button mat-raised-button color="primary" (click)="executar()" [disabled]="form.invalid || executando()"><mat-icon>play_arrow</mat-icon> Executar Consulta</button>
     </div>
   </mat-card>
 
-  <!-- Results -->
-  <div class="results-section" *ngIf="queryResults.length > 0">
-    <div class="results-header">
-      <h3>Resultados ({{ queryResults.length }} registros)</h3>
-      <div class="view-toggle">
-        <button mat-icon-button [class.active]="viewMode === 'TABLE'" (click)="setViewMode('TABLE')" matTooltip="Tabela">
-          <mat-icon>table_chart</mat-icon>
-        </button>
-        <button mat-icon-button [class.active]="viewMode === 'BAR_CHART'" (click)="setViewMode('BAR_CHART')" matTooltip="Gráfico">
-          <mat-icon>bar_chart</mat-icon>
-        </button>
-        <button mat-icon-button [class.active]="viewMode === 'KPI_CARDS'" (click)="setViewMode('KPI_CARDS')" matTooltip="KPI Cards">
-          <mat-icon>dashboard</mat-icon>
-        </button>
-      </div>
-    </div>
+  @if (erro(); as e) { <div class="no-results"><mat-icon>error_outline</mat-icon><p>{{ e }}</p></div> }
 
-    <!-- Table View -->
-    <mat-card class="results-table-card" *ngIf="viewMode === 'TABLE'">
-      <mat-card-content>
-        <table mat-table [dataSource]="resultsDataSource" matSort class="full-width-table">
-          <ng-container matColumnDef="label">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ queryForm.get('groupBy')?.value || 'Grupo' }}</th>
-            <td mat-cell *matCellDef="let row">{{ row.label }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="value">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Valor</th>
-            <td mat-cell *matCellDef="let row">{{ row.value | number:'1.0-0' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="percentage">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>%</th>
-            <td mat-cell *matCellDef="let row">{{ row.percentage }}%</td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="resultColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: resultColumns;"></tr>
-        </table>
-
-        <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]"
-                       [pageSize]="10"
-                       showFirstLastButtons>
-        </mat-paginator>
-      </mat-card-content>
-    </mat-card>
-
-    <!-- Bar Chart View -->
-    <div class="bar-chart-view" *ngIf="viewMode === 'BAR_CHART'">
-      <div *ngFor="let result of queryResults" class="chart-bar-row">
-        <span class="bar-label">{{ result.label }}</span>
-        <div class="bar-container">
-          <div class="bar-fill" [style.width.%]="getBarWidth(result.value)"></div>
+  @if (resultado(); as r) {
+    @if (r.itens.length > 0) {
+      <div class="results-section">
+        <div class="results-header">
+          <h3>Resultados ({{ r.itens.length }} registros)</h3>
+          <div class="view-toggle">
+            <button mat-icon-button [class.active]="visao() === 'TABELA'" (click)="visao.set('TABELA')" matTooltip="Tabela"><mat-icon>table_chart</mat-icon></button>
+            <button mat-icon-button [class.active]="visao() === 'BARRAS'" (click)="visao.set('BARRAS')" matTooltip="Gráfico"><mat-icon>bar_chart</mat-icon></button>
+            <button mat-icon-button [class.active]="visao() === 'CARDS'" (click)="visao.set('CARDS')" matTooltip="KPI Cards"><mat-icon>dashboard</mat-icon></button>
+          </div>
         </div>
-        <span class="bar-value">{{ result.value | number:'1.0-0' }}</span>
+        <p class="descricao">{{ r.descricao }}@if (r.total !== null) { · Total: <strong>{{ r.total | number:'1.0-2' }}</strong> }</p>
+        @switch (visao()) {
+          @case ('TABELA') {
+            <mat-card class="results-table-card"><mat-card-content>
+              <table mat-table [dataSource]="r.itens" class="full-width-table">
+                <ng-container matColumnDef="rotulo"><th mat-header-cell *matHeaderCellDef>{{ rotuloDimensao() }}</th>
+                  <td mat-cell *matCellDef="let i">{{ i.rotulo }}</td></ng-container>
+                <ng-container matColumnDef="valor"><th mat-header-cell *matHeaderCellDef>Valor</th>
+                  <td mat-cell *matCellDef="let i">{{ i.valor | number:'1.0-2' }}</td></ng-container>
+                <ng-container matColumnDef="percentual"><th mat-header-cell *matHeaderCellDef>%</th>
+                  <td mat-cell *matCellDef="let i">{{ i.percentual !== null ? (i.percentual | number:'1.0-1') + '%' : '—' }}</td></ng-container>
+                <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+                <tr mat-row *matRowDef="let i; columns: colunas;"></tr>
+              </table>
+            </mat-card-content></mat-card>
+          }
+          @case ('BARRAS') {
+            <div class="bar-chart-view">
+              @for (i of r.itens; track i.rotulo) {
+                <div class="chart-bar-row"><span class="bar-label" [matTooltip]="i.rotulo">{{ i.rotulo }}</span>
+                  <div class="bar-container"><div class="bar-fill" [style.width.%]="largura(i.valor)"></div></div>
+                  <span class="bar-value">{{ i.valor | number:'1.0-0' }}</span></div>
+              }
+            </div>
+          }
+          @default {
+            <div class="kpi-view">
+              @for (i of r.itens; track i.rotulo) {
+                <div class="kpi-result-card"><div class="kpi-label">{{ i.rotulo }}</div><div class="kpi-value">{{ i.valor | number:'1.0-0' }}</div>
+                  @if (i.percentual !== null) { <div class="kpi-percentage">{{ i.percentual | number:'1.0-0' }}%</div> }</div>
+              }
+            </div>
+          }
+        }
       </div>
-    </div>
-
-    <!-- KPI Cards View -->
-    <div class="kpi-view" *ngIf="viewMode === 'KPI_CARDS'">
-      <div *ngFor="let result of queryResults" class="kpi-result-card">
-        <div class="kpi-label">{{ result.label }}</div>
-        <div class="kpi-value">{{ result.value | number:'1.0-0' }}</div>
-        <div class="kpi-percentage">{{ result.percentage }}%</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- No Results -->
-  <div class="no-results" *ngIf="queryResults.length === 0 && hasExecuted">
-    <mat-icon>search_off</mat-icon>
-    <p>Nenhum resultado encontrado. Tente ajustar os parâmetros da consulta.</p>
-  </div>
+    } @else {
+      <div class="no-results"><mat-icon>search_off</mat-icon><p>Nenhum resultado encontrado. Tente ajustar os parâmetros da consulta.</p></div>
+    }
+  }
 </div>

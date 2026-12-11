@@ -120,3 +120,12 @@ $grey: #9e9e9e;
   .page-header .header-main { flex-direction: column; align-items: flex-start; gap: 16px; }
   .filters-card .filters-form .filter-row { grid-template-columns: 1fr; }
 }
+
+// ===== Integração real (/bff/clientes/contatos) =====
+.page-header .header-main .header-actions { display: flex; gap: 8px; align-items: center; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px; color: #666; flex-wrap: wrap;
+  &.estado-erro { color: #c62828; } }
+.principal { font-size: 16px; width: 16px; height: 16px; color: #f9a825; vertical-align: middle; margin-left: 4px; }
+.sub { font-size: 11px; color: #888; }
+.acoes { white-space: nowrap; text-align: right; }
+.customer-link { cursor: pointer; text-decoration: none; &:hover { text-decoration: underline; } }

@@ -18,7 +18,7 @@ class AccessPolicyRulesTest {
     private static AccessSnapshot snap(String role, boolean superAdmin, LicenseMode mode,
             Map<String, Boolean> modules) {
         return new AccessSnapshot(UUID.randomUUID(), UUID.randomUUID(), "N", "n@x.com", role,
-                superAdmin, mode, null, modules, Map.of());
+                superAdmin, mode, null, modules, Map.of(), null, null);
     }
 
     private static AccessSnapshot snap(String role, LicenseMode mode) {

@@ -1,0 +1,151 @@
+<div class="dialog-header">
+  <div class="header-content">
+    <mat-icon class="header-icon">policy</mat-icon>
+    <div>
+      <h2>{{ editando ? 'Editar Regulamentação' : 'Nova Regulamentação' }}</h2>
+      <p>{{ editando ? 'Alterações ficam registradas no histórico' : 'Cadastro de norma com fonte e vigência' }}</p>
+    </div>
+  </div>
+  <button mat-icon-button type="button" (click)="fechar()" class="close-btn" aria-label="Fechar">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+@if (salvando() || carregando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
+<mat-dialog-content>
+  @if (!editando) {
+    <app-preencher-com-ia [enviar]="enviarOcr" [rotulos]="rotulos" [disabled]="carregando()"
+      descricao="Envie o PDF ou a imagem da norma. A IA lê o documento e sugere os campos; o arquivo fica anexado."
+      (aplicado)="aplicarIa($event)"></app-preencher-com-ia>
+  }
+  @if (avisoIa(); as a) { <div class="form-info"><mat-icon>auto_awesome</mat-icon><span>{{ a }}</span></div> }
+  @if (anexo(); as an) { <div class="form-info"><mat-icon>attach_file</mat-icon><span>Anexo: {{ an.nome }}</span></div> }
+  @if (erro(); as msg) {
+    <div class="form-error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <div>
+        <span>{{ msg }}</span>
+        @if (errosCampos().length > 0) { <ul>@for (m of errosCampos(); track m) { <li>{{ m }}</li> }</ul> }
+      </div>
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="salvar()" class="form-grid">
+    <mat-form-field appearance="outline">
+      <mat-label>Número oficial</mat-label>
+      <input matInput formControlName="officialNumber" required autocomplete="off" placeholder="Ex.: Portaria MAPA 123/2026">
+      <mat-error>{{ mensagemServidor('officialNumber') ?? 'Informe o número oficial.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Título</mat-label>
+      <input matInput formControlName="title" required autocomplete="off">
+      <mat-error>{{ mensagemServidor('title') ?? 'Informe o título.' }}</mat-error>
+    </mat-form-field>
+
+    <app-ref-autocomplete label="País" formControlName="country" [required]="true" [options]="paises()"
+      [loading]="carregando()" placeholder="Buscar país..."></app-ref-autocomplete>
+    <app-ref-autocomplete label="Órgão regulador" formControlName="regulatoryBodyId" [required]="true"
+      [options]="orgaos()" [loading]="carregando()" placeholder="Buscar órgão (sigla ou nome)..."></app-ref-autocomplete>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Categoria</mat-label>
+      <mat-select formControlName="category" required>
+        @for (o of opcoes().categorias; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }
+      </mat-select>
+      <mat-error>{{ mensagemServidor('category') ?? 'Informe a categoria.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Tipo</mat-label>
+      <mat-select formControlName="regulationType" required>
+        @for (o of opcoes().tipos; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }
+      </mat-select>
+      <mat-error>{{ mensagemServidor('regulationType') ?? 'Informe o tipo.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Status</mat-label>
+      <mat-select formControlName="status" required>
+        @for (o of opcoes().status; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Criticidade</mat-label>
+      <mat-select formControlName="criticality" required>
+        @for (o of opcoes().criticidades; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Data de publicação</mat-label>
+      <input matInput [matDatepicker]="dpPub" formControlName="publicationDate" placeholder="dd/mm/aaaa">
+      <mat-datepicker-toggle matIconSuffix [for]="dpPub"></mat-datepicker-toggle>
+      <mat-datepicker #dpPub></mat-datepicker>
+      <mat-error>Data inválida.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Início da vigência</mat-label>
+      <input matInput [matDatepicker]="dpIni" formControlName="effectiveStartDate" required placeholder="dd/mm/aaaa">
+      <mat-datepicker-toggle matIconSuffix [for]="dpIni"></mat-datepicker-toggle>
+      <mat-datepicker #dpIni></mat-datepicker>
+      <mat-error>{{ mensagemServidor('effectiveStartDate') ?? 'Informe uma data válida.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Fim da vigência</mat-label>
+      <input matInput [matDatepicker]="dpFim" formControlName="effectiveEndDate" placeholder="dd/mm/aaaa"
+        [min]="form.controls.effectiveStartDate.value">
+      <mat-datepicker-toggle matIconSuffix [for]="dpFim"></mat-datepicker-toggle>
+      <mat-datepicker #dpFim></mat-datepicker>
+      <mat-hint>Vazio = sem data de fim</mat-hint>
+      <mat-error>{{ mensagemServidor('effectiveEndDate') ?? 'O fim deve ser igual ou posterior ao início.' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Fonte oficial</mat-label>
+      <input matInput formControlName="officialSource" required placeholder="Ex.: Diário Oficial da União">
+      <mat-error>Informe a fonte oficial.</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="span-2">
+      <mat-label>URL oficial</mat-label>
+      <input matInput type="url" formControlName="officialUrl" required placeholder="https://">
+      <mat-error>{{ mensagemServidor('officialUrl') ?? 'Informe uma URL http ou https válida.' }}</mat-error>
+    </mat-form-field>
+
+    <div class="span-2 multi">
+      <app-ref-autocomplete label="Produtos afetados" formControlName="produtoBusca" [options]="produtos()"
+        [loading]="carregando()" placeholder="Buscar produto para adicionar..."></app-ref-autocomplete>
+      <mat-chip-set aria-label="Produtos afetados">
+        @for (p of produtosSelecionados(); track p) {
+          <mat-chip (removed)="removerProduto(p)">{{ nomeProduto(p) }}<button matChipRemove aria-label="Remover"><mat-icon>cancel</mat-icon></button></mat-chip>
+        }
+      </mat-chip-set>
+    </div>
+    <div class="span-2 multi">
+      <div class="ncm-row">
+        <mat-form-field appearance="outline">
+          <mat-label>NCM afetado (prefixo)</mat-label>
+          <input matInput appMask="ncm" formControlName="ncmEntrada" placeholder="0000.00.00" (keydown.enter)="$event.preventDefault(); adicionarNcm()">
+          <mat-error>NCM deve ter de 2 a 8 dígitos.</mat-error>
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="adicionarNcm()"><mat-icon>add</mat-icon> Adicionar</button>
+        <button mat-button type="button" [disabled]="produtosSelecionados().length === 0" (click)="adicionarNcmDosProdutos()">
+          <mat-icon>playlist_add</mat-icon> NCM dos produtos
+        </button>
+      </div>
+      <mat-chip-set aria-label="NCM afetados">
+        @for (n of ncms(); track n) {
+          <mat-chip (removed)="removerNcm(n)">{{ formatarNcm(n) }}<button matChipRemove aria-label="Remover"><mat-icon>cancel</mat-icon></button></mat-chip>
+        }
+      </mat-chip-set>
+    </div>
+
+    <mat-form-field appearance="outline" class="span-2">
+      <mat-label>Descrição</mat-label>
+      <textarea matInput formControlName="description" rows="3"></textarea>
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="fechar()">Cancelar</button>
+  <button mat-flat-button color="primary" type="button" [disabled]="salvando() || carregando()" (click)="salvar()">
+    <mat-icon>save</mat-icon> {{ editando ? 'Salvar alterações' : 'Cadastrar' }}
+  </button>
+</mat-dialog-actions>

@@ -162,7 +162,7 @@
             <mat-icon class="section-icon">dashboard</mat-icon>
             Dashboard Executivo - Exportações
           </h2>
-          <p class="section-subtitle">Visão 360° das operações com automação IA</p>
+          <p class="section-subtitle">Indicadores calculados a partir das exportações, embarques e documentos do Tenant</p>
         </div>
         
         <!-- Métricas principais -->
@@ -183,7 +183,7 @@
             </mat-card-content>
           </mat-card>
 
-          <!-- Automação IA -->
+          <!-- Criadas com IA (rascunho por linguagem natural ou OCR confirmados) -->
           <mat-card class="metric-card ai-automation">
             <mat-card-content>
               <div class="metric-header">
@@ -191,21 +191,18 @@
                   <mat-icon class="metric-icon">psychology</mat-icon>
                 </div>
                 <div class="metric-info">
-                  <div class="metric-label">Automação IA</div>
+                  <div class="metric-label">Criadas com IA</div>
                   <div class="metric-value">{{ dashboardData.aiAutomationRate }}%</div>
+                  <div class="metric-secondary">por comando ou OCR, revisadas por pessoa</div>
                 </div>
               </div>
               <div class="metric-progress">
-                <mat-progress-bar 
-                  mode="determinate" 
-                  [value]="dashboardData.aiAutomationRate"
-                  color="accent">
-                </mat-progress-bar>
+                <mat-progress-bar mode="determinate" [value]="dashboardData.aiAutomationRate" color="accent"></mat-progress-bar>
               </div>
             </mat-card-content>
           </mat-card>
 
-          <!-- Compliance Score -->
+          <!-- Conformidade documental (sem pendência bloqueante) -->
           <mat-card class="metric-card compliance">
             <mat-card-content>
               <div class="metric-header">
@@ -213,38 +210,36 @@
                   <mat-icon class="metric-icon">verified_user</mat-icon>
                 </div>
                 <div class="metric-info">
-                  <div class="metric-label">Compliance Score</div>
-                  <div class="metric-value">{{ dashboardData.complianceScore }}%</div>
+                  <div class="metric-label">Conformidade Documental</div>
+                  <div class="metric-value">{{ dashboardData.complianceScore === null ? '—' : dashboardData.complianceScore + '%' }}</div>
+                  <div class="metric-secondary">
+                    {{ dashboardData.exportacoesAtivas }} confirmada(s)/embarcada(s) · DU-E registrada:
+                    {{ dashboardData.dueRegistradaRate === null ? '—' : dashboardData.dueRegistradaRate + '%' }}
+                  </div>
                 </div>
               </div>
               <div class="metric-progress">
-                <mat-progress-bar 
-                  mode="determinate" 
-                  [value]="dashboardData.complianceScore"
-                  [color]="dashboardData.complianceScore >= 90 ? 'primary' : 'warn'">
-                </mat-progress-bar>
+                <mat-progress-bar mode="determinate" [value]="dashboardData.complianceScore ?? 0"
+                  [color]="(dashboardData.complianceScore ?? 0) >= 90 ? 'primary' : 'warn'"></mat-progress-bar>
               </div>
             </mat-card-content>
           </mat-card>
 
-          <!-- Siscomex Integration -->
+          <!-- Siscomex: último teste de conexão do Tenant (somente leitura) -->
           <mat-card class="metric-card siscomex">
             <mat-card-content>
               <div class="metric-header">
                 <div class="metric-icon-wrapper">
-                  <mat-icon class="metric-icon">cloud_sync</mat-icon>
+                  <mat-icon class="metric-icon">{{ dashboardData.siscomex?.ok ? 'cloud_done' : 'cloud_off' }}</mat-icon>
                 </div>
                 <div class="metric-info">
-                  <div class="metric-label">Siscomex Health</div>
-                  <div class="metric-value">{{ dashboardData.siscomexIntegrationHealth }}%</div>
+                  <div class="metric-label">Integração Siscomex</div>
+                  <div class="metric-value">{{ dashboardData.siscomex?.rotulo || 'Não testado' }}</div>
+                  <div class="metric-secondary" *ngIf="dashboardData.siscomex as s">
+                    Teste em {{ formatDateTime(s.testadoEm || undefined) }}<span *ngIf="s.latenciaMs !== null"> · {{ s.latenciaMs }} ms</span>
+                  </div>
+                  <div class="metric-secondary" *ngIf="!dashboardData.siscomex">Teste a conexão em Integrações</div>
                 </div>
-              </div>
-              <div class="metric-progress">
-                <mat-progress-bar 
-                  mode="determinate" 
-                  [value]="dashboardData.siscomexIntegrationHealth"
-                  color="primary">
-                </mat-progress-bar>
               </div>
             </mat-card-content>
           </mat-card>
@@ -258,7 +253,7 @@
             </div>
             <div class="status-info">
               <div class="status-value">{{ dashboardData.exportacoesPendentes }}</div>
-              <div class="status-label">Pendentes</div>
+              <div class="status-label">Rascunhos</div>
             </div>
           </div>
           
@@ -268,7 +263,7 @@
             </div>
             <div class="status-info">
               <div class="status-value">{{ dashboardData.exportacoesAprovadas }}</div>
-              <div class="status-label">Aprovadas</div>
+              <div class="status-label">Confirmadas</div>
             </div>
           </div>
           
@@ -278,7 +273,7 @@
             </div>
             <div class="status-info">
               <div class="status-value">{{ dashboardData.exportacoesEmAndamento }}</div>
-              <div class="status-label">Em Andamento</div>
+              <div class="status-label">Embarcadas</div>
             </div>
           </div>
           
@@ -288,7 +283,7 @@
             </div>
             <div class="status-info">
               <div class="status-value">{{ dashboardData.exportacoesCompletas }}</div>
-              <div class="status-label">Completas</div>
+              <div class="status-label">Entregues</div>
             </div>
           </div>
           
@@ -298,7 +293,7 @@
             </div>
             <div class="status-info">
               <div class="status-value">{{ dashboardData.exportacoesBloqueadas }}</div>
-              <div class="status-label">Bloqueadas</div>
+              <div class="status-label">Canceladas</div>
             </div>
           </div>
         </div>
@@ -547,7 +542,7 @@
 
                 <!-- Coluna Scores IA -->
                 <ng-container matColumnDef="ai_scores">
-                  <th mat-header-cell *matHeaderCellDef>IA Scores</th>
+                  <th mat-header-cell *matHeaderCellDef matTooltip="Completude documental e risco calculados pelas pendências">Completude / Risco</th>
                   <td mat-cell *matCellDef="let exp">
                     <div class="ai-scores-info">
                       <div class="confidence-score">
@@ -602,7 +597,7 @@
                         <mat-icon [class]="getSiscomexStatusClass(exp.siscomex_status)">
                           {{ getSiscomexStatusIcon(exp.siscomex_status) }}
                         </mat-icon>
-                        <span>{{ exp.siscomex_status || 'Not Sent' }}</span>
+                        <span>{{ exp.due_status ? ('DU-E ' + exp.due_status) : 'DU-E não registrada' }}</span>
                       </div>
                       <div class="due-number" *ngIf="exp.due_number">
                         DU-E: {{ exp.due_number }}
@@ -639,20 +634,19 @@
 
                       <mat-menu #actionsMenu="matMenu">
                         <!-- Documentação -->
-                        <button mat-menu-item (click)="generateDocuments(exp)">
+                        <button mat-menu-item (click)="abrirDocumentos('invoice')">
                           <mat-icon>description</mat-icon>
-                          <span>Gerar Documentos</span>
+                          <span>Emitir Commercial Invoice</span>
                         </button>
                         
-                        <button mat-menu-item (click)="sendToSiscomex(exp)" 
-                                [disabled]="exp.siscomex_status === 'Approved'">
-                          <mat-icon>cloud_upload</mat-icon>
-                          <span>Enviar para Siscomex</span>
+                        <button mat-menu-item (click)="abrirDocumentos('due')">
+                          <mat-icon>assignment</mat-icon>
+                          <span>Registrar DU-E</span>
                         </button>
 
                         <button mat-menu-item (click)="validateExportacao(exp)">
                           <mat-icon>fact_check</mat-icon>
-                          <span>Validar IA</span>
+                          <span>Ver pendências</span>
                         </button>
 
                         <!-- Confirmar exportação (RASCUNHO → CONFIRMADA): habilitada só para Draft -->

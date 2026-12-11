@@ -1,53 +1,60 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { BehaviorSubject, Observable, catchError, map, of, tap } from 'rxjs';
+import { environment } from '../environments/environment';
+
+/** Perfil do usuário autenticado (GET/PUT /bff/conta/perfil). */
+export interface ContaPerfil {
+  nome: string; email: string; telefone: string | null; cargo: string | null; departamento: string | null; empresa: string | null;
+  perfilAcesso: string | null; tema: 'LIGHT' | 'DARK'; mfaAtivo: boolean; ultimoLogin: string | null; criadoEm: string | null; temFoto: boolean;
+}
 
 /**
- * UserAvatarService (mock, localStorage-backed)
- *
- * Stores the logged-in user's avatar as a base64 data URL under the
- * localStorage key 'eip_user_avatar'. Consumers subscribe to `avatar$`.
- * A real upload service can later replace this implementation without
- * changing consumers.
+ * Foto e tema do usuário, persistidos no backend (foto no Cloud Storage, servida por URL assinada via
+ * GET /bff/conta/foto). `avatar$` emite a URL da foto ou null; o cabeçalho e o Meu Perfil assinam o mesmo fluxo.
  */
 @Injectable({ providedIn: 'root' })
 export class UserAvatarService {
-  private static readonly STORAGE_KEY = 'eip_user_avatar';
+  private readonly http = inject(HttpClient);
+  private readonly api = `${environment.bffBaseUrl}/bff/conta`;
+  private readonly subject = new BehaviorSubject<string | null>(null);
+  readonly avatar$ = this.subject.asObservable();
+  private carregado = false;
 
-  private readonly subject = new BehaviorSubject<string | null>(this.readInitial());
-
-  /** Emits the current avatar data URL (or null when none is set). */
-  readonly avatar$: Observable<string | null> = this.subject.asObservable();
-
-  /** Current avatar value without subscribing. */
-  get currentAvatar(): string | null {
-    return this.subject.value;
+  constructor() {
+    this.carregar().subscribe();
   }
 
-  /** Persist a new avatar data URL and notify subscribers. */
-  setAvatar(dataUrl: string): void {
-    try {
-      localStorage.setItem(UserAvatarService.STORAGE_KEY, dataUrl);
-    } catch {
-      // Ignore quota/SSR errors; keep in-memory value in sync.
-    }
-    this.subject.next(dataUrl);
+  /** Carrega o perfil (uma vez por sessão do app) e aplica foto e tema. */
+  carregar(forcar = false): Observable<ContaPerfil | null> {
+    if (this.carregado && !forcar) { return of(null); }
+    return this.http.get<ContaPerfil>(`${this.api}/perfil`).pipe(
+      tap((p) => { this.carregado = true; this.aplicar(p); }),
+      catchError(() => of(null)));
   }
 
-  /** Remove the stored avatar and notify subscribers. */
-  clearAvatar(): void {
-    try {
-      localStorage.removeItem(UserAvatarService.STORAGE_KEY);
-    } catch {
-      // Ignore quota/SSR errors.
-    }
-    this.subject.next(null);
+  aplicar(p: ContaPerfil): void {
+    this.subject.next(p.temFoto ? `${this.api}/foto?v=${Date.now()}` : null);
+    UserAvatarService.aplicarTema(p.tema === 'DARK');
   }
 
-  private readInitial(): string | null {
-    try {
-      return localStorage.getItem(UserAvatarService.STORAGE_KEY);
-    } catch {
-      return null;
-    }
+  enviarFoto(file: File): Observable<ContaPerfil> {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    return this.http.post<ContaPerfil>(`${this.api}/foto`, fd).pipe(tap((p) => this.aplicar(p)));
+  }
+
+  removerFoto(): Observable<ContaPerfil> {
+    return this.http.delete<ContaPerfil>(`${this.api}/foto`).pipe(tap((p) => this.aplicar(p)));
+  }
+
+  /** Compatibilidade: limpa a foto exibida (logout). */
+  clearAvatar(): void { this.subject.next(null); this.carregado = false; }
+
+  getAvatar(): Observable<string | null> { return this.avatar$.pipe(map((v) => v)); }
+
+  static aplicarTema(escuro: boolean): void {
+    try { localStorage.setItem('eip-dark-mode', String(escuro)); } catch { /* storage indisponível */ }
+    document.body.classList.toggle('dark-mode', escuro);
   }
 }

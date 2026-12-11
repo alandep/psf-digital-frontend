@@ -26,7 +26,8 @@ public interface ConsultarReferenciasUseCase {
     List<RefOptionView> orgaosReguladores();
 
     /** Opcao de combo ({@code value} = id do orgao, {@code nome}, {@code codigo} = sigla). */
-    record RefOptionView(String value, String nome, String codigo) {}
+    /** {@code pais}: ISO alpha-2 do orgao, quando houver (filtro por pais no frontend). */
+    record RefOptionView(String value, String nome, String codigo, String pais) {}
 
     /** Porto. {@code origem}: REFERENCIA ou EMPRESA. */
     record PortoView(String codigo, String nome, String pais, String modal, String origem) {}

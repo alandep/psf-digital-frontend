@@ -9,7 +9,6 @@ import { provideNativeDateAdapter, MAT_DATE_LOCALE } from '@angular/material/cor
 import { routes } from './app.routes';
 import { BffService } from './services/bff.service';
 import { NotificationService } from './services/notification.service';
-import { NCMClassificationMockService } from '../services/ncm-classification-mock.service';
 import { exportacaoServiceProvider } from './services/exportacao/exportacao-service.token';
 import { importadorServiceProvider } from './services/importador/importador-service.token';
 import { produtoServiceProvider } from './services/produto/produto-service.token';
@@ -20,7 +19,6 @@ import { authFlowServiceProvider } from './services/auth-flow/auth-flow.token';
 import { subscriptionServiceProvider } from './services/subscription/subscription-service.token';
 import { documentsServiceProvider } from './services/documents/documents-service.token';
 import { logisticsServiceProvider } from './services/logistics/logistics-service.token';
-import { crmServiceProvider } from './services/crm/crm-service.token';
 import { aiServiceProvider } from './services/ai/ai-service.token';
 import { aiOperationsServiceProvider } from './services/ai/ai-operations-service.token';
 import { dashboardServiceProvider } from './services/dashboard/dashboard-service.token';
@@ -54,7 +52,6 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     BffService,
     NotificationService,
-    NCMClassificationMockService,
     exportacaoServiceProvider,
     importadorServiceProvider,
     produtoServiceProvider,
@@ -65,7 +62,6 @@ export const appConfig: ApplicationConfig = {
     subscriptionServiceProvider,
     documentsServiceProvider,
     logisticsServiceProvider,
-    crmServiceProvider,
     aiServiceProvider,
     aiOperationsServiceProvider,
     dashboardServiceProvider,

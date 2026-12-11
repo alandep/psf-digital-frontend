@@ -1,208 +1,201 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-
-import { MatDialogModule, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
-import { Screening } from '../../../../types/due-diligence';
+import { DueDiligenceHttpService, mensagemErroCompliance } from '../../../services/compliance/due-diligence-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
+import {
+  RISCO_LABEL, Resolucao, STATUS_SCREENING_LABEL, ScreeningDetalhe, TIPO_SCREENING_LABEL,
+} from '../../../../types/due-diligence';
 
-export interface ResolucaoDialogData {
-  screening: Screening;
-}
-
+/** Detalhe + Resolução de Screening (Requisito 9): resumo, verificações, matches, histórico, evidências e decisão. */
 @Component({
   selector: 'app-resolucao-dialog',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatDialogModule,
-    MatButtonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatButtonToggleModule, MatFormFieldModule,
+    MatIconModule, MatInputModule, MatProgressBarModule, RefAutocompleteComponent],
   template: `
-    <div class="dialog-header">
-      <div class="header-content">
-        <mat-icon class="header-icon">gavel</mat-icon>
-        <div>
-          <h2>Resolução de Screening</h2>
-          <p>{{ data.screening.entityName }} - {{ data.screening.screeningType }}</p>
+    <h2 mat-dialog-title><mat-icon>gavel</mat-icon> {{ podeResolver() ? 'Resolução de Screening' : 'Screening' }}</h2>
+    @if (carregando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+    <mat-dialog-content>
+      @if (erro(); as e) { <div class="form-error" role="alert"><mat-icon>error_outline</mat-icon>{{ e }}</div> }
+      @if (detalhe(); as d) {
+        @let s = d.screening;
+        <div class="resumo">
+          <div><b>{{ s.entityName }}</b> · {{ s.entityCountryName ?? s.entityCountry }} · {{ s.document }}</div>
+          <div class="pills">
+            <span class="pill">{{ s.tipoScreening ? tipoLabel[s.tipoScreening] : '—' }}</span>
+            <span class="pill">{{ statusLabel[s.status] }}</span>
+            <span class="pill">Risco {{ s.riskLevel ? riscoLabel[s.riskLevel] : '—' }}</span>
+            <span class="pill">SLA {{ s.prazoSla ? (s.prazoSla | date: 'dd/MM/yyyy') : '—' }}</span>
+          </div>
         </div>
-      </div>
-      <button mat-icon-button (click)="close()" class="close-btn">
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-
-    <div class="dialog-body">
-      <div class="screening-summary">
-        <div class="summary-row">
-          <span class="label">Entidade:</span>
-          <span class="value">{{ data.screening.entityName }}</span>
-        </div>
-        <div class="summary-row">
-          <span class="label">País:</span>
-          <span class="value">{{ data.screening.country }}</span>
-        </div>
-        <div class="summary-row">
-          <span class="label">Tipo:</span>
-          <span class="value">{{ data.screening.screeningType }}</span>
-        </div>
-        <div class="summary-row" *ngIf="data.screening.matchedWatchlists.length > 0">
-          <span class="label">Watchlists:</span>
-          <span class="value watchlist">{{ data.screening.matchedWatchlists.join(', ') }}</span>
-        </div>
-      </div>
-
-      <form [formGroup]="form">
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Ação</mat-label>
-          <mat-select formControlName="resolution">
-            <mat-option value="APPROVE">Aprovar</mat-option>
-            <mat-option value="REJECT">Rejeitar</mat-option>
-            <mat-option value="ESCALATE">Escalar</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="full-width">
-          <mat-label>Justificativa (mínimo 20 caracteres)</mat-label>
-          <textarea matInput formControlName="justification" rows="5"
-            placeholder="Descreva a justificativa para esta decisão..."></textarea>
-          <mat-hint align="end">{{ form.get('justification')?.value?.length || 0 }} / 20 min</mat-hint>
-        </mat-form-field>
-      </form>
-    </div>
-
-    <div class="dialog-footer">
-      <button mat-button (click)="close()">Cancelar</button>
-      <button mat-raised-button color="primary" (click)="save()" [disabled]="form.invalid">
-        <mat-icon>check</mat-icon> Confirmar Resolução
-      </button>
-    </div>
+        <h4>Verificações</h4>
+        @for (v of d.verificacoes; track v.tipo) {
+          <div class="linha"><b>{{ tipoLabel[v.tipo] }}</b><span class="st">{{ v.status }}</span><span class="muted">{{ v.motivo }}</span></div>
+        } @empty { <p class="muted">Nenhuma verificação registrada.</p> }
+        @if (d.sancoes.length) {
+          <h4>Correspondências em listas de sanções</h4>
+          @for (m of d.sancoes; track m.id) {
+            <div class="linha"><span>{{ m.entradaNome ?? 'Sem correspondência' }}</span><span class="muted">{{ m.listaNome }}</span>
+              <span class="st">{{ m.confiancaPercentual }}% · {{ m.status }}</span></div>
+          }
+        }
+        <h4>Evidências</h4>
+        @for (a of d.arquivos; track a.id) {
+          <div class="linha"><mat-icon>attach_file</mat-icon><span>{{ a.nome }}</span>
+            <button mat-icon-button (click)="baixar(a.id)" aria-label="Baixar"><mat-icon>download</mat-icon></button></div>
+        } @empty { <p class="muted">Nenhuma evidência.</p> }
+        @if (podeResolver()) {
+          <input #arq type="file" hidden accept="application/pdf,image/png,image/jpeg" (change)="anexar(arq)">
+          <button mat-stroked-button type="button" (click)="arq.click()"><mat-icon>upload_file</mat-icon> Anexar evidência</button>
+          <form [formGroup]="form" class="decisao">
+            <span class="lbl">Resolução *</span>
+            <mat-button-toggle-group formControlName="resolution">
+              <mat-button-toggle value="APROVAR"><mat-icon>check_circle</mat-icon> Aprovar</mat-button-toggle>
+              <mat-button-toggle value="REJEITAR"><mat-icon>cancel</mat-icon> Rejeitar</mat-button-toggle>
+              <mat-button-toggle value="ESCALAR"><mat-icon>trending_up</mat-icon> Escalar</mat-button-toggle>
+            </mat-button-toggle-group>
+            @if (form.controls.resolution.value === 'ESCALAR') {
+              <app-ref-autocomplete label="Encaminhar para analista" formControlName="analystId" [options]="analistas()"></app-ref-autocomplete>
+            }
+            <mat-form-field appearance="outline" class="full">
+              <mat-label>Justificativa</mat-label>
+              <textarea matInput formControlName="justification" rows="4" required></textarea>
+              <mat-hint align="end">{{ form.controls.justification.value.trim().length }}/20 mínimo</mat-hint>
+              <mat-error>{{ form.controls.justification.getError('servidor') ?? 'Informe ao menos 20 caracteres' }}</mat-error>
+            </mat-form-field>
+          </form>
+        }
+        <h4>Histórico</h4>
+        @for (h of d.historico; track h.id) {
+          <div class="linha"><span class="muted">{{ h.ocorridoEm | date: 'dd/MM/yyyy HH:mm' }}</span><b>{{ h.evento }}</b><span class="muted">{{ h.usuarioNome }}</span></div>
+        }
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" (click)="ref.close(alterou)">Fechar</button>
+      @if (podeResolver()) {
+        <button mat-stroked-button type="button" [disabled]="carregando()" (click)="reverificar()"><mat-icon>refresh</mat-icon> Reverificar</button>
+        <button mat-flat-button color="primary" type="button" [disabled]="carregando()" (click)="confirmar()"><mat-icon>done</mat-icon> Confirmar</button>
+      }
+    </mat-dialog-actions>
   `,
   styles: [`
-    @use 'sass:color';
-
-    $primary: #4527a0;
-    $dark: #311b92;
-
-    :host {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    .dialog-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 20px 28px;
-      background: linear-gradient(135deg, $primary 0%, $dark 100%);
-      color: white;
-      flex-shrink: 0;
-
-      .header-content {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-
-        .header-icon {
-          font-size: 2rem;
-          width: 2rem;
-          height: 2rem;
-          background: rgba(255, 255, 255, 0.2);
-          border-radius: 50%;
-          padding: 6px;
-        }
-
-        h2 { margin: 0; font-size: 1.35rem; font-weight: 700; }
-        p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.9; }
-      }
-
-      .close-btn { color: white; opacity: 0.9; &:hover { opacity: 1; } }
-    }
-
-    .dialog-body {
-      flex: 1;
-      padding: 24px 28px;
-      overflow-y: auto;
-
-      .screening-summary {
-        background: #f5f5f5;
-        border-radius: 8px;
-        padding: 16px;
-        margin-bottom: 20px;
-
-        .summary-row {
-          display: flex;
-          gap: 12px;
-          margin-bottom: 8px;
-
-          &:last-child { margin-bottom: 0; }
-
-          .label {
-            font-weight: 600;
-            color: #555;
-            min-width: 100px;
-          }
-
-          .value {
-            color: #333;
-
-            &.watchlist {
-              color: #c62828;
-              font-weight: 500;
-            }
-          }
-        }
-      }
-
-      .full-width {
-        width: 100%;
-        margin-bottom: 8px;
-      }
-    }
-
-    .dialog-footer {
-      flex-shrink: 0;
-      padding: 16px 28px;
-      border-top: 1px solid #e0e0e0;
-      background: #fafafa;
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-    }
-  `]
+    h2 { display: flex; align-items: center; gap: 8px; } h4 { margin: 16px 0 6px; }
+    .resumo { background: #f5f7fa; border-radius: 8px; padding: 10px 12px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .pill { background: #e3f2fd; color: #0d47a1; border-radius: 12px; padding: 2px 10px; font-size: 12px; }
+    .linha { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+    .st { font-weight: 600; } .muted { color: #757575; font-size: 12px; }
+    .decisao { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; .lbl { font-size: 12px; color: #616161; } }
+    .full { width: 100%; }
+    .form-error { display: flex; gap: 8px; align-items: center; background: #ffebee; color: #b71c1c; padding: 10px; border-radius: 8px; }
+  `],
 })
-export class ResolucaoDialogComponent {
-  private dialogRef = inject(MatDialogRef<ResolucaoDialogComponent>);
-  public data: ResolucaoDialogData = inject(MAT_DIALOG_DATA);
-  private formBuilder = inject(FormBuilder);
+export class ResolucaoDialogComponent implements OnInit {
+  readonly ref = inject<MatDialogRef<ResolucaoDialogComponent, boolean>>(MatDialogRef);
+  private readonly data = inject<{ id: string }>(MAT_DIALOG_DATA);
+  private readonly svc = inject(DueDiligenceHttpService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  form: FormGroup;
+  readonly tipoLabel = TIPO_SCREENING_LABEL;
+  readonly statusLabel = STATUS_SCREENING_LABEL;
+  readonly riscoLabel = RISCO_LABEL;
+  readonly detalhe = signal<ScreeningDetalhe | null>(null);
+  readonly analistas = signal<RefOption[]>([]);
+  readonly carregando = signal(true);
+  readonly erro = signal<string | null>(null);
+  alterou = false;
 
-  constructor() {
-    this.form = this.formBuilder.group({
-      resolution: ['', Validators.required],
-      justification: ['', [Validators.required, Validators.minLength(20)]]
+  readonly form = new FormGroup({
+    resolution: new FormControl<Resolucao | ''>('', { nonNullable: true, validators: [Validators.required] }),
+    justification: new FormControl('', { nonNullable: true, validators: [Validators.required, (c) => String(c.value ?? '').trim().length >= 20 ? null : { min: true }] }),
+    analystId: new FormControl('', { nonNullable: true }),
+  });
+
+  podeResolver(): boolean {
+    const d = this.detalhe();
+    return !!d && d.screening.status !== 'CONCLUIDO';
+  }
+
+  ngOnInit(): void {
+    this.carregar();
+    this.svc.analistas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => this.analistas.set(l.map((a) => ({ value: a.id, nome: a.nome }))), error: () => undefined,
     });
   }
 
-  close(): void {
-    this.dialogRef.close(null);
+  private carregar(): void {
+    this.carregando.set(true);
+    this.svc.obter(this.data.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d) => { this.detalhe.set(d); this.carregando.set(false); },
+      error: (e) => { this.carregando.set(false); this.erro.set(mensagemErroCompliance(e, 'Due Diligence')); },
+    });
   }
 
-  save(): void {
-    if (this.form.invalid) return;
-    this.dialogRef.close(this.form.value);
+  private aplicar(d: ScreeningDetalhe): void {
+    this.detalhe.set(d);
+    this.alterou = true;
+    this.carregando.set(false);
+    this.erro.set(null);
+  }
+
+  confirmar(): void {
+    const d = this.detalhe();
+    this.form.markAllAsTouched();
+    if (!d || this.form.invalid) return;
+    const v = this.form.getRawValue();
+    this.carregando.set(true);
+    this.svc.resolver(d.screening.id, {
+      resolution: v.resolution as Resolucao, justification: v.justification.trim(), version: d.screening.version,
+      analystId: v.resolution === 'ESCALAR' ? v.analystId || null : null,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (n) => { this.aplicar(n); this.ref.close(true); },
+      error: (e: Error & { errors?: { field?: string; message?: string }[] }) => {
+        this.carregando.set(false);
+        for (const it of e.errors ?? []) {
+          const c = it.field ? this.form.get(it.field) : null;
+          if (c) c.setErrors({ servidor: it.message });
+        }
+        this.erro.set(mensagemErroCompliance(e, 'Due Diligence'));
+      },
+    });
+  }
+
+  reverificar(): void {
+    this.carregando.set(true);
+    this.svc.reverificar(this.data.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d) => this.aplicar(d),
+      error: (e) => { this.carregando.set(false); this.erro.set(mensagemErroCompliance(e, 'Due Diligence')); },
+    });
+  }
+
+  anexar(input: HTMLInputElement): void {
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    this.carregando.set(true);
+    this.svc.anexarEvidencia(this.data.id, f).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => { this.alterou = true; this.carregar(); },
+      error: (e) => { this.carregando.set(false); this.erro.set(mensagemErroCompliance(e, 'Due Diligence')); },
+    });
+  }
+
+  baixar(arquivoId: string): void {
+    this.svc.download(this.data.id, arquivoId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (d) => window.open(d.url, '_blank', 'noopener'),
+      error: (e) => this.erro.set(mensagemErroCompliance(e, 'Due Diligence')),
+    });
   }
 }

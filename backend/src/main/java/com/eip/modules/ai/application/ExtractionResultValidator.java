@@ -88,6 +88,55 @@ public class ExtractionResultValidator {
                     + ex.getOriginalMessage() + ")");
         }
     }
+    /** Valida a extracao de regulamentacao (todos os campos opcionais). */
+    public com.eip.modules.ai.application.extraction.RegulamentacaoExtracaoDto validateRegulamentacao(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de regulamentacao invalida: resposta vazia");
+        }
+        try {
+            return objectMapper.readValue(json,
+                    com.eip.modules.ai.application.extraction.RegulamentacaoExtracaoDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de regulamentacao invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
+
+    /** Valida a extracao de cadastro de empresa (todos os campos opcionais). */
+    public com.eip.modules.ai.application.extraction.EmpresaExtracaoDto validateEmpresa(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Extracao de empresa invalida: resposta vazia");
+        }
+        try {
+            return objectMapper.readValue(json, com.eip.modules.ai.application.extraction.EmpresaExtracaoDto.class);
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Extracao de empresa invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
+
+    /** Valida a transcricao generica: {@code {"tipoDocumento", "texto"}}; texto limitado a 15.000 caracteres. */
+    public java.util.Map<String, String> validateTranscricao(String json) {
+        if (json == null || json.isBlank()) {
+            throw new BusinessRuleException("Transcricao invalida: resposta vazia");
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode n = objectMapper.readTree(json);
+            String texto = n.path("texto").isTextual() ? n.path("texto").asText() : null;
+            String tipo = n.path("tipoDocumento").isTextual() ? n.path("tipoDocumento").asText() : null;
+            if (texto != null && texto.length() > 15_000) {
+                texto = texto.substring(0, 15_000);
+            }
+            java.util.Map<String, String> r = new java.util.LinkedHashMap<>();
+            r.put("tipoDocumento", tipo);
+            r.put("texto", texto);
+            return r;
+        } catch (JsonProcessingException ex) {
+            throw new BusinessRuleException("Transcricao invalida: JSON nao pode ser interpretado ("
+                    + ex.getOriginalMessage() + ")");
+        }
+    }
+
     /** Valida a extracao de licenca regulatoria (todos os campos opcionais). */
     public com.eip.modules.ai.application.extraction.LicencaExtracaoDto validateLicenca(String json) {
         if (json == null || json.isBlank()) {

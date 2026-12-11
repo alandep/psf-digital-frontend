@@ -1,8 +1,8 @@
 <div class="esg-container">
+  @if (carregando() || exportando()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
 
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -13,224 +13,182 @@
         </div>
       </div>
       <div class="header-actions">
-        <button *appHasPermission="'esg/sustentabilidade:create'" mat-raised-button color="primary" (click)="openCertificacaoDialog()">
+        <button *appHasPermission="'esg/sustentabilidade:create'" mat-raised-button color="primary" (click)="registrar()">
           <mat-icon>add</mat-icon> Registrar Certificação
         </button>
-        <button *appHasPermission="'esg/sustentabilidade:export'" mat-raised-button color="primary" (click)="exportCSV()">
-          <mat-icon>download</mat-icon> Exportar CSV
+        <button *appHasPermission="'esg/sustentabilidade:export'" mat-raised-button color="primary" [matMenuTriggerFor]="exp" [disabled]="exportando()">
+          <mat-icon>download</mat-icon> Exportar
         </button>
+        <mat-menu #exp="matMenu">
+          <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> Exportar PDF</button>
+          <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> Exportar CSV</button>
+        </mat-menu>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard -->
+  @let p = painel();
   <div class="kpi-dashboard">
-    <mat-card class="kpi-card kpi-carbon">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>cloud</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ (metrics?.totalCarbonFootprint || 0) | number:'1.0-0' }}</div>
-          <div class="kpi-label">Pegada Carbono Total (kg CO₂)</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-traceability">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>track_changes</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-success">{{ getTraceabilityPercent() }}%</div>
-          <div class="kpi-label">Rastreabilidade</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-certs">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>verified</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.activeCertifications || 0 }}</div>
-          <div class="kpi-label">Certificações Ativas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-score">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>psychology</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.esgScore || 0 }}</div>
-          <div class="kpi-label">ESG Score</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-rating">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>grade</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value" [ngClass]="getRatingClass(metrics?.avgRating || 'C')">{{ metrics?.avgRating || '-' }}</div>
-          <div class="kpi-label">Rating Médio</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-operations">
-      <mat-card-content>
-        <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.totalOperations || 0 }}</div>
-          <div class="kpi-label">Operações</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <mat-card class="kpi-card kpi-carbon"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>cloud</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ p ? (p.pegadaTotalKg | number:'1.0-0') : '—' }}</div>
+        <div class="kpi-label">Pegada Carbono Total (kg CO₂e)</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-traceability"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>track_changes</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-success">{{ p?.rastreabilidadePct != null ? p!.rastreabilidadePct + '%' : '—' }}</div>
+        <div class="kpi-label" matTooltip="Operações com invoice, packing list, BL e certificado vinculados">Rastreabilidade</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-certs"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>verified</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ p?.certificacoesAtivas ?? '—' }}</div><div class="kpi-label">Certificações Ativas</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-score"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>psychology</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ p?.scoreMedio ?? '—' }}</div>
+        <div class="kpi-label" matTooltip="Rastreabilidade 40 + certificações 30 + intensidade de carbono 30">ESG Score</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-rating"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>grade</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value" [class]="p?.ratingMedio ? 'rating-' + p!.ratingMedio!.toLowerCase() : ''">{{ p?.ratingMedio ?? '—' }}</div>
+        <div class="kpi-label">Rating Médio</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-operations"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ p?.operacoes ?? '—' }}</div><div class="kpi-label">Operações</div></div>
+    </mat-card-content></mat-card>
   </div>
 
-  <!-- Emissions Breakdown Card -->
-  <mat-card class="emissions-card" *ngIf="emissionsBreakdown">
+  <mat-card class="emissions-card">
     <mat-card-content>
-      <h3 class="emissions-title">
-        <mat-icon>pie_chart</mat-icon> Breakdown de Emissões
-      </h3>
-      <div class="emissions-grid">
-        <div class="emission-item">
-          <div class="emission-label">
-            <span class="emission-dot production"></span> Produção
-          </div>
-          <mat-progress-bar mode="determinate" [value]="emissionsBreakdown.production" class="bar-production"></mat-progress-bar>
-          <span class="emission-value">{{ emissionsBreakdown.production }}%</span>
+      <h3 class="emissions-title"><mat-icon>pie_chart</mat-icon> Breakdown de Emissões</h3>
+      @if (p && p.emissoes.length) {
+        <div class="emissions-grid">
+          @for (f of p.emissoes; track f.categoria) {
+            <div class="emission-item">
+              <div class="emission-label"><span class="emission-dot" [class]="corFatia(f.categoria)"></span> {{ fatiaLabel[f.categoria] ?? f.categoria }}</div>
+              <mat-progress-bar mode="determinate" [value]="f.percentual" [class]="'bar-' + corFatia(f.categoria)"></mat-progress-bar>
+              <span class="emission-value" [matTooltip]="(f.kg | number:'1.0-0') + ' kg CO₂e'">{{ f.percentual }}%</span>
+            </div>
+          }
         </div>
-        <div class="emission-item">
-          <div class="emission-label">
-            <span class="emission-dot transport"></span> Transporte
-          </div>
-          <mat-progress-bar mode="determinate" [value]="emissionsBreakdown.transport" class="bar-transport"></mat-progress-bar>
-          <span class="emission-value">{{ emissionsBreakdown.transport }}%</span>
-        </div>
-        <div class="emission-item">
-          <div class="emission-label">
-            <span class="emission-dot processing"></span> Processamento
-          </div>
-          <mat-progress-bar mode="determinate" [value]="emissionsBreakdown.processing" class="bar-processing"></mat-progress-bar>
-          <span class="emission-value">{{ emissionsBreakdown.processing }}%</span>
-        </div>
-        <div class="emission-item">
-          <div class="emission-label">
-            <span class="emission-dot packaging"></span> Embalagem
-          </div>
-          <mat-progress-bar mode="determinate" [value]="emissionsBreakdown.packaging" class="bar-packaging"></mat-progress-bar>
-          <span class="emission-value">{{ emissionsBreakdown.packaging }}%</span>
-        </div>
-      </div>
+      } @else {
+        <p class="vazio">Sem operações com peso informado para calcular emissões.</p>
+      }
+      @if (p && (p.operacoesSemMassa > 0 || p.operacoesFatorGenerico > 0)) {
+        <p class="nota"><mat-icon>info</mat-icon>
+          @if (p.operacoesSemMassa > 0) { {{ p.operacoesSemMassa }} operação(ões) sem peso ficaram fora da pegada. }
+          @if (p.operacoesFatorGenerico > 0) { {{ p.operacoesFatorGenerico }} usam fator genérico (NCM sem fator de referência). }
+        </p>
+      }
+      <p class="metodo">Metodologia: produção = massa × fator kg CO₂e/kg por NCM (Poore &amp; Nemecek, 2018); transporte = toneladas × distância
+        típica Brasil–destino × fator do modal (GLEC Framework). Massa: packing list, BL, embarque ou itens.</p>
     </mat-card-content>
   </mat-card>
 
-  <!-- Filters -->
   <mat-card class="filter-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filter-form">
+      <form [formGroup]="filtros" class="filter-form">
         <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Buscar</mat-label>
-          <input matInput formControlName="searchText" placeholder="Produto, destino...">
-          <mat-icon matPrefix>search</mat-icon>
+          <mat-label>Buscar</mat-label><mat-icon matPrefix>search</mat-icon>
+          <input matInput formControlName="q" placeholder="Exportação, produto, destino, cliente" maxlength="120">
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Rating ESG</mat-label>
-          <mat-select formControlName="rating">
-            <mat-option value="">Todos</mat-option>
-            <mat-option value="A">A</mat-option>
-            <mat-option value="B">B</mat-option>
-            <mat-option value="C">C</mat-option>
-            <mat-option value="D">D</mat-option>
-            <mat-option value="E">E</mat-option>
-          </mat-select>
+          <mat-select formControlName="rating"><mat-option value="">Todos</mat-option>
+            @for (r of ratings; track r) { <mat-option [value]="r">{{ r }}</mat-option> }</mat-select>
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Rastreabilidade</mat-label>
-          <mat-select formControlName="traceability">
-            <mat-option value="">Todos</mat-option>
-            <mat-option value="FULL">Completa</mat-option>
-            <mat-option value="PARTIAL">Parcial</mat-option>
-            <mat-option value="NONE">Nenhuma</mat-option>
-          </mat-select>
+          <mat-select formControlName="rastreabilidade"><mat-option value="">Todos</mat-option>
+            @for (r of rastreios; track r) { <mat-option [value]="r">{{ rastreioLabel[r] }}</mat-option> }</mat-select>
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Certificação</mat-label>
-          <mat-select formControlName="certification">
-            <mat-option value="">Todas</mat-option>
-            <mat-option value="ORGANIC">Orgânico</mat-option>
-            <mat-option value="FAIR_TRADE">Fair Trade</mat-option>
-            <mat-option value="RAINFOREST_ALLIANCE">Rainforest Alliance</mat-option>
-            <mat-option value="CARBON_NEUTRAL">Carbon Neutral</mat-option>
-          </mat-select>
+          <mat-select formControlName="certificacao"><mat-option value="">Todas</mat-option><mat-option value="NENHUMA">Sem certificação</mat-option>
+            @for (t of tipos; track t) { <mat-option [value]="t">{{ tipoLabel[t] }}</mat-option> }</mat-select>
         </mat-form-field>
+        <button mat-button type="button" (click)="limpar()"><mat-icon>clear_all</mat-icon> Limpar</button>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Table -->
   <mat-card class="table-card">
     <mat-card-content>
-      <div class="table-container">
+      @if (erro(); as e) {
+        <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+          <button mat-button (click)="carregar()">Tentar novamente</button></div>
+      } @else if (!carregando() && total() === 0) {
+        <div class="estado"><mat-icon>eco</mat-icon><span>Nenhuma operação de exportação encontrada para os filtros.</span></div>
+      }
+      <div class="table-container" [hidden]="total() === 0">
         <table mat-table [dataSource]="dataSource" matSort class="esg-table">
-
-          <ng-container matColumnDef="exportId">
+          <ng-container matColumnDef="referencia">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Export ID</th>
-            <td mat-cell *matCellDef="let row">{{ row.exportId }}</td>
+            <td mat-cell *matCellDef="let o">{{ o.referencia }}@if (o.cliente) { <div class="sub">{{ o.cliente }}</div> }</td>
           </ng-container>
-
-          <ng-container matColumnDef="product">
+          <ng-container matColumnDef="produto">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Produto</th>
-            <td mat-cell *matCellDef="let row">{{ row.product }}</td>
+            <td mat-cell *matCellDef="let o">{{ o.produto || '—' }}@if (o.ncm) { <div class="sub">NCM {{ o.ncm }}</div> }</td>
           </ng-container>
-
-          <ng-container matColumnDef="destination">
+          <ng-container matColumnDef="destino">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Destino</th>
-            <td mat-cell *matCellDef="let row">{{ row.destination }}</td>
+            <td mat-cell *matCellDef="let o">{{ o.destino || '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="carbonFootprint">
+          <ng-container matColumnDef="pegadaKg">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Pegada Carbono</th>
-            <td mat-cell *matCellDef="let row">{{ formatCarbon(row.carbonFootprint) }}</td>
+            <td mat-cell *matCellDef="let o" [matTooltip]="detalhePegada(o)">
+              @if (o.pegadaKg !== null) { {{ o.pegadaKg | number:'1.0-0' }} kg CO₂e @if (o.fatorGenerico) { <mat-icon class="aviso">info</mat-icon> } }
+              @else { <span class="sem-dados">Sem peso</span> }
+            </td>
           </ng-container>
-
-          <ng-container matColumnDef="traceabilityStatus">
+          <ng-container matColumnDef="rastreabilidade">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Rastreabilidade</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="trace-badge" [ngClass]="getTraceabilityClass(row.traceabilityStatus)">
-                {{ getTraceabilityLabel(row.traceabilityStatus) }}
-              </span>
-            </td>
+            <td mat-cell *matCellDef="let o"><span class="trace-badge" [class]="classeRastreio(o.rastreabilidade)" [matTooltip]="detalheRastreio(o)">
+              {{ rastreioLabel[o.rastreabilidade] }}</span></td>
           </ng-container>
-
-          <ng-container matColumnDef="certifications">
-            <th mat-header-cell *matHeaderCellDef>Certificações</th>
-            <td mat-cell *matCellDef="let row">
-              <div class="cert-chips">
-                <span class="cert-chip" *ngFor="let cert of row.certifications">{{ getCertLabel(cert) }}</span>
-                <span class="no-cert" *ngIf="row.certifications.length === 0">—</span>
-              </div>
-            </td>
+          <ng-container matColumnDef="certificacoes">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Certificações</th>
+            <td mat-cell *matCellDef="let o"><div class="cert-chips">
+              @for (c of o.certificacoes; track c) { <span class="cert-chip">{{ tipoLabel[c] }}</span> }
+              @empty { <span class="no-cert">—</span> }</div></td>
           </ng-container>
-
-          <ng-container matColumnDef="esgRating">
+          <ng-container matColumnDef="rating">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Rating ESG</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="rating-badge" [ngClass]="getRatingClass(row.esgRating)">
-                {{ row.esgRating }}
-              </span>
-            </td>
+            <td mat-cell *matCellDef="let o"><span class="rating-badge" [class]="'rating-' + o.rating.toLowerCase()" [matTooltip]="'Score ' + o.score">{{ o.rating }}</span></td>
           </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let o; columns: colunas;"></tr>
         </table>
       </div>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+    </mat-card-content>
+  </mat-card>
 
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+  <mat-card class="table-card certs-card">
+    <mat-card-content>
+      <h3 class="emissions-title"><mat-icon>verified</mat-icon> Certificações registradas ({{ certificacoes().length }})</h3>
+      @if (certificacoes().length === 0) {
+        <p class="vazio">Nenhuma certificação registrada. Use "Registrar Certificação" (com OCR do certificado).</p>
+      } @else {
+        <table class="tab-certs">
+          <thead><tr><th>Tipo</th><th>Número</th><th>Emissor</th><th>Validade</th><th>Vínculo</th><th></th></tr></thead>
+          <tbody>
+            @for (c of certificacoes(); track c.id) {
+              <tr [class.expirada]="!vigente(c)">
+                <td>{{ tipoLabel[c.tipo] }}</td><td>{{ c.numero }}</td><td>{{ c.emissor }}</td>
+                <td>{{ c.validoDe | date:'dd/MM/yyyy' }} a {{ c.validoAte | date:'dd/MM/yyyy' }}
+                  @if (!vigente(c)) { <span class="badge-exp">{{ c.validoAte < hoje ? 'Vencida' : 'Futura' }}</span> }</td>
+                <td>{{ c.exportReferencia ? 'Exportação ' + c.exportReferencia : '' }}{{ c.exportReferencia && c.produtoNome ? ' · ' : '' }}{{ c.produtoNome ? 'Produto ' + c.produtoNome : '' }}</td>
+                <td class="acoes">
+                  <button mat-icon-button *appHasPermission="'esg/sustentabilidade:edit'" (click)="registrar(c)" matTooltip="Editar"><mat-icon>edit</mat-icon></button>
+                  <button mat-icon-button *appHasPermission="'esg/sustentabilidade:delete'" (click)="removerCert(c)" matTooltip="Excluir"><mat-icon>delete</mat-icon></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
     </mat-card-content>
   </mat-card>
 </div>

@@ -22,8 +22,7 @@ import {
   StatusOficial
 } from '../../../types/embarque';
 
-// Gateway do módulo logística/embarques. Espelha 1:1 os endpoints de
-// /bff/logistica/embarques (docs/embarques-contract.md). Sem mock e sem fallback.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export interface ILogisticsService {
   // --- Lista, resumo, alertas e dashboard ---
   listarEmbarques(filtros?: EmbarqueListaFiltros): Observable<EmbarqueLista>;

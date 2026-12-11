@@ -1,0 +1,13 @@
+// Integração real (/bff/clientes/oportunidades)
+.page-header .header-main .header-actions { display: flex; gap: 8px; align-items: center; }
+.pipeline-total { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; color: #37474f; font-size: 14px;
+  mat-icon { color: #1565c0; } .alerta { color: #c62828; font-weight: 600; } .nota { color: #8d6e00; } }
+button.pipeline-card { cursor: pointer; font: inherit; text-align: center; border-left: none; border-right: none; border-bottom: none;
+  &.ativo { outline: 2px solid #1565c0; } }
+.filters-form .filter-row.filtros-3 { grid-template-columns: 2fr 1fr 1fr auto; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px; color: #666; flex-wrap: wrap;
+  &.estado-erro { color: #c62828; } }
+.sub { font-size: 11px; color: #888; }
+.acoes { white-space: nowrap; text-align: right; }
+td.atrasada { color: #c62828; font-weight: 600; }
+@media (max-width: 768px) { .filters-form .filter-row.filtros-3 { grid-template-columns: 1fr; } }

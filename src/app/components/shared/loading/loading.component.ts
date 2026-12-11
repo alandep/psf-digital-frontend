@@ -207,21 +207,4 @@ export class LoadingComponent {
   // Progress determinado (opcional)
   @Input() showProgress: boolean = false;
   @Input() progressValue: number = 0;
-
-  constructor() {
-    // Simula progresso para demonstração
-    if (this.showProgress) {
-      this.simulateProgress();
-    }
-  }
-
-  private simulateProgress(): void {
-    const interval = setInterval(() => {
-      this.progressValue += Math.random() * 10;
-      if (this.progressValue >= 100) {
-        this.progressValue = 100;
-        clearInterval(interval);
-      }
-    }, 200);
-  }
 }

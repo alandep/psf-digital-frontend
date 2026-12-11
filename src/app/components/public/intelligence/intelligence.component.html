@@ -1,50 +1,77 @@
+<div class="eip-public">
 <app-public-header></app-public-header>
 
-<section class="intel-hero">
-  <div class="intel-hero-inner">
-    <span class="eyebrow">EIP INTELLIGENCE</span>
-    <h1>EIP Intelligence — Inteligência para quem opera o comércio exterior.</h1>
-    <p>Câmbio, alertas, notícias, oportunidades e regulação, com análise EIP AI claramente sinalizada.</p>
+<section class="eip-page-hero eip-page-hero--overlap">
+  <div class="eip-container">
+    <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>EIP Intelligence</span>
+    <h1>Inteligência para quem opera<br><span class="eip-gradient-text">o comércio exterior.</span></h1>
+    <p>Câmbio, alertas, notícias, oportunidades e regulação, com a análise feita pela IA do EIP sempre sinalizada.</p>
   </div>
 </section>
 
-<section class="feed">
-  <div class="chips">
-    <button
+<section class="eip-container eip-overlap feed">
+  <div class="filters" role="tablist" aria-label="Filtrar por tipo">
+    <button type="button" role="tab"
       *ngFor="let c of chips; trackBy: trackByKey"
       class="chip"
       [class.active]="activeFilter === c.key"
+      [attr.aria-selected]="activeFilter === c.key"
       (click)="setFilter(c.key)">
-      {{ c.label }}
+      <mat-icon>{{ c.icon }}</mat-icon>{{ c.label }}
+      <span class="count" *ngIf="!isLoading">{{ contar(c.key) }}</span>
     </button>
   </div>
 
-  <div class="feed-loading" *ngIf="isLoading">
+  <div class="feed-loading" *ngIf="isLoading" role="status">
     <mat-spinner diameter="40"></mat-spinner>
   </div>
 
-  <div class="empty" *ngIf="!isLoading && filteredCards.length === 0">
-    <mat-icon>search_off</mat-icon>
+  <div class="eip-card empty" *ngIf="!isLoading && erro" role="alert">
+    <span class="eip-icon-tile"><mat-icon>cloud_off</mat-icon></span>
+    <p>Não foi possível carregar o EIP Intelligence agora.</p>
+    <button type="button" class="eip-btn eip-btn--outline eip-btn--sm" (click)="carregar()">Tentar novamente</button>
+  </div>
+
+  <div class="eip-card empty" *ngIf="!isLoading && !erro && filteredCards.length === 0">
+    <span class="eip-icon-tile"><mat-icon>search_off</mat-icon></span>
     <p>Nenhum item para este filtro.</p>
   </div>
 
-  <div class="grid" *ngIf="!isLoading">
-    <article class="card" *ngFor="let c of filteredCards; trackBy: trackById" (click)="open(c.slug)">
+  <div class="grid" *ngIf="!isLoading && !erro">
+    <article class="eip-card eip-card--hover card" *ngFor="let c of filteredCards; trackBy: trackById"
+             tabindex="0" role="link" (click)="open(c.slug)" (keydown.enter)="open(c.slug)">
       <div class="card-top">
         <span class="type-badge">{{ c.typeLabel }}</span>
         <span class="impact-chip" [style.color]="c.impactColor" [style.background]="c.impactBg">
           {{ c.impactIcon }} {{ c.impactLabel }}
         </span>
+        <span class="ai-tag" *ngIf="c.aiGenerated"><mat-icon>auto_awesome</mat-icon>Análise EIP AI</span>
       </div>
       <h3>{{ c.title }}</h3>
       <p>{{ c.summary }}</p>
       <div class="card-foot">
-        <span class="src">{{ c.sourceName }}</span>
+        <span class="src"><mat-icon>public</mat-icon>{{ c.sourceName }}</span>
         <span class="date">{{ c.publishedAt | date:'dd/MM HH:mm' }}</span>
       </div>
-      <span class="ai-tag" *ngIf="c.aiGenerated">Análise EIP AI</span>
+      <span class="read">Ver análise <mat-icon>arrow_forward</mat-icon></span>
     </article>
   </div>
 </section>
 
+<section class="eip-final-cta">
+  <div class="eip-container">
+    <div class="eip-final-card">
+      <div>
+        <h2>Acompanhe o que afeta a sua operação</h2>
+        <p>No EIP, a Watchlist avisa quando há novidade sobre os seus produtos, países e portos.</p>
+      </div>
+      <div class="eip-final-actions">
+        <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/signup">Experimentar grátis</a>
+        <a class="eip-btn eip-btn--glass eip-btn--lg" routerLink="/login">Entrar no EIP</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <app-public-footer></app-public-footer>
+</div>

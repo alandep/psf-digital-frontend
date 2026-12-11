@@ -1,52 +1,88 @@
+<div class="eip-public">
 <app-public-header></app-public-header>
 
-<section class="detail">
-  <div class="detail-inner">
-    <a class="back" routerLink="/intelligence"><mat-icon>arrow_back</mat-icon> Voltar para o Intelligence</a>
+<section class="eip-page-hero eip-page-hero--overlap detail-hero">
+  <div class="eip-container">
+    <a class="eip-btn eip-btn--glass eip-btn--sm back" routerLink="/intelligence"><mat-icon>arrow_back</mat-icon> EIP Intelligence</a>
 
-    <div class="loading" *ngIf="isLoading">
-      <mat-spinner diameter="40"></mat-spinner>
-    </div>
-
-    <div class="empty" *ngIf="!isLoading && !item">
-      <mat-icon>search_off</mat-icon>
-      <h2>Conteúdo não encontrado</h2>
-      <p>O item que você procura não está disponível.</p>
-      <a mat-flat-button color="primary" routerLink="/intelligence">Ir para o EIP Intelligence</a>
-    </div>
-
-    <article class="content" *ngIf="!isLoading && item">
+    <ng-container *ngIf="!isLoading && item">
       <div class="badges">
-        <span class="type-badge">{{ typeLabel }}</span>
+        <span class="type-badge"><mat-icon>{{ tipoIcone }}</mat-icon>{{ typeLabel }}</span>
         <span class="impact-chip" *ngIf="impact" [style.color]="impact.color" [style.background]="impact.bg">
           {{ impact.icon }} {{ impact.label }}
         </span>
+        <span class="ai-badge" *ngIf="item.aiGenerated"><mat-icon>auto_awesome</mat-icon>Análise EIP AI</span>
       </div>
-
       <h1>{{ item.title }}</h1>
-      <div class="meta">{{ item.publishedAt | date:'dd/MM/yyyy HH:mm' }}</div>
+      <ul class="facts" *ngIf="item.country || item.sector || item.commodity || item.publishedAt">
+        <li *ngIf="item.country"><mat-icon>public</mat-icon>{{ nomePais(item.country) }}</li>
+        <li *ngIf="item.sector"><mat-icon>factory</mat-icon>{{ item.sector }}</li>
+        <li *ngIf="item.commodity"><mat-icon>inventory_2</mat-icon>{{ item.commodity }}</li>
+        <li *ngIf="item.publishedAt"><mat-icon>event</mat-icon>{{ item.publishedAt | date:'dd/MM/yyyy HH:mm' }}</li>
+      </ul>
+    </ng-container>
+    <h1 *ngIf="isLoading" class="placeholder">Carregando...</h1>
+    <h1 *ngIf="!isLoading && !item">Conteúdo não encontrado</h1>
+  </div>
+</section>
 
-      <div class="source-fact">
-        <div class="source-label">Fonte (fato externo): {{ item.sourceName }}</div>
-        <p>{{ item.summary }}</p>
-      </div>
+<section class="eip-container eip-overlap detail-body">
+  <div class="eip-card state" *ngIf="isLoading" role="status">
+    <mat-spinner diameter="40"></mat-spinner>
+  </div>
 
-      <div class="ai-block" *ngIf="item.aiAnalysis">
-        <div class="ai-title"><mat-icon>smart_toy</mat-icon> Análise EIP AI</div>
+  <div class="eip-card state" *ngIf="!isLoading && !item">
+    <span class="eip-icon-tile"><mat-icon>search_off</mat-icon></span>
+    <p>O item que você procura não está disponível ou foi retirado do ar.</p>
+    <a class="eip-btn eip-btn--primary" routerLink="/intelligence">Ir para o EIP Intelligence</a>
+  </div>
+
+  <div class="layout" *ngIf="!isLoading && item">
+    <article class="eip-card content">
+      <section class="block fact" *ngIf="item.summary || item.sourceName">
+        <h2><mat-icon>fact_check</mat-icon>O fato</h2>
+        <p *ngIf="item.summary">{{ item.summary }}</p>
+        <span class="source" *ngIf="item.sourceName"><mat-icon>link</mat-icon>Fonte (fato externo): {{ item.sourceName }}</span>
+      </section>
+
+      <section class="block ai" *ngIf="item.aiAnalysis">
+        <h2><mat-icon>auto_awesome</mat-icon>Análise EIP AI</h2>
         <p>{{ item.aiAnalysis }}</p>
-        <small>Análise gerada por IA do EIP. Não substitui a fonte oficial.</small>
-      </div>
+        <small>Análise gerada pela IA do EIP. Não substitui a fonte oficial.</small>
+      </section>
+
+      <section class="block empty-note" *ngIf="!item.summary && !item.sourceName && !item.aiAnalysis">
+        <span class="eip-icon-tile"><mat-icon>insights</mat-icon></span>
+        <p>Este é um sinal de mercado monitorado pelo EIP. O detalhamento, o histórico e o impacto na sua operação ficam no painel de inteligência da plataforma.</p>
+      </section>
 
       <div class="gated">
-        <mat-icon>lock</mat-icon>
+        <span class="gated-icon"><mat-icon>lock</mat-icon></span>
         <div>
           <strong>Análise completa disponível no EIP</strong>
-          <p>Acesse o painel completo de inteligência, com histórico, filtros e impacto por operação.</p>
+          <p>Histórico, filtros e impacto por operação, com alertas da sua Watchlist de produtos, países e portos.</p>
         </div>
-        <a mat-flat-button color="primary" routerLink="/signup">Experimentar grátis</a>
+        <a class="eip-btn eip-btn--light" routerLink="/signup">Experimentar grátis</a>
       </div>
     </article>
+
+    <aside class="side">
+      <div class="eip-card related" *ngIf="relacionados.length">
+        <h3>Mais do EIP Intelligence</h3>
+        <a class="rel" *ngFor="let r of relacionados; trackBy: trackById" [routerLink]="['/intelligence', r.slug]">
+          <span class="rel-type">{{ r.typeLabel }}</span>
+          <strong>{{ r.title }}</strong>
+          <span class="rel-go">Ver análise <mat-icon>arrow_forward</mat-icon></span>
+        </a>
+      </div>
+      <div class="eip-card share">
+        <span class="eip-icon-tile"><mat-icon>notifications_active</mat-icon></span>
+        <div><strong>Receba alertas assim</strong><span>Monitore os temas que afetam suas exportações.</span></div>
+        <a class="eip-btn eip-btn--outline eip-btn--sm" routerLink="/signup">Criar conta</a>
+      </div>
+    </aside>
   </div>
 </section>
 
 <app-public-footer></app-public-footer>
+</div>

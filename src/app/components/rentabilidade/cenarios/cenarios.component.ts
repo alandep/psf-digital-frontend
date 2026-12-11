@@ -20,7 +20,11 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 // Services and Types
-import { CenariosMockService } from '../../../../services/cenariosMockService';
+import { SimuladorHttpService } from '../../../services/rentabilidade/simulador-http.service';
+import {
+  ConfirmarAcaoDialogComponent,
+  ConfirmDialogData
+} from '../../admin/usuarios/confirmar-acao-dialog/confirmar-acao-dialog.component';
 import { Cenario, CenarioComparison, CenariosMetrics, CenarioTipo } from '../../../../types/rentabilidade-cenarios';
 import { NovoCenarioDialogComponent } from './novo-cenario-dialog/novo-cenario-dialog.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
@@ -52,7 +56,9 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
 })
 export class CenariosComponent implements OnInit, OnDestroy {
 
-  private cenariosService = inject(CenariosMockService);
+  private cenariosService = inject(SimuladorHttpService);
+  /** Produto e destino do grupo comparado (cenário mais recente). */
+  grupoComparado = '';
   private fb = inject(FormBuilder);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);
@@ -72,7 +78,7 @@ export class CenariosComponent implements OnInit, OnDestroy {
 
   displayedColumns: string[] = [
     'name', 'tipo', 'product', 'country', 'volume', 'exchangeRate',
-    'margin', 'marginPercent', 'revenue', 'riskLevel', 'createdAt', 'createdBy'
+    'margin', 'marginPercent', 'revenue', 'riskLevel', 'createdAt', 'createdBy', 'actions'
   ];
 
   ngOnInit(): void {
@@ -106,24 +112,31 @@ export class CenariosComponent implements OnInit, OnDestroy {
 
   private loadData(): void {
     this.isLoading = true;
-
-    this.cenariosService.getMetrics()
+    this.cenariosService.painelCenarios()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-
-    this.cenariosService.getComparisons()
+      .subscribe({
+        next: (p) => {
+          this.metrics = p;
+          this.comparisons = p.comparacao ?? [];
+          this.grupoComparado = p.grupo ?? '';
+        },
+        error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
+      });
+    this.cenariosService.cenarios()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(comparisons => this.comparisons = comparisons);
-
-    this.cenariosService.getCenarios()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(cenarios => {
-        this.dataSource.data = cenarios;
-        setTimeout(() => {
-          this.dataSource.paginator = this.cenariosPaginator;
-          this.dataSource.sort = this.cenariosSort;
-        });
-        this.isLoading = false;
+      .subscribe({
+        next: (cenarios) => {
+          this.dataSource.data = cenarios;
+          setTimeout(() => {
+            this.dataSource.paginator = this.cenariosPaginator;
+            this.dataSource.sort = this.cenariosSort;
+          });
+          this.isLoading = false;
+        },
+        error: (e: Error) => {
+          this.isLoading = false;
+          this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
+        }
       });
   }
 
@@ -161,48 +174,52 @@ export class CenariosComponent implements OnInit, OnDestroy {
   }
 
   novoCenario(): void {
-    const dialogRef = this.dialog.open(NovoCenarioDialogComponent, {
-      width: '720px',
-      maxWidth: '95vw',
-      maxHeight: '92vh',
-      autoFocus: false,
-      panelClass: 'novo-cenario-dialog-panel'
-    });
+    this.abrirDialogo();
+  }
 
-    dialogRef.afterClosed()
+  editarCenario(c: Cenario): void {
+    this.abrirDialogo(c);
+  }
+
+  private abrirDialogo(cenario?: Cenario): void {
+    this.dialog
+      .open(NovoCenarioDialogComponent, {
+        width: '720px',
+        maxWidth: '95vw',
+        maxHeight: '92vh',
+        autoFocus: false,
+        panelClass: 'novo-cenario-dialog-panel',
+        data: { cenario }
+      })
+      .afterClosed()
       .pipe(takeUntil(this.destroy$))
-      .subscribe((result: Partial<Cenario> | null) => {
-        if (!result) {
-          return;
+      .subscribe((r: Cenario | null) => {
+        if (r) {
+          this.snackBar.open(cenario ? 'Cenário atualizado.' : 'Cenário criado.', 'OK', { duration: 3000 });
+          this.loadData();
         }
-
-        const novo: Cenario = {
-          id: 'CEN-' + Date.now(),
-          name: result.name ?? 'Novo Cenário',
-          tipo: (result.tipo as CenarioTipo) ?? 'BASE',
-          description: result.description ?? '',
-          product: result.product ?? '',
-          country: result.country ?? '',
-          volume: result.volume ?? 0,
-          exchangeRate: result.exchangeRate ?? 0,
-          freightCost: result.freightCost ?? 0,
-          productPrice: result.productPrice ?? 0,
-          margin: result.margin ?? 0,
-          marginPercent: result.marginPercent ?? 0,
-          revenue: result.revenue ?? 0,
-          totalCost: result.totalCost ?? 0,
-          riskLevel: result.riskLevel ?? 'Baixo',
-          createdAt: new Date(),
-          createdBy: 'Você'
-        };
-
-        this.dataSource.data = [novo, ...this.dataSource.data];
-        setTimeout(() => {
-          this.dataSource.paginator = this.cenariosPaginator;
-          this.dataSource.sort = this.cenariosSort;
-        });
-        this.snackBar.open('Cenário criado com sucesso!', 'OK', { duration: 3000 });
       });
+  }
+
+  excluirCenario(c: Cenario): void {
+    const data: ConfirmDialogData = {
+      title: 'Excluir cenário',
+      message: `Excluir o cenário ${c.name}?`,
+      icon: 'delete',
+      iconColor: '#f44336',
+      confirmText: 'Excluir',
+      confirmColor: 'warn'
+    };
+    this.dialog.open(ConfirmarAcaoDialogComponent, { width: '420px', data }).afterClosed().subscribe((ok: boolean) => {
+      if (!ok) return;
+      this.cenariosService.excluirCenario(c.id).subscribe({
+        next: () => {
+          this.snackBar.open('Cenário excluído.', 'OK', { duration: 3000 });
+          this.loadData();
+        },
+        error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
+      });
+    });
   }
 
   getTipoClass(tipo: CenarioTipo): string {
@@ -247,15 +264,18 @@ export class CenariosComponent implements OnInit, OnDestroy {
     return '';
   }
 
-  formatComparisonValue(value: number, unit: string): string {
-    if (unit === 'USD' && value > 10000) {
-      return 'USD ' + value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  formatComparisonValue(value: number | null, unit: string): string {
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    if (/^[A-Z]{3}$/.test(unit) && unit !== 'BRL') {
+      return unit + ' ' + Number(value).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
     }
     if (unit === '%') {
       return value + '%';
     }
     if (unit === 'BRL') {
-      return 'R$ ' + value.toFixed(2);
+      return 'R$ ' + Number(value).toFixed(4);
     }
     if (unit === 'nível') {
       const levels = ['', 'Baixo', 'Médio', 'Alto', 'Crítico'];

@@ -1,0 +1,10 @@
+// Integração real (/bff/bi/explorer)
+.ia-card { margin-bottom: 16px; padding: 12px 16px 4px; border-radius: 12px; border: 1px dashed #7e57c2; background: #faf7ff;
+  .ia-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .ia-field { flex: 1; min-width: 280px; }
+  .ia-icon { color: #7e57c2; }
+  .ia-msg { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #37474f; margin: 0 0 8px; }
+  .origem { color: #757575; font-size: 12px; } .ia-aviso { color: #8d6e00; font-size: 12px; margin: 0 0 6px; } }
+.query-card.active { outline: 2px solid #1565c0; }
+.descricao { font-size: 13px; color: #546e7a; margin: 0 0 12px; }
+.builder-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 12px; }
+.builder-actions { display: flex; gap: 8px; justify-content: flex-end; }

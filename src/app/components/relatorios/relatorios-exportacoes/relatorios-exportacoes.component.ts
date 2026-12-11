@@ -1,215 +1,133 @@
-import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-// Angular Material
-import { MatCardModule } from '@angular/material/card';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { debounceTime, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-// Services and Types
-import { RelatoriosMockService } from '../../../../services/relatoriosMockService';
-import { ExportService } from '../../../../services/exportService';
 import {
-  ExportReport,
-  ReportMetrics,
-  CountryBreakdown,
-  ProductBreakdown
-} from '../../../../types/relatorios';
+  FiltroRelatorio, LinhaRelatorio, RelatorioExportacoesHttpService, ResumoRelatorio, STATUS_RELATORIO_LABEL,
+} from '../../../services/relatorios/relatorio-exportacoes-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import { toIsoDate } from '../../../shared/date/date-utils';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
 
+const CLASSE_STATUS: Record<string, string> = {
+  RASCUNHO: 'status-rascunho', AGUARDANDO_EMBARQUE: 'status-aguardando', EMBARCADO: 'status-embarcado',
+  EM_TRANSITO: 'status-transito', ENTREGUE: 'status-entregue',
+};
+
+/** Relatório de Exportações integrado a /bff/relatorios/exportacoes (PDF e Excel gerados no servidor). Sem mock. */
 @Component({
   selector: 'app-relatorios-exportacoes',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    HasPermissionDirective
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [...PT_BR_DATE_PROVIDERS],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatDatepickerModule,
+    MatFormFieldModule, MatIconModule, MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule,
+    MatSortModule, MatTableModule, MatTooltipModule, HasPermissionDirective, RefAutocompleteComponent],
   templateUrl: './relatorios-exportacoes.component.html',
-  styleUrls: ['./relatorios-exportacoes.component.scss']
+  styleUrls: ['./relatorios-exportacoes.component.scss', './relatorios-exportacoes.integracao.scss'],
 })
-export class RelatoriosExportacoesComponent implements OnInit, OnDestroy {
+export class RelatoriosExportacoesComponent implements OnInit, AfterViewInit {
+  private readonly api = inject(RelatorioExportacoesHttpService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  // Services
-  private relatoriosService = inject(RelatoriosMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private exportService = inject(ExportService);
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild(MatSort) sort!: MatSort;
 
-  // Destroy subject
-  private destroy$ = new Subject<void>();
+  readonly dataSource = new MatTableDataSource<LinhaRelatorio>([]);
+  readonly resumo = signal<ResumoRelatorio | null>(null);
+  readonly paises = signal<RefOption[]>([]);
+  readonly produtos = signal<RefOption[]>([]);
+  readonly clientes = signal<RefOption[]>([]);
+  readonly carregando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly total = signal(0);
+  readonly stLabel: Record<string, string | undefined> = STATUS_RELATORIO_LABEL;
+  readonly statuses = Object.keys(STATUS_RELATORIO_LABEL);
+  readonly colunas = ['referencia', 'cliente', 'pais', 'produto', 'quantidade', 'valor', 'incoterm', 'porto', 'dataEmbarque',
+    'status', 'margemPct', 'due'];
 
-  // ViewChild references
-  @ViewChild('exportPaginator') exportPaginator!: MatPaginator;
-  @ViewChild('exportSort') exportSort!: MatSort;
-
-  // Data State
-  metrics: ReportMetrics | null = null;
-  countryBreakdowns: CountryBreakdown[] = [];
-  productBreakdowns: ProductBreakdown[] = [];
-
-  // Table DataSource
-  exportDataSource = new MatTableDataSource<ExportReport>([]);
-
-  // UI State
-  isLoading = false;
-
-  // Forms
-  filterForm!: FormGroup;
-
-  // Table columns
-  exportDisplayedColumns: string[] = [
-    'exportNumber', 'client', 'country', 'product', 'volume',
-    'totalValue', 'incoterm', 'port', 'shipDate', 'status', 'margin', 'dueNumber'
-  ];
+  readonly filtros = new FormGroup({
+    q: new FormControl('', { nonNullable: true }),
+    dataInicio: new FormControl<Date | null>(null),
+    dataFim: new FormControl<Date | null>(null),
+    pais: new FormControl('', { nonNullable: true }),
+    produtoId: new FormControl('', { nonNullable: true }),
+    clienteId: new FormControl('', { nonNullable: true }),
+    status: new FormControl('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadData();
-    this.setupFilterListeners();
+    this.dataSource.sortingDataAccessor = (x, col) => {
+      const v = (x as unknown as Record<string, unknown>)[col];
+      return typeof v === 'number' ? v : String(v ?? '').toLowerCase();
+    };
+    this.api.opcoes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (o) => { this.paises.set(o.paises); this.produtos.set(o.produtos); this.clientes.set(o.clientes); },
+      error: () => undefined,
+    });
+    this.filtros.valueChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregar());
+    this.carregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
   }
 
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: ['']
+  private filtro(): FiltroRelatorio {
+    const v = this.filtros.getRawValue();
+    return { q: v.q, dataInicio: toIsoDate(v.dataInicio), dataFim: toIsoDate(v.dataFim), pais: v.pais, produtoId: v.produtoId,
+      clienteId: v.clienteId, status: v.status };
+  }
+
+  carregar(): void {
+    const f = this.filtro();
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.resumo(f).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (r) => this.resumo.set(r), error: () => this.resumo.set(null) });
+    this.api.listar(f).pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => { this.dataSource.data = l; this.total.set(l.length); },
+      error: (e: Error) => { this.dataSource.data = []; this.total.set(0); this.erro.set(e.message); },
     });
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
+  limpar(): void { this.filtros.reset({ q: '', dataInicio: null, dataFim: null, pais: '', produtoId: '', clienteId: '', status: '' }); }
+
+  exportar(tipo: 'pdf' | 'xlsx'): void {
+    this.exportando.set(true);
+    this.api.arquivo(tipo, this.filtro()).pipe(finalize(() => this.exportando.set(false))).subscribe({
+      next: (b) => baixarBlob(b, `relatorio-exportacoes.${tipo}`),
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  private loadData(): void {
-    this.isLoading = true;
+  abrir(x: LinhaRelatorio): void { this.router.navigate(['/home-logged/exportacao/detalhes', x.id]); }
 
-    this.relatoriosService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
+  crescimento(v: number | null | undefined): string { return v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + v + '%'; }
 
-    this.relatoriosService.getCountryBreakdowns()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(breakdowns => this.countryBreakdowns = breakdowns);
+  classeStatus(s: string): string { return CLASSE_STATUS[s] ?? ''; }
 
-    this.relatoriosService.getProductBreakdowns()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(breakdowns => this.productBreakdowns = breakdowns);
-
-    this.relatoriosService.getExports()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(exports => {
-        this.exportDataSource.data = exports;
-        setTimeout(() => {
-          this.exportDataSource.paginator = this.exportPaginator;
-          this.exportDataSource.sort = this.exportSort;
-        });
-        this.isLoading = false;
-      });
-  }
-
-  applyFilters(): void {
-    const search = this.filterForm.get('searchText')?.value?.toLowerCase() || '';
-    this.exportDataSource.filter = search;
-  }
-
-  clearFilters(): void {
-    this.filterForm.reset({ searchText: '' });
-  }
-
-  exportPDF(): void {
-    const columns = [
-      { key: 'exportNumber', label: 'Nº Exportação' },
-      { key: 'client', label: 'Cliente' },
-      { key: 'country', label: 'País' },
-      { key: 'product', label: 'Produto' },
-      { key: 'volume', label: 'Volume' },
-      { key: 'totalValue', label: 'Valor Total' },
-      { key: 'incoterm', label: 'Incoterm' },
-      { key: 'port', label: 'Porto' },
-      { key: 'shipDate', label: 'Data Embarque' },
-      { key: 'status', label: 'Status' },
-      { key: 'margin', label: 'Margem (%)' },
-      { key: 'dueNumber', label: 'Nº DUE' }
-    ];
-    this.exportService.exportToPDF('Relatório de Exportações', this.exportDataSource.filteredData, columns, 'relatorio-exportacoes');
-    this.snackBar.open('Relatório PDF gerado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  exportExcel(): void {
-    const columns = [
-      { key: 'exportNumber', label: 'Nº Exportação' },
-      { key: 'client', label: 'Cliente' },
-      { key: 'country', label: 'País' },
-      { key: 'product', label: 'Produto' },
-      { key: 'volume', label: 'Volume' },
-      { key: 'totalValue', label: 'Valor Total' },
-      { key: 'incoterm', label: 'Incoterm' },
-      { key: 'port', label: 'Porto' },
-      { key: 'shipDate', label: 'Data Embarque' },
-      { key: 'status', label: 'Status' },
-      { key: 'margin', label: 'Margem (%)' },
-      { key: 'dueNumber', label: 'Nº DUE' }
-    ];
-    this.exportService.exportToCSV(this.exportDataSource.filteredData, columns, 'relatorio-exportacoes');
-    this.snackBar.open('Arquivo CSV exportado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  // ================================
-  // HELPER METHODS FOR TEMPLATE
-  // ================================
-
-  formatCurrency(value: number, currency: string = 'USD'): string {
-    return `${currency} ${value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-  }
-
-  formatVolume(volume: number, unit: string): string {
-    return `${volume.toLocaleString('pt-BR')} ${unit}`;
-  }
-
-  getStatusClass(status: string): string {
-    const map: Record<string, string> = {
-      'Embarcado': 'status-embarcado',
-      'Em Trânsito': 'status-transito',
-      'Aguardando Embarque': 'status-aguardando',
-      'Entregue': 'status-entregue'
-    };
-    return map[status] || '';
-  }
-
-  getMarginClass(margin: number): string {
-    if (margin >= 20) return 'margin-high';
-    if (margin >= 15) return 'margin-medium';
-    return 'margin-low';
-  }
+  classeMargem(m: number): string { return m >= 20 ? 'margin-high' : m >= 10 ? 'margin-medium' : 'margin-low'; }
 }

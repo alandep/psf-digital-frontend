@@ -387,8 +387,10 @@ export class CheckoutComponent implements OnInit {
 
   openSalesDialog(): void {
     this.dialog.open(DemoDialogComponent, {
-      width: '520px',
+      width: '640px',
       maxWidth: '95vw',
+      panelClass: 'eip-dialog',
+      backdropClass: 'eip-backdrop',
       data: { origem: 'CHECKOUT' },
     });
   }

@@ -1,50 +1,51 @@
 :host { display: block; }
 
 .checkout {
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  color: #1f2937;
-  background: #f8fafc;
+  color: var(--eip-ink);
+  background: var(--eip-surface);
   min-height: 100vh;
-  padding-bottom: 56px;
+  padding-bottom: 96px;
 }
-
 /* Hero */
-.checkout-hero {
-  background: linear-gradient(135deg, #1976d2 0%, #1565c0 100%);
-  box-shadow: 0 8px 32px rgba(25, 118, 210, 0.3);
-  color: #fff;
-  padding: 48px 24px 36px;
-  text-align: center;
+.checkout-hero .eip-container { padding-top: 32px; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 48px; }
+.hero-brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.hero-brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 8px 20px rgba(30, 111, 242, .35); }
+.hero-brand strong { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.hero-trust { list-style: none; padding: 0; margin: 24px 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.hero-trust li {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: .84rem; font-weight: 600;
+  color: #e6f0ff; background: rgba(255, 255, 255, .06); border: 1px solid rgba(125, 211, 252, .24);
 }
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #fff;
-  text-decoration: none;
-  opacity: 0.9;
-  margin-bottom: 12px;
-}
-.back mat-icon { font-size: 20px; width: 20px; height: 20px; }
-.checkout-hero h1 { font-size: 2.2rem; margin: 6px 0; }
-.checkout-hero p { opacity: 0.95; margin: 0; }
-
+.hero-trust mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--eip-cyan-300); }
 /* Stepper wrapper */
 .stepper-wrap {
-  max-width: 960px;
-  margin: 28px auto 0;
+  position: relative;
+  z-index: 2;
+  max-width: 1000px;
+  margin: -72px auto 0;
   padding: 0 20px;
 }
 .checkout-stepper {
   background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--eip-line);
+  border-radius: 24px;
+  box-shadow: var(--eip-shadow);
   overflow: hidden;
 }
-
+/* Cores da marca no stepper e no seletor Mensal/Anual (o tema padrão é índigo). */
+:host ::ng-deep .checkout-stepper .mat-step-icon-selected,
+:host ::ng-deep .checkout-stepper .mat-step-icon-state-done,
+:host ::ng-deep .checkout-stepper .mat-step-icon-state-edit {
+  background-color: var(--eip-blue-600);
+  color: #fff;
+}
+:host ::ng-deep .checkout-stepper .mat-step-label-selected { color: var(--eip-ink); font-weight: 700; }
+:host ::ng-deep .checkout-stepper .mat-horizontal-stepper-header-container { padding: 8px 16px 0; border-bottom: 1px solid var(--eip-line); }
+:host ::ng-deep .mat-button-toggle-checked { background: #e8f0ff; color: var(--eip-blue-600); font-weight: 600; }
 /* Forms */
 .step-form { padding: 8px 4px 4px; }
-.step-title { color: #1565c0; margin: 0 0 18px; font-size: 1.15rem; }
+.step-title { color: var(--eip-navy-900); margin: 0 0 18px; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em; }
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

@@ -8,6 +8,7 @@ import { PublicFooterComponent } from '../public-footer/public-footer.component'
 interface ValueChip {
   id: string;
   label: string;
+  icon: string;
 }
 
 @Component({
@@ -22,13 +23,13 @@ interface ValueChip {
 })
 export class AboutComponent {
   values: ValueChip[] = [
-    { id: 'confianca', label: 'Confiança' },
-    { id: 'seguranca', label: 'Segurança' },
-    { id: 'inovacao', label: 'Inovação' },
-    { id: 'transparencia', label: 'Transparência' },
-    { id: 'eficiencia', label: 'Eficiência' },
-    { id: 'inteligencia', label: 'Inteligência' },
-    { id: 'foco-cliente', label: 'Foco no cliente' },
+    { id: 'confianca', label: 'Confiança', icon: 'handshake' },
+    { id: 'seguranca', label: 'Segurança', icon: 'shield' },
+    { id: 'inovacao', label: 'Inovação', icon: 'lightbulb' },
+    { id: 'transparencia', label: 'Transparência', icon: 'visibility' },
+    { id: 'eficiencia', label: 'Eficiência', icon: 'speed' },
+    { id: 'inteligencia', label: 'Inteligência', icon: 'psychology' },
+    { id: 'foco-cliente', label: 'Foco no cliente', icon: 'favorite' },
   ];
 
   trackById(_: number, item: ValueChip): string { return item.id; }

@@ -43,7 +43,6 @@ export class LoginComponent {
   step: 'cpf' | 'password' = 'cpf';
 
   // O bypass de demonstração só existe quando a autenticação real está desligada.
-  readonly showDemoLogin = !environment.realApis?.auth;
 
   hidePassword = true;
   isLoading = false;
@@ -137,21 +136,4 @@ export class LoginComponent {
     this.passwordForm.reset({ password: '', keepConnected: false });
   }
 
-  // Demo bypass: load the mock access profile and go straight into the app.
-  loginAsDemo(): void {
-    if (this.isLoading) {
-      return;
-    }
-    this.isLoading = true;
-    this.authProfileService.loadProfile().subscribe({
-      next: () => {
-        this.isLoading = false;
-        this.router.navigate(['/home-logged']);
-      },
-      error: () => {
-        this.isLoading = false;
-        this.router.navigate(['/home-logged']);
-      }
-    });
-  }
 }

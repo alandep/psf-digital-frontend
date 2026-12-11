@@ -12,11 +12,11 @@
 
       <div class="form-header__actions">
         <button *ngIf="!isViewMode" mat-icon-button type="button"
-                (click)="enrichProductWithAI()" matTooltip="Preencher com IA">
+                (click)="enrichProductWithAI()" [disabled]="processandoIa || !editingProduct?.product_id" matTooltip="Enriquecer com IA (produto salvo)">
           <mat-icon>auto_awesome</mat-icon>
         </button>
         <button *ngIf="!isViewMode" mat-icon-button type="button"
-                (click)="validateCurrentProduct()" matTooltip="Validar NCM">
+                (click)="validateCurrentProduct()" matTooltip="Validar produto e NCM">
           <mat-icon>verified</mat-icon>
         </button>
         <button mat-icon-button type="button" (click)="close()" matTooltip="Fechar">
@@ -68,11 +68,8 @@
                 </mat-select>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>País de Origem</mat-label>
-                <input matInput formControlName="origin_country" placeholder="EX: Brasil">
-                <mat-icon matSuffix>flag</mat-icon>
-              </mat-form-field>
+              <app-ref-autocomplete formControlName="origin_country" label="País de Origem" [required]="true"
+                placeholder="Buscar país" [options]="paises"></app-ref-autocomplete>
 
               <mat-slide-toggle formControlName="active" color="primary" class="form-toggle">
                 {{productForm.get('active')?.value ? 'Produto Ativo' : 'Produto Inativo'}}
@@ -96,21 +93,23 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>Código NCM *</mat-label>
-                <input matInput formControlName="ncm_code" placeholder="0000.00.00"
-                       pattern="[0-9]{4}\.[0-9]{2}\.[0-9]{2}">
-                <mat-icon matSuffix>assignment</mat-icon>
-                <mat-hint>Formato: 0000.00.00</mat-hint>
+                <input matInput formControlName="ncm_code" placeholder="0000.00.00" appMask="ncm">
+                <mat-icon matSuffix>{{ ncmConsultando ? 'hourglass_empty' : ncmStatus?.valido ? 'check_circle' : 'assignment' }}</mat-icon>
+                <mat-hint *ngIf="!ncmStatus">Formato 0000.00.00 · validada na nomenclatura oficial (Portal Único Siscomex)</mat-hint>
+                <mat-hint *ngIf="ncmStatus?.valido">NCM vigente na nomenclatura oficial</mat-hint>
+                <mat-hint *ngIf="ncmStatus && !ncmStatus.valido && ncmStatus.disponivel" class="hint-erro">NCM não encontrada na nomenclatura oficial</mat-hint>
+                <mat-hint *ngIf="ncmStatus && !ncmStatus.disponivel">Nomenclatura oficial indisponível agora; validação não conclusiva</mat-hint>
               </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Descrição NCM</mat-label>
+                <mat-label>Descrição NCM (oficial)</mat-label>
                 <input matInput formControlName="ncm_description" readonly>
                 <mat-icon matSuffix>description</mat-icon>
               </mat-form-field>
 
               <mat-form-field appearance="outline">
-                <mat-label>Código HS *</mat-label>
-                <input matInput formControlName="hs_code" placeholder="0000">
+                <mat-label>Código HS (6 dígitos da NCM)</mat-label>
+                <input matInput formControlName="hs_code" readonly>
                 <mat-icon matSuffix>language</mat-icon>
               </mat-form-field>
 
@@ -122,7 +121,7 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>CFOP</mat-label>
-                <input matInput formControlName="cfop" placeholder="7102">
+                <input matInput formControlName="cfop" placeholder="7102" maxlength="4" inputmode="numeric">
                 <mat-icon matSuffix>code</mat-icon>
               </mat-form-field>
 
@@ -284,47 +283,30 @@
                 </mat-select>
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Preço Futuro Atual</mat-label>
-                <input matInput type="number" formControlName="current_futures_price" readonly>
-                <mat-icon matSuffix>trending_up</mat-icon>
-                <mat-hint>Atualizado automaticamente</mat-hint>
-              </mat-form-field>
-
-              <mat-form-field appearance="outline">
-                <mat-label>Última Atualização Preço</mat-label>
-                <input matInput formControlName="price_last_update" readonly>
-                <mat-icon matSuffix>schedule</mat-icon>
-              </mat-form-field>
-
             </div>
 
-            <!-- SIMULAÇÃO DE PREÇOS EM TEMPO REAL -->
+            <!-- SIMULAÇÃO COM CÂMBIO REAL -->
             <mat-card class="info-card info-card--blue">
               <mat-card-header>
                 <mat-card-title class="info-card__title info-card__title--blue">
-                  <mat-icon>timeline</mat-icon>
-                  Simulação de Preços em Tempo Real
+                  <mat-icon>currency_exchange</mat-icon>
+                  Preço por tonelada no câmbio atual
                 </mat-card-title>
               </mat-card-header>
               <mat-card-content>
-                <div class="stat-grid">
-                  <div class="stat-tile">
-                    <div class="stat-tile__value">$485.50</div>
-                    <div class="stat-tile__label">USD/MT</div>
-                    <div class="stat-tile__delta stat-tile__delta--up">▲ +2.5%</div>
-                  </div>
-                  <div class="stat-tile">
-                    <div class="stat-tile__value">€455.20</div>
-                    <div class="stat-tile__label">EUR/MT</div>
-                    <div class="stat-tile__delta stat-tile__delta--down">▼ -1.2%</div>
-                  </div>
-                  <div class="stat-tile">
-                    <div class="stat-tile__value">R$ 2.485</div>
-                    <div class="stat-tile__label">BRL/MT</div>
-                    <div class="stat-tile__delta stat-tile__delta--up">▲ +0.8%</div>
+                <div class="stat-grid" *ngIf="simulacao.length; else semSimulacao">
+                  <div class="stat-tile" *ngFor="let s of simulacao">
+                    <div class="stat-tile__value">{{ s.valor | currency: s.moeda : 'symbol' : '1.2-2' : 'pt-BR' }}</div>
+                    <div class="stat-tile__label">{{ s.moeda }}/t</div>
                   </div>
                 </div>
+                <ng-template #semSimulacao>
+                  <p class="integration-tile__meta">{{ cotacoesErro || 'Informe o preço padrão e a unidade de preço para simular.' }}</p>
+                </ng-template>
+                <p class="integration-tile__meta" *ngIf="cotacoes.length">
+                  Câmbio: <span *ngFor="let c of cotacoes; let last = last">{{ c.currency }} {{ c.rate | number: '1.4-4' }}{{ last ? '' : ' · ' }}</span>
+                  — {{ cotacoes[0].sourceLabel }} {{ cotacoes[0].quotedAt ? (cotacoes[0].quotedAt | date: 'dd/MM HH:mm') : '' }}
+                </p>
               </mat-card-content>
             </mat-card>
           </div>
@@ -384,38 +366,13 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>Validade da Análise</mat-label>
-                <input matInput [matDatepicker]="analysisExpiryPicker" formControlName="analysis_expiry_date">
+                <input matInput [matDatepicker]="analysisExpiryPicker" formControlName="analysis_expiry_date" placeholder="dd/mm/aaaa">
                 <mat-datepicker-toggle matSuffix [for]="analysisExpiryPicker"></mat-datepicker-toggle>
                 <mat-datepicker #analysisExpiryPicker></mat-datepicker>
               </mat-form-field>
 
             </div>
 
-            <!-- ANÁLISE AUTOMÁTICA -->
-            <mat-card class="info-card info-card--purple">
-              <mat-card-header>
-                <mat-card-title class="info-card__title info-card__title--purple">
-                  <mat-icon>auto_awesome</mat-icon>
-                  Análise Automática de Qualidade
-                </mat-card-title>
-              </mat-card-header>
-              <mat-card-content>
-                <div class="stat-grid">
-                  <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--green">A+</div>
-                    <div class="stat-tile__label">Classificação</div>
-                  </div>
-                  <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--blue">95.5</div>
-                    <div class="stat-tile__label">Score IA</div>
-                  </div>
-                  <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--green stat-tile__value--md">APROVADO</div>
-                    <div class="stat-tile__label">Status</div>
-                  </div>
-                </div>
-              </mat-card-content>
-            </mat-card>
           </div>
         </mat-tab>
 
@@ -459,185 +416,114 @@
               </mat-card-content>
             </mat-card>
 
-            <!-- ESTATÍSTICAS DA IA -->
+            <!-- SITUAÇÃO DA IA NESTE PRODUTO -->
             <mat-card class="info-card info-card--green info-card--spaced">
               <mat-card-header>
                 <mat-card-title class="info-card__title info-card__title--green">
                   <mat-icon>analytics</mat-icon>
-                  Estatísticas da Inteligência Artificial
+                  IA neste produto
                 </mat-card-title>
               </mat-card-header>
               <mat-card-content>
                 <div class="stat-grid">
                   <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--green">94.5%</div>
-                    <div class="stat-tile__label">Confiança</div>
+                    <div class="stat-tile__value stat-tile__value--green">{{ editingProduct?.ai_config?.ai_confidence_score ?? 0 }}%</div>
+                    <div class="stat-tile__label">Confiança do cadastro</div>
                   </div>
                   <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--green stat-tile__value--md">Hoje 14:30</div>
-                    <div class="stat-tile__label">Última Atualização</div>
+                    <div class="stat-tile__value stat-tile__value--green stat-tile__value--md">
+                      {{ editingProduct?.ai_config?.ai_last_update ? (editingProduct?.ai_config?.ai_last_update | date: 'dd/MM/yyyy HH:mm') : '—' }}
+                    </div>
+                    <div class="stat-tile__label">Última análise</div>
                   </div>
                   <div class="stat-tile">
-                    <div class="stat-tile__value stat-tile__value--green">127</div>
-                    <div class="stat-tile__label">Melhorias</div>
+                    <div class="stat-tile__value stat-tile__value--green stat-tile__value--md">{{ editingProduct?.ai_config?.ai_generated ? 'Sim' : 'Não' }}</div>
+                    <div class="stat-tile__label">Criado com IA</div>
                   </div>
                 </div>
               </mat-card-content>
             </mat-card>
 
-            <!-- AÇÕES INTELIGENTES -->
+            <!-- SUGESTÕES SALVAS PELO ENRIQUECIMENTO -->
             <mat-card class="info-card info-card--purple">
               <mat-card-header>
                 <mat-card-title class="info-card__title info-card__title--purple">
                   <mat-icon>psychology</mat-icon>
-                  Ações Inteligentes Disponíveis
+                  Sugestões da IA (Gemini)
                 </mat-card-title>
               </mat-card-header>
               <mat-card-content>
+                <div *ngIf="sugestoesIa as s; else semSugestoes">
+                  <p *ngIf="s['suggested_description']"><strong>Descrição sugerida:</strong> {{ s['suggested_description'] }}</p>
+                  <p *ngIf="mercadoIa?.export_opportunities?.length"><strong>Oportunidades:</strong> {{ mercadoIa?.export_opportunities?.join(', ') }}</p>
+                  <p *ngIf="mercadoIa?.risk_factors?.length"><strong>Riscos:</strong> {{ mercadoIa?.risk_factors?.join(', ') }}</p>
+                  <p *ngIf="mercadoIa?.destinos_ja_exportados?.length"><strong>Destinos já exportados:</strong> {{ mercadoIa?.destinos_ja_exportados?.join(', ') }}</p>
+                  <button type="button" mat-stroked-button (click)="aplicarSugestoesIa()" [disabled]="isViewMode">
+                    <mat-icon>done_all</mat-icon> Aplicar nos campos vazios
+                  </button>
+                </div>
+                <ng-template #semSugestoes>
+                  <p class="integration-tile__meta">Nenhuma sugestão ainda. Salve o produto e use "Enriquecer com IA".</p>
+                </ng-template>
                 <div class="smart-actions-grid">
-
-                  <button type="button" mat-raised-button color="primary" (click)="enrichProductWithAI()">
+                  <button type="button" mat-raised-button color="primary" (click)="enrichProductWithAI()"
+                          [disabled]="processandoIa || isViewMode || !editingProduct?.product_id">
                     <mat-icon>auto_awesome</mat-icon>
-                    Enriquecer com IA
+                    {{ processandoIa ? 'Analisando...' : 'Enriquecer com IA' }}
                   </button>
-
-                  <button type="button" mat-raised-button color="primary" (click)="predictPrices()">
-                    <mat-icon>trending_up</mat-icon>
-                    Predizer Preços
-                  </button>
-
-                  <button type="button" mat-stroked-button (click)="validateWithAI()">
+                  <button type="button" mat-stroked-button (click)="validateCurrentProduct()">
                     <mat-icon>verified</mat-icon>
-                    Validar com IA
+                    Validar produto
                   </button>
-
-                  <button type="button" mat-stroked-button (click)="optimizeProduct()">
-                    <mat-icon>tune</mat-icon>
-                    Otimizar Produto
-                  </button>
-
                 </div>
               </mat-card-content>
             </mat-card>
           </div>
         </mat-tab>
 
-        <!-- ABA 7: INTEGRAÇÕES -->
+        <!-- ABA 7: INTEGRAÇÕES (somente dados reais, leitura) -->
         <mat-tab label="INTEGRAÇÕES">
           <div class="tab-content">
-
-            <!-- BOLSAS E MERCADOS -->
-            <mat-card class="info-card info-card--blue info-card--spaced">
-              <mat-card-header>
-                <mat-card-title class="info-card__title info-card__title--blue">
-                  <mat-icon>timeline</mat-icon>
-                  Bolsas e Mercados - Preços em Tempo Real
-                </mat-card-title>
-              </mat-card-header>
-              <mat-card-content>
-                <div class="integration-grid">
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">check_circle</mat-icon>
-                    <div class="integration-tile__name">CBOT</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__value">$485.50/MT</div>
-                  </div>
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">check_circle</mat-icon>
-                    <div class="integration-tile__name">B3</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__value">R$ 2,485/MT</div>
-                  </div>
-
-                  <div class="integration-tile integration-tile--pending">
-                    <mat-icon class="integration-tile__icon--pending">warning</mat-icon>
-                    <div class="integration-tile__name">LME</div>
-                    <div class="integration-tile__status">Pendente</div>
-                    <div class="integration-tile__value integration-tile__value--muted">N/A</div>
-                  </div>
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">check_circle</mat-icon>
-                    <div class="integration-tile__name">ICE</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__value">€455.20/MT</div>
-                  </div>
-
-                </div>
-              </mat-card-content>
-            </mat-card>
-
-            <!-- SISTEMAS GOVERNAMENTAIS -->
             <mat-card class="info-card info-card--amber info-card--spaced">
               <mat-card-header>
                 <mat-card-title class="info-card__title info-card__title--amber">
                   <mat-icon>account_balance</mat-icon>
-                  Sistemas Governamentais
+                  Nomenclatura oficial (Portal Único Siscomex)
                 </mat-card-title>
               </mat-card-header>
               <mat-card-content>
                 <div class="integration-grid">
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">verified_user</mat-icon>
-                    <div class="integration-tile__name">SISCOMEX</div>
-                    <div class="integration-tile__status">Integração Ativa</div>
-                    <div class="integration-tile__meta">Última sync: Hoje 13:45</div>
+                  <div class="integration-tile" [class.integration-tile--pending]="!ncmStatus?.valido">
+                    <mat-icon [class.integration-tile__icon--ok]="ncmStatus?.valido" [class.integration-tile__icon--pending]="!ncmStatus?.valido">
+                      {{ ncmStatus?.valido ? 'verified_user' : 'help_outline' }}
+                    </mat-icon>
+                    <div class="integration-tile__name">NCM {{ productForm.get('ncm_code')?.value || '—' }}</div>
+                    <div class="integration-tile__status">
+                      {{ !ncmStatus ? 'Não consultada' : ncmStatus.valido ? 'Vigente' : ncmStatus.disponivel ? 'Não encontrada' : 'Base indisponível' }}
+                    </div>
+                    <div class="integration-tile__meta" *ngIf="ncmStatus?.vigencia">Base de {{ ncmStatus?.vigencia }}</div>
                   </div>
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">receipt_long</mat-icon>
-                    <div class="integration-tile__name">Receita Federal</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__meta">NCM validado</div>
-                  </div>
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">agriculture</mat-icon>
-                    <div class="integration-tile__name">MAPA</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__meta">Certificações atualizadas</div>
-                  </div>
-
                 </div>
               </mat-card-content>
             </mat-card>
 
-            <!-- ERP E SISTEMAS -->
-            <mat-card class="info-card info-card--lime">
+            <mat-card class="info-card info-card--blue">
               <mat-card-header>
-                <mat-card-title class="info-card__title info-card__title--lime">
-                  <mat-icon>integration_instructions</mat-icon>
-                  ERP e Sistemas Conectados
+                <mat-card-title class="info-card__title info-card__title--blue">
+                  <mat-icon>currency_exchange</mat-icon>
+                  Câmbio de referência
                 </mat-card-title>
               </mat-card-header>
               <mat-card-content>
-                <div class="integration-grid">
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">business</mat-icon>
-                    <div class="integration-tile__name">SAP ERP</div>
-                    <div class="integration-tile__status">Integração Ativa</div>
-                    <div class="integration-tile__meta">Sincronizado</div>
+                <div class="integration-grid" *ngIf="cotacoes.length; else semCambio">
+                  <div class="integration-tile" *ngFor="let c of cotacoes">
+                    <mat-icon class="integration-tile__icon--ok">paid</mat-icon>
+                    <div class="integration-tile__name">{{ c.pair || c.currency + '/BRL' }}</div>
+                    <div class="integration-tile__value">R$ {{ c.rate | number: '1.4-4' }}</div>
+                    <div class="integration-tile__meta">{{ c.sourceLabel }} · {{ c.quotedAt | date: 'dd/MM HH:mm' }}</div>
                   </div>
-
-                  <div class="integration-tile integration-tile--pending">
-                    <mat-icon class="integration-tile__icon--pending">warehouse</mat-icon>
-                    <div class="integration-tile__name">WMS</div>
-                    <div class="integration-tile__status">Configurando</div>
-                    <div class="integration-tile__meta integration-tile__meta--pending">Em progresso</div>
-                  </div>
-
-                  <div class="integration-tile">
-                    <mat-icon class="integration-tile__icon--ok">local_shipping</mat-icon>
-                    <div class="integration-tile__name">TMS</div>
-                    <div class="integration-tile__status">Conectado</div>
-                    <div class="integration-tile__meta">Operacional</div>
-                  </div>
-
                 </div>
+                <ng-template #semCambio><p class="integration-tile__meta">{{ cotacoesErro || 'Carregando cotações...' }}</p></ng-template>
               </mat-card-content>
             </mat-card>
           </div>
@@ -665,7 +551,7 @@
         <button type="button" mat-raised-button (click)="saveAsDraft()"
                 [disabled]="isSaving || isViewMode">
           <mat-icon>save_alt</mat-icon>
-          Salvar Rascunho
+          Salvar como Pendente
         </button>
 
         <button type="submit" mat-raised-button color="primary"

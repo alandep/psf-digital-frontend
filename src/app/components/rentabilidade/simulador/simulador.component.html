@@ -33,15 +33,8 @@
       <mat-card-content>
         <form [formGroup]="simulacaoForm" class="simulation-form">
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Produto</mat-label>
-            <mat-select formControlName="product">
-              @for (product of products; track product) {
-                <mat-option [value]="product">{{ product }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-
+          <app-ref-autocomplete class="full-width" formControlName="product" label="Produto (catálogo)" [required]="true"
+            placeholder="Buscar produto por nome ou NCM" [options]="products"></app-ref-autocomplete>
           <div class="form-row">
             <mat-form-field appearance="outline">
               <mat-label>Volume</mat-label>
@@ -67,8 +60,8 @@
             <mat-form-field appearance="outline">
               <mat-label>Moeda</mat-label>
               <mat-select formControlName="currency">
-                @for (currency of currencies; track currency) {
-                  <mat-option [value]="currency">{{ currency }}</mat-option>
+                @for (currency of currencies; track currency.value) {
+                  <mat-option [value]="currency.value">{{ currency.value }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
@@ -77,35 +70,43 @@
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Incoterm</mat-label>
             <mat-select formControlName="incoterm">
-              @for (incoterm of incoterms; track incoterm) {
-                <mat-option [value]="incoterm">{{ incoterm }}</mat-option>
+              @for (incoterm of incoterms; track incoterm.value) {
+                <mat-option [value]="incoterm.value">{{ incoterm.value }} — {{ incoterm.nome }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Porto de Origem</mat-label>
-            <mat-select formControlName="originPort">
-              @for (port of ports; track port) {
-                <mat-option [value]="port">{{ port }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>País de Destino</mat-label>
-            <mat-select formControlName="destinationCountry">
-              @for (country of countries; track country) {
-                <mat-option [value]="country">{{ country }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-
+          <app-ref-autocomplete class="full-width" formControlName="originPort" label="Porto de Origem"
+            placeholder="Buscar porto" [options]="ports"></app-ref-autocomplete>
+          <app-ref-autocomplete class="full-width" formControlName="destinationCountry" label="País de Destino" [required]="true"
+            placeholder="Buscar país" [options]="countries"></app-ref-autocomplete>
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Taxa de Câmbio (BRL)</mat-label>
             <input matInput type="number" step="0.0001" formControlName="exchangeRate" placeholder="Cotação do dia">
-            <mat-hint *ngIf="taxaInfo">{{ taxaInfo }}</mat-hint>
+            <mat-hint>{{ taxaInfo || 'Vazio = PTAX de venda do Banco Central' }}</mat-hint>
           </mat-form-field>
+          <mat-expansion-panel class="full-width custos-panel">
+            <mat-expansion-panel-header>
+              <mat-panel-title>Custos conhecidos (opcional, em R$)</mat-panel-title>
+            </mat-expansion-panel-header>
+            <p class="hint-text">Campos vazios são estimados pela proporção real das suas exportações (mesmo produto e destino).</p>
+            <div class="form-row">
+              <mat-form-field appearance="outline"><mat-label>Produto/aquisição</mat-label><input matInput type="number" min="0" formControlName="custoProduto"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Frete internacional</mat-label><input matInput type="number" min="0" formControlName="custoLogistico"></mat-form-field>
+            </div>
+            <div class="form-row">
+              <mat-form-field appearance="outline"><mat-label>Portuário (THC)</mat-label><input matInput type="number" min="0" formControlName="custoPortuario"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Seguro</mat-label><input matInput type="number" min="0" formControlName="custoSeguro"></mat-form-field>
+            </div>
+            <div class="form-row">
+              <mat-form-field appearance="outline"><mat-label>Impostos</mat-label><input matInput type="number" min="0" formControlName="custoImpostos"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Comissão (%)</mat-label><input matInput type="number" min="0" max="100" formControlName="comissaoPct"></mat-form-field>
+            </div>
+            <mat-form-field appearance="outline" class="full-width"><mat-label>Custo financeiro (%)</mat-label><input matInput type="number" min="0" max="100" formControlName="financeiroPct"></mat-form-field>
+          </mat-expansion-panel>
+          @if (erro) {
+            <div class="form-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ erro }}</span></div>
+          }
 
           <button
             mat-raised-button
@@ -157,6 +158,24 @@
           </mat-card>
         </div>
 
+        <div class="form-info">
+          <mat-icon>info</mat-icon>
+          <span>Câmbio {{ result.cambio | number:'1.4-4' }} ({{ result.fonteCambio }}) · {{ result.produtoNome }}</span>
+        </div>
+        @for (a of result.avisos; track a) {
+          <div class="form-info"><mat-icon>warning</mat-icon><span>{{ a }}</span></div>
+        }
+        <mat-card class="breakdown-card">
+          <mat-card-content>
+            <button mat-stroked-button color="primary" (click)="analisar()" [disabled]="analisando">
+              <mat-icon>psychology</mat-icon> {{ analisando ? 'Analisando...' : 'Analisar com IA' }}
+            </button>
+            @if (analise) {
+              <p style="white-space: pre-line; margin-top: 12px">{{ analise.texto }}</p>
+              <small>{{ analise.origem === 'IA' ? 'Gemini' : 'Regras' }}{{ analise.aviso ? ' · ' + analise.aviso : '' }}</small>
+            }
+          </mat-card-content>
+        </mat-card>
         <!-- Cost Breakdown -->
         <mat-card class="breakdown-card">
           <mat-card-header>
@@ -228,7 +247,7 @@
           <!-- Volume -->
           <ng-container matColumnDef="volume">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Volume</th>
-            <td mat-cell *matCellDef="let row">{{ row.volume | number }} ton</td>
+            <td mat-cell *matCellDef="let row">{{ row.volume | number }}</td>
           </ng-container>
 
           <!-- Receita -->

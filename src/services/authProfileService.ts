@@ -12,7 +12,7 @@ import {
   ProfilePermission
 } from '../types/perfil-acesso';
 import { LicenseAccessMode } from '../types/saas-billing';
-import { PerfilAcessoMockService } from './perfilAcessoMockService';
+import { CATALOGO_TELAS, normalizarTela, telaGovernada } from './catalogo-telas';
 import { environment } from '../environments/environment';
 
 /** Resposta de GET /bff/acesso/me. */
@@ -37,6 +37,10 @@ export interface AcessoMeDto {
   limits: Record<string, number | null>;
   modulePrefixes: Record<string, string>;
   readOnlyRoles: string[];
+  /** Nome do perfil personalizado (papel PERFIL:<id>). */
+  profileName?: string | null;
+  /** Permissões do perfil personalizado (tela -> ações); null para papéis de sistema. */
+  permissions?: Record<string, string[]> | null;
 }
 
 const ACCESS_KEY = 'eip_access_me';
@@ -67,7 +71,6 @@ export class AuthProfileService {
   private static readonly ALWAYS_ALLOWED_ADMIN_SCREENS = ['admin/assinatura', 'admin/exportar-dados'];
 
   private http = inject(HttpClient);
-  private catalogService = inject(PerfilAcessoMockService);
 
   private profileSubject = new BehaviorSubject<AccessProfile | null>(null);
   readonly profile$ = this.profileSubject.asObservable();
@@ -172,7 +175,7 @@ export class AuthProfileService {
   private buildRealProfile(me: AcessoMeDto): AccessProfile {
     const now = new Date();
     const permissions: ProfilePermission[] = [];
-    for (const mod of this.catalogService.getModuleCatalog()) {
+    for (const mod of CATALOGO_TELAS) {
       for (const sc of mod.screens) {
         const actions = sc.actions.filter((a) => this.evaluate(me, this.currentLicenseMode, sc.screenId, a));
         if (actions.length > 0) { permissions.push({ screenId: sc.screenId, actions }); }
@@ -180,7 +183,7 @@ export class AuthProfileService {
     }
     return {
       id: me.userId,
-      name: me.role ?? 'Sem perfil',
+      name: me.profileName ?? me.role ?? 'Sem perfil',
       description: me.name,
       color: '#1976d2',
       system: true,
@@ -229,6 +232,10 @@ export class AuthProfileService {
     }
 
     if (isAdmin) { return true; }
+    if (me.permissions && telaGovernada(screen)) {
+      // Perfil personalizado: telas do catálogo seguem as permissões marcadas (espelha AccessPolicyService).
+      return (me.permissions[normalizarTela(screen)] ?? []).includes(action);
+    }
     if (screen.startsWith('admin/')) { return false; }
     if ((me.readOnlyRoles ?? []).includes(role)) { return action === 'view'; }
     return !screen.startsWith('admin/');
@@ -268,7 +275,7 @@ export class AuthProfileService {
   // Every screen in the catalog with all of its actions.
   private buildFullCatalogPermissions(): ProfilePermission[] {
     const perms: ProfilePermission[] = [];
-    for (const mod of this.catalogService.getModuleCatalog()) {
+    for (const mod of CATALOGO_TELAS) {
       for (const sc of mod.screens) {
         perms.push({ screenId: sc.screenId, actions: [...sc.actions] });
       }
@@ -294,8 +301,7 @@ export class AuthProfileService {
   // Detects the full-access condition from a materialized profile: the profile
   // covers every screen the catalog knows about.
   private detectFullAccess(profile: AccessProfile): boolean {
-    const totalScreens = this.catalogService
-      .getModuleCatalog()
+    const totalScreens = CATALOGO_TELAS
       .reduce((sum, m) => sum + m.screens.length, 0);
     const covered = profile.permissions.filter((p) => p.actions.length > 0).length;
     return (profile.system && covered >= totalScreens) || covered >= totalScreens;
@@ -452,7 +458,7 @@ export class AuthProfileService {
     const normalized = this.normalizeRoute(route);
     if (!normalized) { return null; }
     const catalogRoutes: string[] = [];
-    for (const mod of this.catalogService.getModuleCatalog()) {
+    for (const mod of CATALOGO_TELAS) {
       for (const sc of mod.screens) { catalogRoutes.push(sc.route); }
     }
     let best: string | null = null;

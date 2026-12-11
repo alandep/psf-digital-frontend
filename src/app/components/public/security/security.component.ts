@@ -1,9 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
 import { PublicHeaderComponent } from '../public-header/public-header.component';
 import { PublicFooterComponent } from '../public-footer/public-footer.component';
 
@@ -17,13 +15,14 @@ interface SecurityBlock {
 interface TrustTopic {
   id: string;
   label: string;
+  icon: string;
 }
 
 @Component({
   selector: 'app-public-security',
   standalone: true,
   imports: [
-    CommonModule, RouterModule, MatButtonModule, MatIconModule, MatCardModule,
+    CommonModule, RouterModule, MatIconModule,
     PublicHeaderComponent, PublicFooterComponent,
   ],
   templateUrl: './security.component.html',
@@ -44,14 +43,14 @@ export class SecurityComponent {
   ];
 
   trustTopics: TrustTopic[] = [
-    { id: 'security', label: 'Security' },
-    { id: 'privacy', label: 'Privacy' },
-    { id: 'data-processing', label: 'Data Processing' },
-    { id: 'subprocessors', label: 'Subprocessors' },
-    { id: 'availability', label: 'Availability' },
-    { id: 'ai', label: 'AI' },
-    { id: 'legal', label: 'Legal' },
-    { id: 'status', label: 'Status' },
+    { id: 'security', label: 'Segurança', icon: 'shield' },
+    { id: 'privacy', label: 'Privacidade', icon: 'privacy_tip' },
+    { id: 'data-processing', label: 'Tratamento de dados', icon: 'dataset' },
+    { id: 'subprocessors', label: 'Suboperadores', icon: 'hub' },
+    { id: 'availability', label: 'Disponibilidade', icon: 'cloud_done' },
+    { id: 'ai', label: 'Uso de IA', icon: 'auto_awesome' },
+    { id: 'legal', label: 'Jurídico', icon: 'gavel' },
+    { id: 'status', label: 'Status dos serviços', icon: 'monitor_heart' },
   ];
 
   trackByBlock(_: number, b: SecurityBlock): string { return b.id; }

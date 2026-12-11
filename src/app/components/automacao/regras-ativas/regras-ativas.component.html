@@ -1,10 +1,8 @@
-<!-- Main Container -->
 <div class="regras-container">
+  @if (carregando()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  }
 
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,260 +13,222 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button class="nova-btn" *appHasPermission="'automacao/regras-ativas:create'" (click)="novaRegra()">
+        <button mat-stroked-button class="nova-btn" (click)="carregar()" matTooltip="Atualizar">
+          <mat-icon>refresh</mat-icon> Atualizar
+        </button>
+        <button mat-raised-button class="nova-btn" *appHasPermission="'automacao/criar-regra:create'" (click)="novaRegra()">
           <mat-icon>add</mat-icon> Nova Regra
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard Cards -->
   <div class="kpi-dashboard">
-    <mat-card class="kpi-card kpi-total">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>rule</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.totalRegras }}</div>
-          <div class="kpi-label">Total Regras</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-ativas">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>check_circle</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.ativas }}</div>
-          <div class="kpi-label">Ativas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-pausadas">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>pause_circle</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.pausadas }}</div>
-          <div class="kpi-label">Pausadas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-erro">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>error</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.comErro }}</div>
-          <div class="kpi-label">Com Erro</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-execucoes">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>play_arrow</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.execucoesHoje }}</div>
-          <div class="kpi-label">Execuções Hoje</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-sucesso">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>trending_up</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.taxaSucessoMedia }}%</div>
-          <div class="kpi-label">Taxa Sucesso Média</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <mat-card class="kpi-card kpi-total"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>rule</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.total ?? '—' }}</div><div class="kpi-label">Total Regras</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-ativas"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>check_circle</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.ativas ?? '—' }}</div><div class="kpi-label">Ativas</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-pausadas"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>pause_circle</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.pausadas ?? '—' }}</div><div class="kpi-label">Pausadas</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-erro"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>error</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.comErro ?? '—' }}</div><div class="kpi-label">Com Erro</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-execucoes"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>play_arrow</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.execucoesHoje ?? '—' }}</div><div class="kpi-label">Execuções Hoje</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-sucesso"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>trending_up</mat-icon></div>
+      <div class="kpi-info">
+        <div class="kpi-value">{{ kpis()?.taxaSucessoMedia != null ? kpis()!.taxaSucessoMedia + '%' : '—' }}</div>
+        <div class="kpi-label">Taxa Sucesso Média</div>
+      </div>
+    </mat-card-content></mat-card>
   </div>
 
-  <!-- Filters -->
+  @if (token(); as t) {
+    <mat-card class="token-card">
+      <mat-card-content>
+        <div class="token-head">
+          <mat-icon>vpn_key</mat-icon>
+          <strong>Novo token de webhook para "{{ t.regra }}"</strong>
+          <span class="spacer"></span>
+          <button mat-icon-button matTooltip="Fechar" (click)="token.set(null)"><mat-icon>close</mat-icon></button>
+        </div>
+        <p class="token-aviso">Guarde o token agora. Ele não será exibido novamente. Envie-o no header <code>X-EIP-Token</code> em um POST para a URL abaixo.</p>
+        <div class="token-linha"><span>URL</span><code>{{ t.url }}</code>
+          <button mat-icon-button matTooltip="Copiar URL" (click)="copiar(t.url)"><mat-icon>content_copy</mat-icon></button></div>
+        <div class="token-linha"><span>Token</span><code>{{ t.token }}</code>
+          <button mat-icon-button matTooltip="Copiar token" (click)="copiar(t.token)"><mat-icon>content_copy</mat-icon></button></div>
+      </mat-card-content>
+    </mat-card>
+  }
+
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filtros" class="filters-form">
         <mat-form-field appearance="outline" class="filter-field search-field">
           <mat-label>Buscar</mat-label>
-          <input matInput formControlName="searchText" placeholder="Nome, condição, ação...">
+          <input matInput formControlName="q" placeholder="Nome ou descrição" maxlength="120">
           <mat-icon matPrefix>search</mat-icon>
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Categoria</mat-label>
           <mat-select formControlName="categoria">
             <mat-option value="">Todas</mat-option>
-            <mat-option *ngFor="let cat of categorias" [value]="cat">{{ getCategoriaLabel(cat) }}</mat-option>
+            @for (c of categorias(); track c) { <mat-option [value]="c">{{ catLabel[c] ?? c }}</mat-option> }
           </mat-select>
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Trigger</mat-label>
-          <mat-select formControlName="trigger">
+          <mat-select formControlName="gatilho">
             <mat-option value="">Todos</mat-option>
-            <mat-option *ngFor="let t of triggers" [value]="t">{{ getTriggerLabel(t) }}</mat-option>
+            @for (g of gatilhos; track g) { <mat-option [value]="g">{{ gatLabel[g] }}</mat-option> }
           </mat-select>
         </mat-form-field>
-
         <mat-form-field appearance="outline" class="filter-field">
           <mat-label>Status</mat-label>
           <mat-select formControlName="status">
             <mat-option value="">Todos</mat-option>
-            <mat-option *ngFor="let s of statuses" [value]="s">{{ getStatusLabel(s) }}</mat-option>
+            @for (s of statuses; track s) { <mat-option [value]="s">{{ statusLabel[s] }}</mat-option> }
           </mat-select>
         </mat-form-field>
-
-        <button mat-button class="clear-filters-btn" (click)="clearFilters()">
+        <button mat-button type="button" class="clear-filters-btn" (click)="limpar()">
           <mat-icon>filter_list_off</mat-icon> Limpar
         </button>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Regras Table -->
   <mat-card class="results-card">
     <mat-card-content>
-      <div class="results-header">
-        <h3>Regras de Automação ({{ dataSource.filteredData.length }})</h3>
-      </div>
+      <div class="results-header"><h3>Regras de Automação ({{ total() }})</h3></div>
 
-      <div class="table-container">
-        <table mat-table [dataSource]="dataSource" matSort #regrasSort="matSort" class="data-table">
+      @if (erro(); as e) {
+        <div class="estado estado-erro">
+          <mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+          <button mat-button (click)="carregar()">Tentar novamente</button>
+        </div>
+      } @else if (!carregando() && total() === 0) {
+        <div class="estado">
+          <mat-icon>rule_folder</mat-icon>
+          <span>Nenhuma regra encontrada. Crie uma regra ou ajuste os filtros.</span>
+          <button mat-stroked-button *appHasPermission="'automacao/criar-regra:create'" (click)="novaRegra()">
+            <mat-icon>add</mat-icon> Nova Regra
+          </button>
+        </div>
+      }
 
-          <!-- Name -->
-          <ng-container matColumnDef="name">
+      <div class="table-container" [hidden]="total() === 0">
+        <table mat-table [dataSource]="dataSource" matSort class="data-table">
+          <ng-container matColumnDef="nome">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Nome</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="rule-name">{{ row.name }}</span>
+            <td mat-cell *matCellDef="let r">
+              <span class="rule-name" [matTooltip]="r.descricao || r.nome">{{ r.nome }}</span>
             </td>
           </ng-container>
-
-          <!-- Categoria -->
           <ng-container matColumnDef="categoria">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Categoria</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="chip chip-categoria" [ngClass]="'cat-' + row.categoria.toLowerCase()">
-                {{ getCategoriaLabel(row.categoria) }}
-              </span>
+            <td mat-cell *matCellDef="let r">
+              <span class="chip chip-categoria" [class]="'cat-' + r.categoria.toLowerCase()">{{ catLabel[r.categoria] ?? r.categoria }}</span>
             </td>
           </ng-container>
-
-          <!-- Trigger -->
-          <ng-container matColumnDef="trigger">
+          <ng-container matColumnDef="gatilho">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Trigger</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="chip chip-trigger" [ngClass]="'trigger-' + row.trigger.toLowerCase()">
-                {{ getTriggerLabel(row.trigger) }}
+            <td mat-cell *matCellDef="let r">
+              <span class="chip chip-trigger" [class]="'trigger-' + r.gatilho.tipo.toLowerCase()" [matTooltip]="r.gatilhoTexto">
+                {{ gatLabel[r.gatilho.tipo] }}
               </span>
             </td>
           </ng-container>
-
-          <!-- Status -->
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="status-badge" [ngClass]="'status-' + row.status.toLowerCase()">
-                {{ getStatusLabel(row.status) }}
+            <td mat-cell *matCellDef="let r">
+              <span class="status-badge" [class]="'status-' + r.status.toLowerCase()"
+                    [matTooltip]="r.status === 'ERRO' ? r.falhasConsecutivas + ' falha(s) consecutiva(s). Corrija e reative.' : ''">
+                {{ statusLabel[r.status] }}
               </span>
             </td>
           </ng-container>
-
-          <!-- Condition -->
-          <ng-container matColumnDef="condition">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Condição</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="condition-text" [matTooltip]="row.condition">{{ row.condition }}</span>
-            </td>
+          <ng-container matColumnDef="condicao">
+            <th mat-header-cell *matHeaderCellDef>Condição</th>
+            <td mat-cell *matCellDef="let r"><span class="condition-text" [matTooltip]="r.condicaoTexto">{{ r.condicaoTexto }}</span></td>
           </ng-container>
-
-          <!-- Action -->
-          <ng-container matColumnDef="action">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Ação</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="action-text" [matTooltip]="row.action">{{ row.action }}</span>
-            </td>
+          <ng-container matColumnDef="acao">
+            <th mat-header-cell *matHeaderCellDef>Ação</th>
+            <td mat-cell *matCellDef="let r"><span class="action-text" [matTooltip]="r.acoesTexto">{{ r.acoesTexto }}</span></td>
           </ng-container>
-
-          <!-- Last Execution -->
-          <ng-container matColumnDef="lastExecution">
+          <ng-container matColumnDef="ultimaExecucao">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Última Execução</th>
-            <td mat-cell *matCellDef="let row">
-              {{ row.lastExecution ? (row.lastExecution | date:'dd/MM/yyyy HH:mm') : '—' }}
+            <td mat-cell *matCellDef="let r"
+                [matTooltip]="r.proximaExecucao ? 'Próxima: ' + (r.proximaExecucao | date:'dd/MM/yyyy HH:mm') : ''">
+              {{ r.ultimaExecucao ? (r.ultimaExecucao | date:'dd/MM/yyyy HH:mm') : '—' }}
             </td>
           </ng-container>
-
-          <!-- Execution Count -->
-          <ng-container matColumnDef="executionCount">
+          <ng-container matColumnDef="totalExecucoes">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Execuções</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="execution-count">{{ row.executionCount }}</span>
-            </td>
+            <td mat-cell *matCellDef="let r"><span class="execution-count">{{ r.totalExecucoes }}</span></td>
           </ng-container>
-
-          <!-- Success Rate -->
-          <ng-container matColumnDef="successRate">
+          <ng-container matColumnDef="taxaSucesso">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Taxa Sucesso</th>
-            <td mat-cell *matCellDef="let row">
-              <div class="success-bar-container">
-                <div class="success-bar" [style.width.%]="row.successRate"
-                     [ngClass]="{
-                       'rate-high': row.successRate >= 95,
-                       'rate-medium': row.successRate >= 80 && row.successRate < 95,
-                       'rate-low': row.successRate < 80
-                     }">
+            <td mat-cell *matCellDef="let r">
+              @if (r.taxaSucesso !== null) {
+                <div class="success-bar-container">
+                  <div class="success-bar" [style.width.px]="r.taxaSucesso * 0.6" [class]="classeTaxa(r.taxaSucesso)"></div>
+                  <span class="rate-value">{{ r.taxaSucesso }}%</span>
                 </div>
-                <span class="rate-value">{{ row.successRate }}%</span>
-              </div>
+              } @else { <span class="rate-value">—</span> }
             </td>
           </ng-container>
-
-          <!-- Priority -->
-          <ng-container matColumnDef="priority">
+          <ng-container matColumnDef="prioridade">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Prioridade</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="priority-badge" [ngClass]="'priority-' + row.priority">
-                {{ row.priority === 1 ? 'Alta' : row.priority === 2 ? 'Média' : 'Baixa' }}
-              </span>
+            <td mat-cell *matCellDef="let r">
+              <span class="priority-badge" [class]="'prio-' + r.prioridade.toLowerCase()">{{ prioLabel[r.prioridade] ?? r.prioridade }}</span>
             </td>
           </ng-container>
-
-          <!-- Actions -->
-          <ng-container matColumnDef="actions">
+          <ng-container matColumnDef="acoes">
             <th mat-header-cell *matHeaderCellDef>Ações</th>
-            <td mat-cell *matCellDef="let row">
-              <button mat-icon-button [matTooltip]="row.status === 'ATIVA' ? 'Pausar' : 'Ativar'" (click)="toggleRegra(row)">
-                <mat-icon>{{ row.status === 'ATIVA' ? 'pause' : 'play_arrow' }}</mat-icon>
+            <td mat-cell *matCellDef="let r" class="acoes-cell">
+              <ng-container *appHasPermission="'automacao/regras-ativas:edit'">
+                <button mat-icon-button [disabled]="ocupado() === r.id"
+                        [matTooltip]="r.status === 'ATIVA' ? 'Pausar' : 'Ativar'" (click)="alternar(r)">
+                  <mat-icon>{{ r.status === 'ATIVA' ? 'pause' : 'play_arrow' }}</mat-icon>
+                </button>
+                <button mat-icon-button matTooltip="Editar" [disabled]="ocupado() === r.id" (click)="editar(r)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              </ng-container>
+              <button mat-icon-button matTooltip="Mais ações" [matMenuTriggerFor]="menu" [disabled]="ocupado() === r.id">
+                <mat-icon>more_vert</mat-icon>
               </button>
-              <button mat-icon-button matTooltip="Editar" (click)="editRegra(row)">
-                <mat-icon>edit</mat-icon>
-              </button>
+              <mat-menu #menu="matMenu">
+                <button mat-menu-item *appHasPermission="'automacao/regras-ativas:edit'" (click)="executar(r)">
+                  <mat-icon>bolt</mat-icon> Executar agora
+                </button>
+                @if (r.gatilho.tipo === 'WEBHOOK') {
+                  <button mat-menu-item *appHasPermission="'automacao/regras-ativas:edit'" (click)="gerarToken(r)">
+                    <mat-icon>vpn_key</mat-icon> {{ r.webhookConfigurado ? 'Gerar novo token' : 'Gerar token' }}
+                  </button>
+                }
+                <button mat-menu-item (click)="verHistorico(r)"><mat-icon>history</mat-icon> Ver histórico</button>
+                <button mat-menu-item class="perigo" *appHasPermission="'automacao/regras-ativas:delete'" (click)="remover(r)">
+                  <mat-icon>delete</mat-icon> Excluir
+                </button>
+              </mat-menu>
             </td>
           </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="clickable-row"></tr>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let r; columns: colunas" class="clickable-row" (dblclick)="editar(r)"></tr>
         </table>
       </div>
-
-      <mat-paginator #regrasPaginator
-        [pageSizeOptions]="[10, 25, 50, 100]"
-        [pageSize]="10"
-        showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
-
 </div>

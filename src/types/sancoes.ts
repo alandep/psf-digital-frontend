@@ -1,42 +1,70 @@
-export type SanctionListType = 'OFAC_SDN' | 'EU_SANCTIONS' | 'UN_SANCTIONS' | 'UK_SANCTIONS' | 'BR_COAF';
-export type EntityType = 'PESSOA_FISICA' | 'PESSOA_JURIDICA' | 'EMBARCACAO' | 'AERONAVE';
-export type ScreeningStatus = 'CLEAR' | 'POTENTIAL_MATCH' | 'CONFIRMED_MATCH' | 'FALSE_POSITIVE' | 'UNDER_REVIEW';
+// Contrato da tela Sanções (docs/sancoes-contract.md).
 
-export interface SanctionEntity {
+export type TipoEntidadeSancao = 'PESSOA_JURIDICA' | 'PESSOA_FISICA' | 'EMBARCACAO' | 'AERONAVE';
+export type StatusVerificacaoSancao = 'MATCH_CONFIRMADO' | 'MATCH_POTENCIAL' | 'EM_ANALISE' | 'FALSO_POSITIVO' | 'SEM_MATCH';
+export type OrigemLista = 'IMPORTADA' | 'CADASTRADA' | 'FONTE_OFICIAL';
+export type CodigoLista = 'OFAC_SDN' | 'UE' | 'ONU' | 'UK' | 'OUTRA';
+
+export interface ListaSancoes {
   id: string;
-  entityName: string;
-  entityType: EntityType;
-  listMatched: SanctionListType;
-  matchConfidence: number;
-  status: ScreeningStatus;
-  lastChecked: Date;
-  country: string;
-  aliases: string[];
-  reason: string;
-  addedDate: Date;
-  reviewedBy: string;
-  notes: string;
+  codigo: CodigoLista;
+  nome: string;
+  origem: OrigemLista;
+  fonteUrl?: string | null;
+  ultimaAtualizacao?: string | null;
+  ativa: boolean;
+  totalEntradas: number;
+  version: number;
 }
 
-export interface SanctionList {
+export interface VerificacaoSancao {
   id: string;
-  name: string;
-  type: SanctionListType;
-  totalEntities: number;
-  lastUpdate: Date;
-  isActive: boolean;
+  entidadeNome: string;
+  entidadeDocumento?: string | null;
+  entidadeTipo: TipoEntidadeSancao;
+  entidadePais?: string | null;
+  listaId?: string | null;
+  listaNome?: string | null;
+  entradaListaId?: string | null;
+  entradaNome?: string | null;
+  entradaMotivo?: string | null;
+  confiancaPercentual: number;
+  status: StatusVerificacaoSancao;
+  ultimaVerificacao: string;
+  decididoPorNome?: string | null;
+  decididoEm?: string | null;
+  justificativa?: string | null;
+  screeningId?: string | null;
+  version: number;
 }
 
-export interface SancoesMetrics {
+export interface VerificacaoPagina { items: VerificacaoSancao[]; total: number; page: number; size: number; naoConfigurado?: string | null; }
+
+export interface SancoesKpis {
   entidadesMonitoradas: number;
   matchesEncontrados: number;
   listasAtivas: number;
-  ultimaVerificacao: Date;
+  ultimaVerificacao: string | null;
+  semDadosMotivo?: string | null;
 }
 
-export interface SancoesFilters {
-  searchText: string;
-  listType: SanctionListType | '';
-  status: ScreeningStatus | '';
-  entityType: EntityType | '';
-}
+export interface SancoesEvento { id: string; evento: string; origem?: string | null; numeroEntradas?: number | null; hashArquivo?: string | null; usuarioNome?: string | null; ocorridoEm: string; }
+export interface VerificacaoDetalhe { verificacao: VerificacaoSancao; historico: SancoesEvento[]; }
+export interface Importacao { importadas: number; rejeitadas: number; linhasRejeitadas: { linha: number; motivo: string }[]; duplicadasFundidas: number; aplicada: boolean; }
+export interface LayoutImportacao { colunas: string[]; separador: string; separadorMultiplos: string; tamanhoMaximoBytes: number; }
+
+export interface NovaVerificacaoEntrada { entityName: string; taxId?: string | null; country?: string | null; entityType: TipoEntidadeSancao; }
+export interface ListaEntrada { codigo?: CodigoLista; nome?: string; origem?: OrigemLista; fonteUrl?: string | null; ativa?: boolean; version?: number; }
+export interface SancoesFiltro { q?: string; listaId?: string; status?: StatusVerificacaoSancao | ''; tipoEntidade?: TipoEntidadeSancao | ''; }
+
+export const TIPO_ENTIDADE_LABEL: Record<TipoEntidadeSancao, string> = {
+  PESSOA_JURIDICA: 'Pessoa jurídica', PESSOA_FISICA: 'Pessoa física', EMBARCACAO: 'Embarcação', AERONAVE: 'Aeronave',
+};
+export const STATUS_SANCAO_LABEL: Record<StatusVerificacaoSancao, string> = {
+  MATCH_CONFIRMADO: 'Match confirmado', MATCH_POTENCIAL: 'Match potencial', EM_ANALISE: 'Em análise',
+  FALSO_POSITIVO: 'Falso positivo', SEM_MATCH: 'Sem match',
+};
+export const CODIGO_LISTA_LABEL: Record<CodigoLista, string> = {
+  OFAC_SDN: 'OFAC SDN (EUA)', UE: 'União Europeia', ONU: 'Conselho de Segurança da ONU', UK: 'Reino Unido (OFSI)', OUTRA: 'Outra',
+};
+export const ORIGEM_LISTA_LABEL: Record<OrigemLista, string> = { IMPORTADA: 'Importada (CSV)', CADASTRADA: 'Cadastrada', FONTE_OFICIAL: 'Fonte oficial (URL)' };

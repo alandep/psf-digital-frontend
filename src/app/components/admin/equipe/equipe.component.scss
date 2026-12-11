@@ -83,3 +83,11 @@
     font-weight: 600;
   }
 }
+
+.toolbar-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.busca-equipe { flex: 1; min-width: 240px; max-width: 420px; }
+.perfil-select { max-width: 200px; }
+.voce { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #e3f2fd; color: #1565c0; }
+.equipe-erro { display: flex; align-items: center; gap: 8px; padding: 10px; color: #c62828; }
+.sem-dados { padding: 24px; text-align: center; color: #757575; }
+

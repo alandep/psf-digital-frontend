@@ -1,163 +1,222 @@
-<app-public-header [statusLabel]="statusLabel"></app-public-header>
+<div class="eip-public">
+<app-public-header [statusLabel]="statusLabel" [statusOk]="statusOk"></app-public-header>
 
 <!-- 1. HERO -->
 <section class="hero">
-  <div class="hero-inner">
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="hero-orbit" aria-hidden="true"></div>
+  <div class="eip-container hero-inner">
     <div class="hero-copy">
-      <span class="eyebrow">EXPORT INTELLIGENCE PLATFORM</span>
-      <h1>Sua exportação. Uma única plataforma.</h1>
-      <p>Operações, documentos, logística, financeiro, compliance e IA integrada em um só lugar.</p>
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Export Intelligence Platform</span>
+      <h1>Sua exportação.<br><span class="eip-gradient-text">Uma única plataforma.</span></h1>
+      <p class="lead">Operações, documentos, logística, financeiro, compliance e IA integrados em um só lugar, feitos para o exportador brasileiro.</p>
       <div class="hero-ctas">
-        <a mat-flat-button color="primary" class="cta-primary" routerLink="/signup">Experimentar grátis por 14 dias</a>
-        <a mat-stroked-button class="cta-stroked" routerLink="/precos">Conhecer os planos</a>
+        <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/signup">
+          Experimentar grátis por 14 dias <mat-icon>arrow_forward</mat-icon>
+        </a>
+        <a class="eip-btn eip-btn--glass eip-btn--lg" routerLink="/precos">Conhecer os planos</a>
       </div>
-      <a class="login-line" routerLink="/login">Já possui uma conta? Entrar no EIP</a>
+      <ul class="hero-points">
+        <li><mat-icon>check_circle</mat-icon>14 dias grátis</li>
+        <li><mat-icon>check_circle</mat-icon>Sem cartão de crédito</li>
+        <li><mat-icon>check_circle</mat-icon>Usuários ilimitados</li>
+      </ul>
+      <a class="login-line" routerLink="/login">Já possui uma conta? <strong>Entrar no EIP</strong></a>
     </div>
 
-    <div class="hero-mock">
-      <div class="browser">
-        <div class="bar"><span></span><span></span><span></span></div>
-        <div class="screen">
-          <div class="mock-title">Command Center</div>
+    <div class="hero-visual" aria-label="Prévia ilustrativa do Command Center">
+      <div class="window">
+        <div class="window-bar">
+          <span></span><span></span><span></span>
+          <em>Command Center</em>
+        </div>
+        <div class="window-body">
           <div class="kpis">
-            <div class="kpi"><small>Exportações</small><strong>128</strong></div>
-            <div class="kpi"><small>Embarques</small><strong>42</strong></div>
-            <div class="kpi"><small>Compliance</small><strong>98%</strong></div>
+            <div class="kpi"><small>Exportações</small><strong>128</strong><i class="up">+12%</i></div>
+            <div class="kpi"><small>Embarques</small><strong>42</strong><i class="up">+5</i></div>
+            <div class="kpi"><small>Compliance</small><strong>98%</strong><i>em dia</i></div>
           </div>
-          <div class="bars">
-            <div class="b" style="height:38%"></div>
-            <div class="b" style="height:62%"></div>
-            <div class="b" style="height:48%"></div>
-            <div class="b" style="height:80%"></div>
-            <div class="b" style="height:56%"></div>
-            <div class="b" style="height:70%"></div>
+          <div class="chart">
+            <div class="chart-head"><span>Volume exportado</span><span class="legend"><b></b>USD</span></div>
+            <div class="bars">
+              <div class="b" style="height:38%"></div>
+              <div class="b" style="height:62%"></div>
+              <div class="b" style="height:48%"></div>
+              <div class="b" style="height:80%"></div>
+              <div class="b" style="height:56%"></div>
+              <div class="b hl" style="height:92%"></div>
+            </div>
+          </div>
+          <div class="rows">
+            <div class="row"><mat-icon>directions_boat</mat-icon><span>Santos → Xangai</span><em class="ok">Em trânsito</em></div>
+            <div class="row"><mat-icon>description</mat-icon><span>DU-E registrada</span><em class="ok">Liberada</em></div>
           </div>
         </div>
       </div>
+      <div class="float-card fc-ai"><mat-icon>auto_awesome</mat-icon><div><strong>IA do EIP</strong><small>Documentos preenchidos por OCR</small></div></div>
+      <div class="float-card fc-fx"><mat-icon>currency_exchange</mat-icon><div><strong>Câmbio ao vivo</strong><small>USD, EUR e CNY</small></div></div>
+      <span class="visual-note">Prévia ilustrativa</span>
     </div>
   </div>
 </section>
 
 <!-- 2. TRUST BAR -->
 <section class="trustbar">
-  <div class="trustbar-inner">
-    <div class="trust-item" *ngFor="let t of trustItems">
-      <mat-icon>check_circle</mat-icon><span>{{ t }}</span>
+  <div class="eip-container">
+    <div class="trust-card">
+      <div class="trust-item" *ngFor="let t of trustItems">
+        <span class="eip-icon-tile"><mat-icon>{{ t.icon }}</mat-icon></span>
+        <span>{{ t.label }}</span>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- 3. Conheça o EIP -->
-<section class="features">
-  <div class="section-head">
-    <h2>Conheça o EIP</h2>
-    <p>Uma plataforma completa para operar o comércio exterior.</p>
-  </div>
-  <div class="feature-grid">
-    <mat-card class="feature-card" *ngFor="let f of features">
-      <mat-icon>{{ f.icon }}</mat-icon>
-      <h3>{{ f.title }}</h3>
-      <p>{{ f.desc }}</p>
-    </mat-card>
-  </div>
-  <div class="center">
-    <a mat-stroked-button color="primary" routerLink="/site">Conhecer todas as funcionalidades</a>
+<section class="eip-section features">
+  <div class="eip-container">
+    <div class="eip-section-head">
+      <span class="eip-eyebrow">Plataforma</span>
+      <h2>Tudo o que a sua exportação precisa, integrado</h2>
+      <p>Uma plataforma completa para operar o comércio exterior, do pedido ao recebimento.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="eip-card eip-card--hover feature-card" *ngFor="let f of features">
+        <span class="eip-icon-tile"><mat-icon>{{ f.icon }}</mat-icon></span>
+        <h3>{{ f.title }}</h3>
+        <p>{{ f.desc }}</p>
+      </article>
+    </div>
+    <div class="center">
+      <a class="eip-btn eip-btn--outline" routerLink="/site">Conhecer todas as funcionalidades <mat-icon>arrow_forward</mat-icon></a>
+    </div>
   </div>
 </section>
 
 <!-- 3b. COMO FUNCIONA -->
-<section class="how">
-  <div class="section-head">
-    <h2>Como funciona</h2>
-    <p>Da empresa à exportação com IA em cada etapa, em cinco passos.</p>
-  </div>
-  <div class="how-flow">
-    <div class="how-step" *ngFor="let s of steps; trackBy: trackByStep">
-      <div class="how-circle">
-        <span class="how-num">{{ s.n }}</span>
-        <mat-icon>{{ s.icon }}</mat-icon>
-      </div>
-      <span class="how-label">{{ s.label }}</span>
+<section class="eip-section eip-section--surface how">
+  <div class="eip-container">
+    <div class="eip-section-head">
+      <span class="eip-eyebrow">Como funciona</span>
+      <h2>Da empresa à exportação em cinco passos</h2>
+      <p>Com IA em cada etapa para cadastrar, preencher documentos e acompanhar a operação.</p>
     </div>
-  </div>
-  <div class="center how-ctas">
-    <a mat-flat-button color="primary" routerLink="/signup">Começar agora</a>
-    <a mat-stroked-button color="primary" routerLink="/demo">Ver demonstração</a>
+    <ol class="how-flow">
+      <li class="how-step" *ngFor="let s of steps; trackBy: trackByStep">
+        <div class="how-circle"><mat-icon>{{ s.icon }}</mat-icon><span class="how-num">{{ s.n }}</span></div>
+        <span class="how-label">{{ s.label }}</span>
+      </li>
+    </ol>
+    <div class="center how-ctas">
+      <a class="eip-btn eip-btn--primary" routerLink="/signup">Começar agora</a>
+      <a class="eip-btn eip-btn--outline" routerLink="/demo">Ver demonstração</a>
+    </div>
   </div>
 </section>
 
 <!-- 4. EIP INTELLIGENCE -->
-<section class="intel">
-  <div class="section-head light">
-    <span class="eyebrow">EIP INTELLIGENCE</span>
-    <h2>Inteligência para quem opera o comércio exterior</h2>
-  </div>
-
-  <div class="intel-loading" *ngIf="isLoading">
-    <mat-spinner diameter="40"></mat-spinner>
-  </div>
-
-  <div class="intel-body" *ngIf="!isLoading">
-    <div class="fx-row">
-      <div class="fx-card" *ngFor="let fx of fxCards; trackBy: trackById">
-        <div class="fx-top">
-          <strong>{{ fx.pair }}</strong>
-          <span class="fx-change" [class.up]="fx.up" [class.down]="!fx.up">
-            {{ fx.up ? '▲' : '▼' }} {{ fx.changePercent | number:'1.2-2' }}%
-          </span>
-        </div>
-        <div class="fx-value">{{ fx.value | number:'1.2-2' }}</div>
-        <div class="fx-meta">Referência: {{ fx.reference }}</div>
-        <div class="fx-meta">Fonte: {{ fx.source }}</div>
-        <div class="fx-meta small">{{ fx.updatedAt | date:'dd/MM HH:mm' }}</div>
-      </div>
+<section class="eip-section eip-section--dark intel">
+  <div class="eip-container">
+    <div class="eip-section-head">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>EIP Intelligence</span>
+      <h2>Inteligência para quem opera o comércio exterior</h2>
+      <p>Câmbio, notícias, alertas e oportunidades que afetam a sua operação.</p>
     </div>
 
-    <div class="teaser-row">
-      <div class="teaser-card" *ngFor="let it of teaserItems; trackBy: trackById">
-        <div class="teaser-top">
-          <span class="type-badge">{{ it.typeLabel }}</span>
-          <span class="impact-chip" [style.color]="it.impactColor" [style.background]="it.impactBg">
-            {{ it.impactIcon }} {{ it.impactLabel }}
-          </span>
-        </div>
-        <h4>{{ it.title }}</h4>
-        <p>{{ it.summary }}</p>
-        <a class="analysis-link" [routerLink]="['/intelligence', it.slug]">Ver análise →</a>
-      </div>
-
-      <div class="sponsored-card" *ngIf="sponsored">
-        <span class="sponsored-tag">PATROCINADO</span>
-        <div class="sponsored-adv">{{ sponsored.advertiser }}</div>
-        <h4>{{ sponsored.headline }}</h4>
-        <p>{{ sponsored.description }}</p>
-        <a mat-stroked-button color="primary">{{ sponsored.ctaLabel }}</a>
-      </div>
+    <div class="intel-loading" *ngIf="isLoading">
+      <mat-spinner diameter="40"></mat-spinner>
     </div>
 
-    <div class="center">
-      <a mat-flat-button color="primary" routerLink="/intelligence">Acessar EIP Intelligence</a>
+    <div class="intel-body" *ngIf="!isLoading">
+      <div class="fx-row" *ngIf="fxCards.length">
+        <div class="fx-card" *ngFor="let fx of fxCards; trackBy: trackById">
+          <div class="fx-top">
+            <strong>{{ fx.pair }}</strong>
+            <span class="fx-change" [class.up]="fx.up" [class.down]="!fx.up">
+              <mat-icon>{{ fx.up ? 'trending_up' : 'trending_down' }}</mat-icon>{{ fx.changePercent | number:'1.2-2' }}%
+            </span>
+          </div>
+          <div class="fx-value"><small>R$</small>{{ fx.value | number:'1.2-4' }}</div>
+          <div class="fx-meta">{{ fx.reference }} · {{ fx.source }} · {{ fx.updatedAt | date:'dd/MM HH:mm' }}</div>
+        </div>
+      </div>
+
+      <div class="teaser-row">
+        <article class="teaser-card" *ngFor="let it of teaserItems; trackBy: trackById">
+          <div class="teaser-top">
+            <span class="type-badge">{{ it.typeLabel }}</span>
+            <span class="impact-chip" [style.color]="it.impactColor" [style.background]="it.impactBg">
+              {{ it.impactIcon }} {{ it.impactLabel }}
+            </span>
+          </div>
+          <h4>{{ it.title }}</h4>
+          <p>{{ it.summary }}</p>
+          <a class="analysis-link" [routerLink]="['/intelligence', it.slug]">Ver análise <mat-icon>arrow_forward</mat-icon></a>
+        </article>
+
+        <article class="teaser-card sponsored-card" *ngIf="sponsored">
+          <span class="sponsored-tag">Patrocinado</span>
+          <div class="sponsored-adv">{{ sponsored.advertiser }}</div>
+          <h4>{{ sponsored.headline }}</h4>
+          <p>{{ sponsored.description }}</p>
+          <a class="eip-btn eip-btn--outline eip-btn--sm" [href]="sponsoredUrl" target="_blank" rel="noopener sponsored">{{ sponsored.ctaLabel }}</a>
+        </article>
+      </div>
+
+      <div class="center">
+        <a class="eip-btn eip-btn--light" routerLink="/intelligence">Acessar EIP Intelligence <mat-icon>arrow_forward</mat-icon></a>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- 5. PRICING teaser -->
-<section class="pricing">
-  <div class="section-head">
-    <h2>Planos que crescem com a sua operação</h2>
-    <p>Comece grátis por 14 dias. Sem cartão de crédito.</p>
+<section class="eip-section pricing">
+  <div class="eip-container">
+    <div class="eip-section-head">
+      <span class="eip-eyebrow">Planos</span>
+      <h2>Planos que crescem com a sua operação</h2>
+      <p>Cobrança por empresa, usuários ilimitados. Comece grátis por 14 dias, sem cartão de crédito.</p>
+    </div>
+    <div class="plan-grid">
+      <article class="eip-card eip-plan" *ngFor="let p of planCards; trackBy: trackByCode"
+               [class.eip-plan--featured]="p.highlighted" [class.eip-plan--dark]="p.code === 'ENTERPRISE'">
+        <span class="eip-plan-badge" *ngIf="p.badge">{{ p.badge }}</span>
+        <h3>{{ p.name }}</h3>
+        <div class="eip-price" *ngIf="p.price !== null; else sobConsulta">
+          <span class="cur">R$</span><span class="val">{{ p.price | number:'1.0-0' }}</span><span class="per">/mês</span>
+        </div>
+        <ng-template #sobConsulta><div class="eip-price"><span class="val consulta">Sob consulta</span></div></ng-template>
+        <p class="users"><mat-icon>groups</mat-icon>Usuários ilimitados</p>
+        <a class="eip-btn eip-btn--block eip-plan-cta"
+           [class.eip-btn--primary]="p.highlighted" [class.eip-btn--outline]="!p.highlighted && p.code !== 'ENTERPRISE'"
+           [class.eip-btn--light]="p.code === 'ENTERPRISE'"
+           [routerLink]="p.code === 'ENTERPRISE' ? '/precos' : '/signup'">
+          {{ p.code === 'ENTERPRISE' ? 'Falar com vendas' : 'Experimentar grátis' }}
+        </a>
+      </article>
+    </div>
+    <div class="center">
+      <a class="eip-btn eip-btn--text" routerLink="/precos">Ver comparação completa de recursos <mat-icon>arrow_forward</mat-icon></a>
+    </div>
   </div>
-  <div class="plan-grid">
-    <mat-card class="plan-card" *ngFor="let p of planCards; trackBy: trackByCode" [class.highlight]="p.highlighted">
-      <span class="plan-badge" *ngIf="p.badge">{{ p.badge }}</span>
-      <h3>{{ p.name }}</h3>
-      <div class="plan-price">{{ p.priceLabel }}</div>
-      <a mat-flat-button color="primary" routerLink="/signup">Experimentar grátis</a>
-    </mat-card>
-  </div>
-  <div class="center">
-    <a mat-stroked-button color="primary" routerLink="/precos">Ver comparação completa</a>
+</section>
+
+<!-- 6. CTA final -->
+<section class="final-cta">
+  <div class="eip-container">
+    <div class="final-card">
+      <div>
+        <h2>Pronto para exportar com mais inteligência?</h2>
+        <p>Crie sua conta em minutos e traga sua primeira exportação para o EIP.</p>
+      </div>
+      <div class="final-actions">
+        <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/signup">Experimentar grátis</a>
+        <a class="eip-btn eip-btn--glass eip-btn--lg" routerLink="/contact">Falar com especialista</a>
+      </div>
+    </div>
   </div>
 </section>
 
 <app-public-footer></app-public-footer>
+</div>

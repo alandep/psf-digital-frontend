@@ -1,165 +1,104 @@
-import { AfterViewInit, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { EventoProduto, SaasAdminHttpService } from '../../../services/super-admin/saas-admin-http.service';
 
-import { SaasBillingMockService } from '../../../../services/saasBillingMockService';
-import {
-  ProductEvent,
-  ProductEventName,
-  EventTypeCount,
-} from '../../../../types/saas-billing';
+interface TypeBar { event: string; label: string; count: number; percent: number; }
 
-interface TypeBar {
-  event: ProductEventName;
-  label: string;
-  count: number;
-  percent: number;
-}
+const CORES: Record<string, { color: string; bg: string }> = {
+  AI_USED: { color: '#00796b', bg: '#e0f2f1' }, PLAN_VIEWED: { color: '#1565c0', bg: '#e3f2fd' },
+  DOCUMENT_GENERATED: { color: '#00838f', bg: '#e0f7fa' }, PRODUCT_CREATED: { color: '#6a1b9a', bg: '#f3e5f5' },
+  CUSTOMER_CREATED: { color: '#5e35b1', bg: '#ede7f6' }, EXPORT_CREATED: { color: '#2e7d32', bg: '#e8f5e9' },
+  FIRST_EXPORT_CREATED: { color: '#1b5e20', bg: '#c8e6c9' }, SIGNUP_STARTED: { color: '#0277bd', bg: '#e1f5fe' },
+  SIGNUP_COMPLETED: { color: '#0277bd', bg: '#e1f5fe' }, CHECKOUT_STARTED: { color: '#ef6c00', bg: '#fff3e0' },
+  CHECKOUT_COMPLETED: { color: '#2e7d32', bg: '#e8f5e9' }, ONBOARDING_STARTED: { color: '#ad1457', bg: '#fce4ec' }
+};
 
-interface EventView {
-  label: string;
-  color: string;
-  bg: string;
-}
-
+/** Eventos de Produto cross-tenant sobre /bff/super-admin/eventos-produto. Sem mock. */
 @Component({
   selector: 'app-product-events',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, MatCardModule, MatIconModule, MatTableModule,
-    MatPaginatorModule, MatFormFieldModule, MatInputModule, MatSelectModule,
-    MatChipsModule, MatProgressBarModule, MatTooltipModule,
+    CommonModule, FormsModule, MatCardModule, MatIconModule, MatButtonModule, MatTableModule, MatPaginatorModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatProgressBarModule
   ],
   templateUrl: './product-events.component.html',
-  styleUrls: ['./product-events.component.scss'],
+  styleUrls: ['./product-events.component.scss']
 })
 export class ProductEventsComponent implements OnInit, AfterViewInit {
-  private saasBilling = inject(SaasBillingMockService);
-
+  private http = inject(SaasAdminHttpService);
+  private destroyRef = inject(DestroyRef);
   @ViewChild(MatPaginator) paginator!: MatPaginator;
 
+  readonly limite = 500;
+  dias = 30;
   isLoading = false;
-
-  typeBars: TypeBar[] = [];
+  carregandoFluxo = false;
+  erro: string | null = null;
   totalEvents = 0;
   topEventLabel = '—';
   activeTenants = 0;
   firstExportCount = 0;
-
+  typeBars: TypeBar[] = [];
+  eventOptions: { evento: string; rotulo: string }[] = [];
   displayedColumns = ['occurredAt', 'company', 'event', 'properties', 'userId'];
-  dataSource = new MatTableDataSource<ProductEvent>([]);
-
+  dataSource = new MatTableDataSource<EventoProduto>([]);
   searchTerm = '';
-  eventFilter: ProductEventName | 'ALL' = 'ALL';
-
-  eventOptions: { value: ProductEventName | 'ALL'; label: string }[] = [
-    { value: 'ALL', label: 'Todos os eventos' },
-  ];
-
-  private labelMap: Partial<Record<ProductEventName, string>> = {};
+  eventFilter = 'ALL';
+  readonly buscar$ = new Subject<string>();
 
   ngOnInit(): void {
+    this.http.tiposEvento().subscribe({ next: (t) => (this.eventOptions = t), error: () => (this.eventOptions = []) });
+    this.buscar$.pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.carregarFluxo());
     this.load();
   }
 
-  ngAfterViewInit(): void {
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.filterPredicate = (e: ProductEvent, filter: string) => {
-      const f = JSON.parse(filter) as { term: string; event: string };
-      const term = f.term.trim().toLowerCase();
-      const matchTerm =
-        !term ||
-        e.company.toLowerCase().includes(term) ||
-        e.userId.toLowerCase().includes(term) ||
-        e.properties.toLowerCase().includes(term);
-      const matchEvent = f.event === 'ALL' || e.event === f.event;
-      return matchTerm && matchEvent;
-    };
-    this.applyFilter();
-  }
+  ngAfterViewInit(): void { this.dataSource.paginator = this.paginator; }
 
   load(): void {
     this.isLoading = true;
-    this.saasBilling.getEventTypeCounts().subscribe((counts) => {
-      this.buildTypeBars(counts);
-      counts.forEach((c) => (this.labelMap[c.event] = c.label));
-      this.eventOptions = [
-        { value: 'ALL', label: 'Todos os eventos' },
-        ...counts.map((c) => ({ value: c.event, label: c.label })),
-      ];
-      this.totalEvents = counts.reduce((sum, c) => sum + c.count, 0);
-      this.topEventLabel = counts.length ? counts[0].label : '—';
-      const fe = counts.find((c) => c.event === 'FIRST_EXPORT_CREATED');
-      this.firstExportCount = fe ? fe.count : 0;
-      this.isLoading = false;
+    this.erro = null;
+    this.http.eventosResumo(this.dias).subscribe({
+      next: (r) => {
+        this.totalEvents = r.total;
+        this.topEventLabel = r.maisFrequenteRotulo ?? '—';
+        this.activeTenants = r.tenantsAtivos;
+        this.firstExportCount = r.primeirasExportacoes;
+        const max = Math.max(...r.porTipo.map((t) => t.total), 1);
+        this.typeBars = r.porTipo.map((t) => ({ event: t.evento, label: t.rotulo, count: t.total, percent: Math.round((t.total / max) * 100) }));
+        this.isLoading = false;
+      },
+      error: (e: Error) => { this.erro = e.message; this.isLoading = false; }
     });
-    this.saasBilling.getProductEvents().subscribe((events) => {
-      this.dataSource.data = events;
-      this.activeTenants = new Set(events.map((e) => e.company)).size;
-      this.applyFilter();
+    this.carregarFluxo();
+  }
+
+  carregarFluxo(): void {
+    this.carregandoFluxo = true;
+    const tipo = this.eventFilter === 'ALL' ? null : this.eventFilter;
+    this.http.eventos(this.dias, tipo, this.searchTerm.trim() || null).subscribe({
+      next: (l) => {
+        this.dataSource.data = l;
+        this.paginator?.firstPage();
+        this.carregandoFluxo = false;
+      },
+      error: (e: Error) => { this.erro = e.message; this.carregandoFluxo = false; }
     });
   }
 
-  private buildTypeBars(counts: EventTypeCount[]): void {
-    const max = Math.max(...counts.map((c) => c.count), 1);
-    this.typeBars = counts.map((c) => ({
-      event: c.event,
-      label: c.label,
-      count: c.count,
-      percent: Math.round((c.count / max) * 100),
-    }));
-  }
-
-  applyFilter(): void {
-    this.dataSource.filter = JSON.stringify({
-      term: this.searchTerm,
-      event: this.eventFilter,
-    });
-    if (this.dataSource.paginator) {
-      this.dataSource.paginator.firstPage();
-    }
-  }
-
-  trackByEvent(_: number, row: TypeBar): string {
-    return row.event;
-  }
-
-  formatNumber(n: number): string {
-    return new Intl.NumberFormat('pt-BR').format(n || 0);
-  }
-
-  eventView(name: ProductEventName): EventView {
-    const label = this.labelMap[name] ?? name;
-    switch (name) {
-      case 'SIGNUP_STARTED':
-      case 'SIGNUP_COMPLETED':
-      case 'PLAN_VIEWED':
-      case 'CHECKOUT_STARTED':
-      case 'CHECKOUT_COMPLETED':
-        return { label, color: '#1565c0', bg: '#e3f2fd' };
-      case 'ONBOARDING_STARTED':
-      case 'PRODUCT_CREATED':
-      case 'CUSTOMER_CREATED':
-        return { label, color: '#5e35b1', bg: '#ede7f6' };
-      case 'EXPORT_CREATED':
-      case 'FIRST_EXPORT_CREATED':
-        return { label, color: '#2e7d32', bg: '#e8f5e9' };
-      case 'DOCUMENT_GENERATED':
-      case 'AI_USED':
-        return { label, color: '#00796b', bg: '#e0f2f1' };
-      default:
-        return { label, color: '#616161', bg: '#f5f5f5' };
-    }
-  }
+  trackByEvent(_: number, b: TypeBar): string { return b.event; }
+  formatNumber(n: number): string { return new Intl.NumberFormat('pt-BR').format(n || 0); }
+  eventView(event: string): { color: string; bg: string } { return CORES[event] ?? { color: '#616161', bg: '#f5f5f5' }; }
 }

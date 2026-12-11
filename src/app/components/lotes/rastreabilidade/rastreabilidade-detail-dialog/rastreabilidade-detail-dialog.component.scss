@@ -590,3 +590,8 @@ $grey: #9e9e9e;
     padding: 16px 20px;
   }
 }
+
+.registrar-etapa { margin-bottom: 16px; }
+.etapa-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 12px; align-items: start; }
+.etapa-full { grid-column: 1 / -1; }
+

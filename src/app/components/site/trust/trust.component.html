@@ -1,38 +1,53 @@
-<div class="trust">
-  <header class="trust-hero">
-    <div class="hero-inner">
-      <a class="back" routerLink="/site"><mat-icon>arrow_back</mat-icon> Início</a>
-      <h1>Central de Confiança</h1>
-      <p>Segurança, privacidade e transparência no centro do EIP.</p>
+<div class="eip-public">
+  <app-public-header></app-public-header>
+
+  <header class="eip-page-hero eip-page-hero--overlap">
+    <div class="eip-container">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Trust Center</span>
+      <h1>Central de Confiança.<br><span class="eip-gradient-text">Segurança e transparência no centro do EIP.</span></h1>
+      <p>Como protegemos a sua operação: segurança, privacidade, portabilidade, disponibilidade e uso responsável de IA.</p>
     </div>
   </header>
 
-  <section class="trust-grid">
-    <mat-card class="trust-card" *ngFor="let c of cards">
-      <div class="card-icon"><mat-icon>{{ c.icon }}</mat-icon></div>
-      <h2>{{ c.title }}</h2>
-      <ul>
-        <li *ngFor="let item of c.items"><mat-icon>check</mat-icon>{{ item }}</li>
-      </ul>
-    </mat-card>
+  <section class="eip-container eip-overlap">
+    <div class="trust-grid">
+      <article class="eip-card eip-card--hover trust-card" *ngFor="let c of cards">
+        <span class="eip-icon-tile"><mat-icon>{{ c.icon }}</mat-icon></span>
+        <h2>{{ c.title }}</h2>
+        <ul>
+          <li *ngFor="let item of c.items"><mat-icon>check_circle</mat-icon>{{ item }}</li>
+        </ul>
+      </article>
 
-    <mat-card class="trust-card docs">
-      <div class="card-icon"><mat-icon>gavel</mat-icon></div>
-      <h2>Documentos legais</h2>
-      <ul>
-        <li><mat-icon>description</mat-icon> Termos de Uso e Contrato SaaS</li>
-        <li><mat-icon>description</mat-icon> Política de Privacidade</li>
-      </ul>
-      <div class="doc-links">
-        <a mat-stroked-button color="primary" routerLink="/legal/termos">Termos de Uso</a>
-        <a mat-stroked-button color="primary" routerLink="/legal/privacidade">Privacidade</a>
-      </div>
-    </mat-card>
+      <article class="eip-card eip-plan--dark trust-card docs">
+        <span class="eip-icon-tile dark"><mat-icon>gavel</mat-icon></span>
+        <h2>Documentos legais</h2>
+        <ul>
+          <li><mat-icon>description</mat-icon>Termos de Uso e Contrato SaaS</li>
+          <li><mat-icon>description</mat-icon>Política de Privacidade</li>
+        </ul>
+        <div class="doc-links">
+          <a class="eip-btn eip-btn--light eip-btn--sm" routerLink="/legal/termos">Termos de Uso</a>
+          <a class="eip-btn eip-btn--glass eip-btn--sm" routerLink="/legal/privacidade">Privacidade</a>
+        </div>
+      </article>
+    </div>
   </section>
 
-  <footer class="trust-footer">
-    <a routerLink="/site">Início</a>
-    <a routerLink="/precos">Preços</a>
-    <a routerLink="/login">Entrar</a>
-  </footer>
+  <section class="eip-final-cta trust-cta">
+    <div class="eip-container">
+      <div class="eip-final-card">
+        <div>
+          <h2>Ficou alguma dúvida sobre segurança ou LGPD?</h2>
+          <p>Fale com o nosso time e receba as informações que a sua área de TI e jurídica precisa.</p>
+        </div>
+        <div class="eip-final-actions">
+          <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/contact">Falar com o EIP</a>
+          <a class="eip-btn eip-btn--glass eip-btn--lg" routerLink="/security">Ver Segurança</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <app-public-footer></app-public-footer>
 </div>

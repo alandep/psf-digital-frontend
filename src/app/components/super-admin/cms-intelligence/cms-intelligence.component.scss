@@ -77,3 +77,7 @@
   }
 }
 @media (max-width: 900px) { .detail-panel { grid-template-columns: 1fr; } }
+
+.cms-erro { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #ffebee; color: #c62828; }
+.sem-analise { color: #757575; font-style: italic; }
+

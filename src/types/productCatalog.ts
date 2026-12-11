@@ -380,17 +380,3 @@ export const AI_ENRICHMENT_STATUS_LABELS: Record<AIEnrichmentStatus, string> = {
   FAILED: '❌ Falhou'
 };
 
-// === DADOS MOCK PARA DESENVOLVIMENTO ===
-export const MOCK_COUNTRIES = [
-  'Brasil', 'Argentina', 'Estados Unidos', 'China', 'Paraguai', 
-  'Uruguai', 'Canadá', 'França', 'Austrália', 'Ucrânia'
-];
-
-export const MOCK_NCM_CODES = [
-  '1201.90.00', '1005.90.11', '1001.99.00', '0901.11.00', 
-  '1701.14.00', '5201.00.00', '1006.30.00', '2304.00.00'
-];
-
-export const MOCK_HS_CODES = [
-  '1201', '1005', '1001', '0901', '1701', '5201', '1006', '2304'
-];

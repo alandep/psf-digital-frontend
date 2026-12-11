@@ -1,0 +1,7 @@
+// Integração real (/bff/admin/configuracoes)
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.erro-geral { display: flex; gap: 8px; align-items: center; background: #ffebee; color: #b71c1c; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+.info-field { display: flex; align-items: center; gap: 8px; color: #37474f; margin: 4px 0 8px; mat-icon { color: #1565c0; } }
+.aplicado { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #607d8b; margin: 4px 0 8px;
+  mat-icon { font-size: 15px; width: 15px; height: 15px; } }
+.restaurar { margin-bottom: 8px; }

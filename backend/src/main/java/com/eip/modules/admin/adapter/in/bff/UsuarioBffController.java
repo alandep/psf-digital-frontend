@@ -79,6 +79,22 @@ public class UsuarioBffController {
         return useCase.alterarStatus(id, req.status());
     }
 
+    /** Convite da tela Equipe: e-mail + perfil (nome opcional). */
+    public record ConviteRequest(String email, String nome, String role) {
+    }
+
+    @PostMapping("/convites")
+    @PreAuthorize("@rbac.can('admin/usuarios','create')")
+    public UsuarioView convidar(@RequestBody ConviteRequest req) {
+        return useCase.convidar(req.email(), req.nome(), req.role());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    @PreAuthorize("@rbac.can('admin/usuarios','delete')")
+    public void remover(@PathVariable UUID id) {
+        useCase.remover(id);
+    }
+
     @PostMapping("/{id}/reset-senha")
     @PreAuthorize("@rbac.can('admin/usuarios','edit')")
     public Map<String, Object> resetarSenha(@PathVariable UUID id) {

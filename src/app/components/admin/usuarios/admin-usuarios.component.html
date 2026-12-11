@@ -114,7 +114,7 @@
           <mat-label>Perfil</mat-label>
           <mat-select formControlName="role">
             <mat-option value="">Todos</mat-option>
-            <mat-option *ngFor="let r of roles" [value]="r">{{ r }}</mat-option>
+            <mat-option *ngFor="let r of roles" [value]="r.valor">{{ r.nome }}</mat-option>
           </mat-select>
         </mat-form-field>
 
@@ -169,7 +169,7 @@
           <ng-container matColumnDef="role">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Perfil</th>
             <td mat-cell *matCellDef="let row">
-              <span class="role-chip" [ngClass]="getRoleClass(row.role)">{{ row.role }}</span>
+              <span class="role-chip" [ngClass]="getRoleClass(row.role)">{{ nomePerfil(row.role) }}</span>
             </td>
           </ng-container>
 

@@ -64,9 +64,9 @@ public class BillingJdbcAdapter
     @Override
     public void save(DemoRequest r) {
         jdbc.update("insert into demo_request (id, name, email, phone, company, cnpj, message, "
-                + "origin, ip, status, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?)",
+                + "origin, ip, status, created_at, utm_source, utm_campaign) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?, ?, ?)",
                 r.id(), r.name(), r.email(), r.phone(), r.company(), r.cnpj(), r.message(),
-                r.origin(), r.ip(), Timestamp.from(r.createdAt().toInstant()));
+                r.origin(), r.ip(), Timestamp.from(r.createdAt().toInstant()), r.utmSource(), r.utmCampaign());
     }
 
     @Override

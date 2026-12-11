@@ -214,3 +214,10 @@ mat-form-field {
     padding: 16px;
   }
 }
+
+.contract-form { display: flex; flex-direction: column; gap: 4px; }
+.contract-form .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.section-title { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 15px; }
+.costs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.cost-label { display: block; font-size: 12px; opacity: .7; }
+

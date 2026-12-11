@@ -1,7 +1,8 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged, forkJoin } from 'rxjs';
+import { Subject, takeUntil, debounceTime, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 // Angular Material Components
@@ -26,11 +27,11 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
 
 // Services and Types
-import { RastreabilidadeMockService } from '../../../../services/rastreabilidadeMockService';
+import { RastreabilidadeHttpService } from '../../../services/lotes/rastreabilidade-http.service';
+import { saveBlob } from '../../../shared/utils/file-download';
 import { RastreabilidadeDetailDialogComponent } from './rastreabilidade-detail-dialog/rastreabilidade-detail-dialog.component';
 import {
   RastreabilidadeLote,
-  RastreabilidadeFilters,
   RastreabilidadeMetrics
 } from '../../../../types/rastreabilidade';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
@@ -69,7 +70,7 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
 export class RastreabilidadeComponent implements OnInit, OnDestroy {
 
   // Services
-  private rastreabilidadeService = inject(RastreabilidadeMockService);
+  private rastreabilidadeService = inject(RastreabilidadeHttpService);
   private formBuilder = inject(FormBuilder);
   private snackBar = inject(MatSnackBar);
   private dialog = inject(MatDialog);
@@ -85,6 +86,10 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
   // Forms
   filterForm!: FormGroup;
   aiSearchText = '';
+  /** Interpretação da última pergunta (IA ou busca local) e origem. */
+  interpretacaoIa: string | null = null;
+  origemIa: string | null = null;
+  exportando = false;
 
   // Table Configuration
   displayedColumns = [
@@ -105,13 +110,13 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
   warehouses: string[] = [];
   countries: string[] = [];
   clients: string[] = [];
-  statuses: string[] = ['Em Produção', 'No Armazém', 'Em Trânsito', 'No Porto', 'Embarcado', 'Entregue'];
+  containers: string[] = [];
+  statuses: string[] = [];
 
   private destroy$ = new Subject<void>();
 
   ngOnInit(): void {
     this.initializeForms();
-    this.loadFilterOptions();
     this.loadLotes();
     this.loadMetrics();
     this.setupFilterSubscription();
@@ -140,21 +145,22 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Opções de filtro derivadas dos lotes reais carregados. */
   private loadFilterOptions(): void {
-    this.harvests = this.rastreabilidadeService.getHarvests();
-    this.farms = this.rastreabilidadeService.getFarms();
-    this.warehouses = this.rastreabilidadeService.getWarehouses();
-    this.countries = this.rastreabilidadeService.getCountries();
-    this.clients = this.rastreabilidadeService.getClients();
+    const uniq = (f: (l: RastreabilidadeLote) => string | null | undefined) =>
+      [...new Set(this.lotes.map(f).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    this.harvests = uniq((l) => l.harvest);
+    this.farms = uniq((l) => l.farmName);
+    this.warehouses = uniq((l) => l.currentLocation);
+    this.countries = uniq((l) => l.destinationCountry);
+    this.clients = uniq((l) => l.clientName);
+    this.containers = uniq((l) => l.containerNumber);
+    this.statuses = uniq((l) => l.currentStatus);
   }
 
   private setupFilterSubscription(): void {
     this.filterForm.valueChanges
-      .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        takeUntil(this.destroy$)
-      )
+      .pipe(debounceTime(250), takeUntil(this.destroy$))
       .subscribe(() => {
         this.applyFilters();
       });
@@ -171,11 +177,12 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (lotes) => {
           this.lotes = lotes;
-          this.filteredLotes = lotes;
+          this.loadFilterOptions();
+          this.applyFilters();
           this.isLoading = false;
         },
-        error: () => {
-          this.showMessage('Erro ao carregar lotes rastreados', 'error');
+        error: (e: Error) => {
+          this.showMessage(e.message, 'error');
           this.isLoading = false;
         }
       });
@@ -193,27 +200,30 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
       });
   }
 
-  applyFilters(): void {
-    const filters: RastreabilidadeFilters = this.filterForm.value;
-    this.isLoading = true;
-
-    this.rastreabilidadeService.getLotes(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (lotes) => {
-          this.filteredLotes = lotes;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.showMessage('Erro ao aplicar filtros', 'error');
-          this.isLoading = false;
-        }
-      });
+  applyFilters(base: RastreabilidadeLote[] = this.lotes): void {
+    const f = this.filterForm.value;
+    const q = String(f.searchText ?? '').trim().toLowerCase();
+    this.filteredLotes = base.filter(
+      (l) =>
+        (!q || [l.loteNumber, l.productName, l.farmName, l.clientName, l.containerNumber, l.vesselName, l.dueNumber, l.blNumber, l.invoiceNumber]
+          .some((x) => (x ?? '').toLowerCase().includes(q))) &&
+        (!f.harvest || l.harvest === f.harvest) &&
+        (!f.farm || l.farmName === f.farm) &&
+        (!f.warehouse || l.currentLocation === f.warehouse) &&
+        (!f.container || (l.containerNumber ?? '').toLowerCase().includes(String(f.container).toLowerCase())) &&
+        (!f.vessel || (l.vesselName ?? '').toLowerCase().includes(String(f.vessel).toLowerCase())) &&
+        (!f.destinationCountry || l.destinationCountry === f.destinationCountry) &&
+        (!f.client || l.clientName === f.client) &&
+        (!f.status || l.currentStatus === f.status)
+    );
   }
 
   clearFilters(): void {
     this.filterForm.reset();
-    this.loadLotes();
+    this.aiSearchText = '';
+    this.interpretacaoIa = null;
+    this.origemIa = null;
+    this.applyFilters();
   }
 
   // ================================
@@ -222,7 +232,9 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
 
   searchNaturalLanguage(): void {
     if (!this.aiSearchText.trim()) {
-      this.loadLotes();
+      this.interpretacaoIa = null;
+      this.origemIa = null;
+      this.applyFilters();
       return;
     }
 
@@ -230,13 +242,15 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
     this.rastreabilidadeService.searchByNaturalLanguage(this.aiSearchText)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (lotes) => {
-          this.filteredLotes = lotes;
+        next: (r) => {
+          this.applyFilters(r.lotes ?? []);
+          this.interpretacaoIa = r.interpretacao;
+          this.origemIa = r.origem;
           this.isLoading = false;
-          this.showMessage(`${lotes.length} lotes encontrados`, 'info');
+          this.showMessage(`${this.filteredLotes.length} lote(s) encontrado(s)`, 'info');
         },
-        error: () => {
-          this.showMessage('Erro na busca inteligente', 'error');
+        error: (e: Error) => {
+          this.showMessage(e.message, 'error');
           this.isLoading = false;
         }
       });
@@ -265,26 +279,34 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     forkJoin({
       timeline: this.rastreabilidadeService.getTimeline(lote.id),
-      documents: this.rastreabilidadeService.getDocuments(lote.id),
-      aiInsights: this.rastreabilidadeService.getAIInsights(lote.id),
-      supplyChainNodes: this.rastreabilidadeService.getSupplyChainNodes(lote.id)
+      documents: this.rastreabilidadeService.getDocuments(lote.id).pipe(catchError(() => of([]))),
+      aiInsights: this.rastreabilidadeService.getAIInsights(lote.id).pipe(catchError(() => of(null))),
+      supplyChainNodes: this.rastreabilidadeService.getSupplyChainNodes(lote.id).pipe(catchError(() => of([])))
     })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: ({ timeline, documents, aiInsights, supplyChainNodes }) => {
           this.isLoading = false;
-          this.dialog.open(RastreabilidadeDetailDialogComponent, {
+          this.dialog
+            .open(RastreabilidadeDetailDialogComponent, {
             width: '1100px',
             maxWidth: '96vw',
             maxHeight: '92vh',
             autoFocus: false,
             panelClass: 'rastreabilidade-detail-panel',
             data: { lote, timeline, documents, aiInsights, supplyChainNodes }
-          });
+          })
+            .afterClosed()
+            .subscribe((mudou?: boolean) => {
+              if (mudou) {
+                this.loadLotes();
+                this.loadMetrics();
+              }
+            });
         },
-        error: () => {
+        error: (e: Error) => {
           this.isLoading = false;
-          this.showMessage('Erro ao carregar rastreabilidade do lote', 'error');
+          this.showMessage(e.message, 'error');
         }
       });
   }
@@ -294,11 +316,27 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
   // ================================
 
   exportPDF(): void {
-    this.showMessage('Exportando relatório PDF...', 'info');
+    this.exportar('pdf');
   }
 
   exportExcel(): void {
-    this.showMessage('Exportando dados Excel...', 'info');
+    this.exportar('xlsx');
+  }
+
+  /** Relatório real gerado no backend com o mesmo filtro de texto/pergunta da tela. */
+  private exportar(tipo: 'pdf' | 'xlsx'): void {
+    const q = (this.aiSearchText || this.filterForm.value.searchText || '').trim() || undefined;
+    this.exportando = true;
+    this.rastreabilidadeService.relatorio(tipo, q).subscribe({
+      next: (blob) => {
+        this.exportando = false;
+        saveBlob(blob, `rastreabilidade-${new Date().toISOString().slice(0, 10)}.${tipo}`);
+      },
+      error: (e: Error) => {
+        this.exportando = false;
+        this.showMessage(e.message, 'error');
+      }
+    });
   }
 
   // ================================
@@ -313,11 +351,11 @@ export class RastreabilidadeComponent implements OnInit, OnDestroy {
   getStatusColor(status: string): string {
     switch (status) {
       case 'Entregue': return 'green';
-      case 'Embarcado': return 'blue';
       case 'Em Trânsito': return 'blue';
       case 'No Porto': return 'purple';
       case 'No Armazém': return 'orange';
-      case 'Em Produção': return 'grey';
+      case 'Bloqueado':
+      case 'Quarentena': return 'red';
       default: return 'grey';
     }
   }

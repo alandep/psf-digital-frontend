@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef, inject } from '@angular/core';
+import { OpcaoPerfil, PerfisAcessoHttpService } from '../../../services/admin/perfis-acesso-http.service';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -77,7 +78,16 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
     'ultimoAcesso', 'dataCriacao', 'mfaEnabled', 'loginCount', 'actions'
   ];
 
-  roles: UserRole[] = ['ADMIN', 'GERENTE', 'ANALISTA', 'OPERADOR', 'VISUALIZADOR', 'COMPLIANCE', 'FINANCEIRO'];
+  // Perfis reais do Tenant (sistema + personalizados).
+  roles: OpcaoPerfil[] = [];
+  private perfisHttp = inject(PerfisAcessoHttpService);
+  private perfisSub = this.perfisHttp.opcoes().subscribe({ next: (l) => (this.roles = l), error: () => (this.roles = []) });
+
+  /** Nome legivel do papel (PERFIL:<id> vira o nome do perfil personalizado). */
+  nomePerfil(role: string): string {
+    const r = (role || '').toUpperCase();
+    return this.roles.find((o) => o.valor.toUpperCase() === r)?.nome ?? (r.startsWith('PERFIL:') ? 'Perfil removido' : role);
+  }
   statuses: UserStatus[] = ['ATIVO', 'INATIVO', 'BLOQUEADO', 'PENDENTE'];
 
   ngOnInit(): void {
@@ -119,13 +129,19 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
 
     this.usuariosService.getUsers()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(users => {
-        this.dataSource.data = users;
-        setTimeout(() => {
-          this.dataSource.paginator = this.usuariosPaginator;
-          this.dataSource.sort = this.usuariosSort;
-        });
-        this.isLoading = false;
+      .subscribe({
+        next: users => {
+          this.dataSource.data = users;
+          setTimeout(() => {
+            this.dataSource.paginator = this.usuariosPaginator;
+            this.dataSource.sort = this.usuariosSort;
+          });
+          this.isLoading = false;
+        },
+        error: (e: Error) => {
+          this.isLoading = false;
+          this.snackBar.open(e?.message || 'Não foi possível carregar os usuários.', 'Fechar', { duration: 5000 });
+        }
       });
   }
 
@@ -145,7 +161,7 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
         );
       }
       if (filterObj.role) {
-        match = match && data.role === filterObj.role;
+        match = match && (data.role || '').toUpperCase() === String(filterObj.role).toUpperCase();
       }
       if (filterObj.status) {
         match = match && data.status === filterObj.status;
@@ -230,16 +246,24 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
 
       // Skip header line
       const dataLines = lines.slice(1);
-      const importedUsers: AdminUser[] = dataLines.map((line, index) => {
-        const cols = line.split(';').map(c => c.trim().replace(/"/g, ''));
+      const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const linhas = dataLines.map(line => line.split(';').map(c => c.trim().replace(/"/g, '')));
+      const validas = linhas.filter(cols => cols[0] && emailValido.test(cols[1] ?? ''));
+      const ignoradas = linhas.length - validas.length;
+      if (!validas.length) {
+        this.snackBar.open('Nenhuma linha válida. Informe nome e e-mail em cada linha (nome;email;perfil;empresa;departamento).', 'OK', { duration: 6000 });
+        input.value = '';
+        return;
+      }
+      const importedUsers: AdminUser[] = validas.map((cols, index) => {
         return {
           id: 'USR-IMP-' + Date.now() + '-' + index,
-          name: cols[0] || 'Sem nome',
-          email: cols[1] || `user${index}@empresa.com`,
+          name: cols[0],
+          email: cols[1],
           role: (cols[2] as UserRole) || 'OPERADOR',
           status: 'PENDENTE' as UserStatus,
-          empresa: cols[3] || 'Não definida',
-          departamento: cols[4] || 'Não definido',
+          empresa: cols[3] || '',
+          departamento: cols[4] || '',
           ultimoAcesso: new Date(),
           dataCriacao: new Date(),
           mfaEnabled: false,
@@ -252,8 +276,10 @@ export class AdminUsuariosComponent implements OnInit, OnDestroy {
         .pipe(takeUntil(this.destroy$))
         .subscribe(() => {
           this.loadData();
-          this.snackBar.open(`${importedUsers.length} usuário(s) importado(s) com sucesso!`, 'OK', { duration: 4000 });
-        });
+          const extra = ignoradas ? ` ${ignoradas} linha(s) ignorada(s) por falta de nome ou e-mail válido.` : '';
+          this.snackBar.open(`${importedUsers.length} usuário(s) importado(s).${extra}`, 'OK', { duration: 5000 });
+        },
+        (e: Error) => this.snackBar.open(e?.message || 'Falha ao importar usuários.', 'Fechar', { duration: 5000 }));
     };
 
     reader.readAsText(file, 'UTF-8');

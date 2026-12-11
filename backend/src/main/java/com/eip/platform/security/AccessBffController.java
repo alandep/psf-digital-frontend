@@ -37,7 +37,8 @@ public class AccessBffController {
     public record AccessResponse(UUID userId, UUID organizationId, String name, String email,
             String role, boolean superAdmin, String licenseMode, SubscriptionView subscription,
             Map<String, Boolean> modules, Map<String, BigDecimal> limits,
-            Map<String, String> modulePrefixes, List<String> readOnlyRoles) {
+            Map<String, String> modulePrefixes, List<String> readOnlyRoles, String profileName,
+            Map<String, java.util.Set<String>> permissions) {
     }
 
     /** JSON view of the subscription. */
@@ -60,6 +61,7 @@ public class AccessBffController {
                 sub.currentPeriodEnd(), sub.gatewayLinked(), sub.cancelAtPeriodEnd());
         return ResponseEntity.ok(new AccessResponse(s.userId(), s.organizationId(), s.name(),
                 s.email(), s.role(), s.superAdmin(), s.licenseMode().name(), subView,
-                s.modules(), s.limits(), AccessPolicyService.MODULE_PREFIXES, READ_ONLY_ROLES));
+                s.modules(), s.limits(), AccessPolicyService.MODULE_PREFIXES, READ_ONLY_ROLES, s.profileName(),
+                s.permissions()));
     }
 }

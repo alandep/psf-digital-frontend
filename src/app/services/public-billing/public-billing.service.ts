@@ -36,10 +36,34 @@ export class PublicBillingService {
   }
 
   requestDemo(body: DemoRequestBody): Observable<{ ok: boolean }> {
-    return this.http.post<{ ok: boolean }>(`${this.base}/demo`, body);
+    const utm = utmCapturada();
+    return this.http.post<{ ok: boolean }>(`${this.base}/demo`, { ...body, utmSource: utm.source, utmCampaign: utm.campaign });
   }
 
   checkout(body: CheckoutRequest): Observable<CheckoutResponse> {
     return this.http.post<CheckoutResponse>(`${this.base}/checkout`, body);
   }
+}
+
+/** Guarda utm_source/utm_campaign da URL de entrada (sessao) para atribuir o lead ao canal de aquisicao. */
+export function capturarUtm(): void {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const source = p.get('utm_source');
+    if (source) {
+      sessionStorage.setItem('eip_utm', JSON.stringify({ source: source.slice(0, 60), campaign: (p.get('utm_campaign') ?? '').slice(0, 60) || null }));
+    } else if (!sessionStorage.getItem('eip_utm') && document.referrer) {
+      const host = new URL(document.referrer).hostname;
+      const ref = /google\./.test(host) ? 'GOOGLE' : /linkedin\./.test(host) ? 'LINKEDIN' : /facebook\.|fb\./.test(host) ? 'FACEBOOK'
+        : /instagram\./.test(host) ? 'INSTAGRAM' : /youtube\./.test(host) ? 'YOUTUBE' : null;
+      if (ref) { sessionStorage.setItem('eip_utm', JSON.stringify({ source: ref, campaign: null })); }
+    }
+  } catch { /* sessionStorage indisponivel */ }
+}
+
+export function utmCapturada(): { source: string | null; campaign: string | null } {
+  try {
+    const v = JSON.parse(sessionStorage.getItem('eip_utm') ?? 'null') as { source: string; campaign: string | null } | null;
+    return { source: v?.source ?? null, campaign: v?.campaign ?? null };
+  } catch { return { source: null, campaign: null }; }
 }

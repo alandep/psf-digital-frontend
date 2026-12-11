@@ -63,9 +63,7 @@ function mapError<T>() {
   });
 }
 
-// Gateway HTTP do módulo de embarques (/bff/logistica/embarques). Cookies de sessão e
-// o header X-XSRF-TOKEN (escritas) são anexados pelos interceptors globais
-// (credentialsInterceptor/csrfInterceptor). Sem fallback para mock.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 @Injectable({
   providedIn: 'root'
 })

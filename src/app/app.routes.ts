@@ -135,8 +135,8 @@ export const routes: Routes = [
   },
   {
     path: 'onboarding',
-    loadComponent: () =>
-      import('./components/site/onboarding/onboarding.component').then((m) => m.OnboardingComponent),
+    pathMatch: 'full',
+    redirectTo: 'home-logged/trial-inicio',
   },
   {
     path: 'home-logged',
@@ -161,38 +161,6 @@ export const routes: Routes = [
         path: 'intelligence/alertas',
         loadComponent: () =>
           import('./components/intelligence/alertas/alertas.component').then((m) => m.IntelligenceAlertasComponent),
-      },
-
-      // === MÓDULOS EXISTENTES ===
-      {
-        path: 'cadastros/cidades',
-        loadComponent: () =>
-          import('./components/cadastros/cidades/cidades.component').then((m) => m.CidadesComponent),
-      },
-      {
-        path: 'cadastros/psf-ubs',
-        loadComponent: () =>
-          import('./components/cadastros/psf-ubs/psf-ubs.component').then((m) => m.PsfUbsComponent),
-      },
-      {
-        path: 'cadastros/usuarios',
-        loadComponent: () =>
-          import('./components/cadastros/usuarios/usuarios.component').then((m) => m.UsuariosComponent),
-      },
-      {
-        path: 'fichas/cadastro-individual',
-        loadComponent: () =>
-          import('./components/fichas/cadastro-individual/cadastro-individual.component').then((m) => m.CadastroIndividualComponent),
-      },
-      {
-        path: 'fichas/cadastro-domiciliar',
-        loadComponent: () =>
-          import('./components/fichas/cadastro-domiciliar/cadastro-domiciliar.component').then((m) => m.CadastroDomiciliarComponent),
-      },
-      {
-        path: 'fichas/visita-domiciliar',
-        loadComponent: () =>
-          import('./components/fichas/visita-domiciliar/visita-domiciliar.component').then((m) => m.VisitaDomiciliarComponent),
       },
 
       // === NOVOS MÓDULOS EIP ===
@@ -265,8 +233,8 @@ export const routes: Routes = [
       },
       {
         path: 'exportacoes/pedidos',
-        loadComponent: () =>
-          import('./components/exportacao/novo-pedido/novo-pedido-stepper.component').then((m) => m.NovoPedidoStepperComponent),
+        pathMatch: 'full',
+        redirectTo: 'exportacao/novo',
       },
       {
         path: 'exportacoes/status',
@@ -674,6 +642,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./components/construtor/templates/templates-construtor.component').then(m => m.TemplatesConstrutorComponent),
       },
+      {
+        path: 'construtor/tela/:id',
+        loadComponent: () =>
+          import('./components/construtor/tela-gerada/tela-gerada.component').then(m => m.TelaGeradaComponent),
+      },
 
       // === MÓDULO DOCUMENTOS - BILL OF LADING ===
       {
@@ -708,13 +681,6 @@ export const routes: Routes = [
         path: 'acesso-negado',
         loadComponent: () =>
           import('./components/shared/acesso-negado/acesso-negado.component').then(m => m.AcessoNegadoComponent),
-      },
-
-      // === DEV-ONLY: SIMULADOR DE LICENÇA (SaaS mock) ===
-      {
-        path: 'dev/licenca',
-        loadComponent: () =>
-          import('./components/shared/license-simulator/license-simulator.component').then(m => m.LicenseSimulatorComponent),
       },
 
       // Rota padrão - primeiro acesso após login

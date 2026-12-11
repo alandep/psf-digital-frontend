@@ -5,7 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { WatchlistMockService } from '../../../../services/watchlistMockService';
+import { WatchlistHttpService } from '../../../services/intelligence/watchlist-http.service';
 import { IntelligenceAlert } from '../../../../types/intelligence-alert';
 
 interface ImpactStyle {
@@ -36,7 +36,7 @@ const IMPACT_STYLES: Record<IntelligenceAlert['impactLevel'], ImpactStyle> = {
   styleUrls: ['./alertas.component.scss'],
 })
 export class IntelligenceAlertasComponent implements OnInit {
-  private service = inject(WatchlistMockService);
+  private service = inject(WatchlistHttpService);
   private snackBar = inject(MatSnackBar);
 
   // Stable field bound in the template (no array-rebuilding getters).
@@ -53,25 +53,31 @@ export class IntelligenceAlertasComponent implements OnInit {
   }
 
   impactStyle(level: IntelligenceAlert['impactLevel']): ImpactStyle {
-    return IMPACT_STYLES[level];
+    return IMPACT_STYLES[level] ?? IMPACT_STYLES.LOW;
   }
 
   private load(): void {
     this.isLoading = true;
-    this.service.getAlerts().subscribe((list) => {
-      this.alerts = list;
-      this.unreadCount = list.filter((a) => !a.read).length;
-      this.isLoading = false;
+    this.service.getAlerts().subscribe({
+      next: (list) => {
+        this.alerts = list;
+        this.unreadCount = list.filter((a) => !a.read).length;
+        this.isLoading = false;
+      },
+      error: (e: Error) => {
+        this.isLoading = false;
+        this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
+      }
     });
   }
 
   markRead(alert: IntelligenceAlert): void {
-    this.service.markAlertRead(alert.id).subscribe((list) => {
-      this.alerts = list;
-      this.unreadCount = list.filter((a) => !a.read).length;
-      this.snackBar.open('Alerta marcado como lido (mock)', 'Fechar', {
-        duration: 3000,
-      });
+    this.service.markAlertRead(alert.id).subscribe({
+      next: (a) => {
+        this.alerts = this.alerts.map((x) => (x.id === a.id ? { ...x, read: true } : x));
+        this.unreadCount = this.alerts.filter((x) => !x.read).length;
+      },
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
     });
   }
 }

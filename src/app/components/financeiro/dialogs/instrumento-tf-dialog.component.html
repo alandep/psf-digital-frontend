@@ -1,0 +1,109 @@
+<h2 mat-dialog-title>{{ titulo }}</h2>
+<mat-dialog-content>
+  <app-preencher-com-ia *ngIf="!data.instrumento" [enviar]="iaDocumento" [descrever]="iaTexto" [rotulos]="rotulos"
+    descricao="Envie a carta de crédito (MT700), cobrança ou garantia já emitida (PDF, PNG ou JPEG). A IA lê o documento e sugere os campos."
+    exemploTexto="Ex.: LC irrevogável 12345 do Bank of China a favor da nossa empresa, ordenante Shanghai Trading, USD 450.000, validade 30/09, FOB Santos, embarque parcial permitido."
+    (aplicado)="aplicarIa($event)"></app-preencher-com-ia>
+  <div class="form-info" *ngIf="avisoIa"><mat-icon>auto_awesome</mat-icon><span>{{ avisoIa }}</span></div>
+
+  <form [formGroup]="form" class="tf-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Tipo</mat-label>
+      <mat-select formControlName="type">
+        <mat-option *ngFor="let t of tipos" [value]="t">{{ titulos[t] }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Número do instrumento</mat-label>
+      <input matInput formControlName="instrumentNumber" maxlength="60">
+      <mat-error>{{ form.get('instrumentNumber')?.errors?.['servidor'] || 'Informe o número (3 a 60 caracteres)' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Banco emissor</mat-label>
+      <input matInput formControlName="bank" [matAutocomplete]="b1">
+      <mat-autocomplete #b1="matAutocomplete">
+        <mat-option *ngFor="let b of bancosFiltrados('bank')" [value]="b">{{ b }}</mat-option>
+      </mat-autocomplete>
+      <mat-error>Informe o banco emissor</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Banco avisador</mat-label>
+      <input matInput formControlName="advisingBank" [matAutocomplete]="b2">
+      <mat-autocomplete #b2="matAutocomplete">
+        <mat-option *ngFor="let b of bancosFiltrados('advisingBank')" [value]="b">{{ b }}</mat-option>
+      </mat-autocomplete>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Banco confirmador</mat-label>
+      <input matInput formControlName="confirmingBank" [matAutocomplete]="b3">
+      <mat-autocomplete #b3="matAutocomplete">
+        <mat-option *ngFor="let b of bancosFiltrados('confirmingBank')" [value]="b">{{ b }}</mat-option>
+      </mat-autocomplete>
+    </mat-form-field>
+    <app-ref-autocomplete formControlName="legalEntityId" label="Beneficiário (empresa exportadora)" [required]="true"
+      placeholder="Buscar empresa" [options]="empresas"></app-ref-autocomplete>
+    <app-ref-autocomplete formControlName="customerId" label="Ordenante (importador)" [required]="true"
+      placeholder="Buscar importador" [options]="clientes"></app-ref-autocomplete>
+    <app-ref-autocomplete formControlName="contractId" label="Contrato vinculado"
+      placeholder="Buscar contrato" [options]="contratos"></app-ref-autocomplete>
+    <mat-form-field appearance="outline">
+      <mat-label>Valor</mat-label>
+      <input matInput type="number" min="0" step="0.01" formControlName="value">
+      <mat-error>Informe um valor maior que zero</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Moeda</mat-label>
+      <mat-select formControlName="currency">
+        <mat-option *ngFor="let m of moedas" [value]="m">{{ m }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Emissão</mat-label>
+      <input matInput [matDatepicker]="dEm" formControlName="issueDate" placeholder="dd/mm/aaaa">
+      <mat-datepicker-toggle matSuffix [for]="dEm"></mat-datepicker-toggle>
+      <mat-datepicker #dEm></mat-datepicker>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Vencimento</mat-label>
+      <input matInput [matDatepicker]="dVe" formControlName="expiryDate" placeholder="dd/mm/aaaa">
+      <mat-datepicker-toggle matSuffix [for]="dVe"></mat-datepicker-toggle>
+      <mat-datepicker #dVe></mat-datepicker>
+      <mat-error>{{ form.get('expiryDate')?.errors?.['servidor'] || 'Informe o vencimento' }}</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>Incoterm</mat-label>
+      <mat-select formControlName="incoterm">
+        <mat-option value="">—</mat-option>
+        <mat-option *ngFor="let i of incoterms" [value]="i.value">{{ i.value }} — {{ i.nome }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <app-ref-autocomplete formControlName="portOfLoading" label="Porto de embarque" placeholder="Buscar porto" [options]="portosOrigem"></app-ref-autocomplete>
+    <app-ref-autocomplete formControlName="portOfDischarge" label="Porto de descarga" placeholder="Buscar porto" [options]="portosDestino"></app-ref-autocomplete>
+    <mat-slide-toggle formControlName="partialShipment">Embarque parcial permitido</mat-slide-toggle>
+    <mat-slide-toggle formControlName="transhipment">Transbordo permitido</mat-slide-toggle>
+    <div class="tf-full">
+      <mat-form-field appearance="outline" class="tf-full">
+        <mat-label>Documento exigido</mat-label>
+        <input matInput formControlName="novoDocumento" (keydown.enter)="addDocumento(); $event.preventDefault()"
+          placeholder="Ex.: Commercial Invoice em 3 vias">
+        <button mat-icon-button matSuffix type="button" (click)="addDocumento()"><mat-icon>add</mat-icon></button>
+      </mat-form-field>
+      <mat-chip-set>
+        <mat-chip *ngFor="let d of documentos" (removed)="removeDocumento(d)">{{ d }}<button matChipRemove><mat-icon>cancel</mat-icon></button></mat-chip>
+      </mat-chip-set>
+    </div>
+    <mat-form-field appearance="outline" class="tf-full">
+      <mat-label>Descrição das mercadorias / condições</mat-label>
+      <textarea matInput formControlName="description" rows="2" maxlength="2000"></textarea>
+    </mat-form-field>
+  </form>
+  <div class="form-error" role="alert" *ngIf="erro"><mat-icon>error_outline</mat-icon><span>{{ erro }}</span></div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button mat-dialog-close>Cancelar</button>
+  <button mat-raised-button color="primary" (click)="salvar()" [disabled]="salvando">{{ salvando ? 'Salvando...' : 'Salvar' }}</button>
+</mat-dialog-actions>
+<style>
+  .tf-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 12px; align-items: center; }
+  .tf-full { grid-column: 1 / -1; width: 100%; }
+</style>

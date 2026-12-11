@@ -67,6 +67,14 @@ public class GlobalExceptionHandler {
         return domain(HttpStatus.CONFLICT, ex);
     }
 
+    /** 422 com erros por campo {field, message}, consumidos pelos formularios do frontend. */
+    @ExceptionHandler(CamposInvalidosException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handleCamposInvalidos(CamposInvalidosException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(java.util.Map.of("code", "VALIDATION_ERROR",
+                "message", ex.getMessage(), "correlationId", correlationId(), "errors", ex.erros().entrySet().stream()
+                        .map(e -> java.util.Map.of("field", e.getKey(), "message", e.getValue())).toList()));
+    }
+
     @ExceptionHandler(BusinessRuleException.class)
     public ResponseEntity<ApiError> handleBusinessRule(BusinessRuleException ex) {
         return domain(HttpStatus.UNPROCESSABLE_ENTITY, ex);

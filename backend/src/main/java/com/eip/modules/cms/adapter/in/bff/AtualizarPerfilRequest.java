@@ -10,10 +10,11 @@ import jakarta.validation.constraints.NotBlank;
 public record AtualizarPerfilRequest(
         @NotBlank String name,
         String description,
+        String color,
         String permissions) {
 
     /** Maps this request to the use-case command. */
     public AtualizarPerfilCommand toCommand() {
-        return new AtualizarPerfilCommand(name, description, permissions);
+        return new AtualizarPerfilCommand(name, description, color, permissions);
     }
 }

@@ -70,7 +70,7 @@ export class SelectCompanyComponent {
     });
   }
 
-  // Reuse the login demo pattern: load the mock access profile, then navigate.
+  // Carrega o perfil de acesso real (RBAC do backend) e entra no app.
   private enterApp(): void {
     this.authProfileService.loadProfile().subscribe({
       next: () => this.router.navigate(['/home-logged']),

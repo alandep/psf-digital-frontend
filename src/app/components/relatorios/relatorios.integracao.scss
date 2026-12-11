@@ -1,0 +1,11 @@
+// Integração real dos relatórios (compartilhado por Rentabilidade, Compliance e Logístico)
+.filters-form.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 12px; align-items: start; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px; color: #666; flex-wrap: wrap;
+  &.estado-erro { color: #c62828; } }
+.vazio { color: #9e9e9e; font-size: 13px; }
+.nota { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8d6e00; margin: 0 0 16px;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+.margin-details { font-size: 11px; color: #757575; margin-top: 2px; }
+.status-badge.status-planejado { background: #eceff1; color: #546e7a; }
+.req-detalhe { font-size: 11px; color: #757575; }
+a.link-acao { cursor: pointer; color: #1565c0; font-size: 12px; }

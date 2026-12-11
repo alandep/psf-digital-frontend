@@ -5,13 +5,7 @@ import { INcmClassificacaoService } from './ncm-classificacao-service.interface'
 import { environment } from '../../../environments/environment';
 import { NcmClassificacaoApi, SalvarNcmClassificacao, NcmValidacaoResult } from '../../../types/ncm-classificacao-api';
 
-// Gateway HTTP para classificações NCM. Ativo quando
-// environment.realApis.export === true; caso contrário o
-// NcmClassificacaoMockAdapter é fornecido. Atinge o BFF real
-// (GET/POST /bff/ncm-classificacoes e POST /bff/ai/ncm/validar).
-// Cookies de sessão e o header CSRF X-XSRF-TOKEN são anexados
-// automaticamente pelos interceptors. Sem fallback para mock: erros
-// reais do backend são repassados para a tela.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 @Injectable({ providedIn: 'root' })
 export class NcmClassificacaoHttpService implements INcmClassificacaoService {
   private readonly http = inject(HttpClient);

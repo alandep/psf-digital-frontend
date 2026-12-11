@@ -1,213 +1,103 @@
-import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-// Angular Material
-import { MatCardModule } from '@angular/material/card';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { debounceTime, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-// Services and Types
-import { RelatorioComplianceMockService } from '../../../../services/relatorioComplianceMockService';
-import { ExportService } from '../../../../services/exportService';
-import { ComplianceReport, ComplianceMetrics, ComplianceByArea, ComplianceLevel } from '../../../../types/relatorio-compliance';
+import {
+  AREA_LABEL, RelatoriosOperacionaisHttpService, Requisito, ResumoCompliance, STATUS_REQ_LABEL,
+} from '../../../services/relatorios/relatorios-operacionais-http.service';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
 
+/** Relatório de Compliance integrado a /bff/relatorios/compliance (requisitos calculados de dados reais). Sem mock. */
 @Component({
   selector: 'app-relatorios-compliance',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    HasPermissionDirective
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
+    MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, MatSortModule, MatTableModule, MatTooltipModule,
+    HasPermissionDirective],
   templateUrl: './relatorios-compliance.component.html',
-  styleUrls: ['./relatorios-compliance.component.scss']
+  styleUrls: ['./relatorios-compliance.component.scss', '../relatorios.integracao.scss'],
 })
-export class RelatoriosComplianceComponent implements OnInit, OnDestroy {
+export class RelatoriosComplianceComponent implements OnInit, AfterViewInit {
+  private readonly api = inject(RelatoriosOperacionaisHttpService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private complianceService = inject(RelatorioComplianceMockService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private exportService = inject(ExportService);
-  private destroy$ = new Subject<void>();
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild(MatSort) sort!: MatSort;
 
-  @ViewChild('compliancePaginator') compliancePaginator!: MatPaginator;
-  @ViewChild('complianceSort') complianceSort!: MatSort;
-
-  dataSource = new MatTableDataSource<ComplianceReport>([]);
-  metrics: ComplianceMetrics = {
-    totalRequirements: 0, conformeCount: 0, parcialCount: 0,
-    naoConformeCount: 0, naoAvaliadoCount: 0, overallScore: 0,
-    criticalRisks: 0, pendingActions: 0
-  };
-  areaBreakdowns: ComplianceByArea[] = [];
-  filterForm!: FormGroup;
-  isLoading = false;
-
-  displayedColumns: string[] = [
-    'area', 'requirement', 'regulation', 'status', 'riskScore',
-    'responsible', 'dueDate', 'lastAssessment', 'actions'
-  ];
-
-  areas: string[] = ['Aduaneiro', 'Fiscal', 'Sanitário', 'Ambiental', 'Cambial', 'Documental', 'Trabalhista', 'Segurança'];
-  statuses: ComplianceLevel[] = ['CONFORME', 'PARCIAL', 'NÃO_CONFORME', 'NÃO_AVALIADO'];
+  readonly dataSource = new MatTableDataSource<Requisito>([]);
+  readonly resumo = signal<ResumoCompliance | null>(null);
+  readonly carregando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly total = signal(0);
+  readonly areaLabel: Record<string, string | undefined> = AREA_LABEL;
+  readonly stLabel: Record<string, string | undefined> = STATUS_REQ_LABEL;
+  readonly areas = Object.keys(AREA_LABEL);
+  readonly statuses = Object.keys(STATUS_REQ_LABEL);
+  readonly colunas = ['area', 'requisito', 'baseLegal', 'status', 'risco', 'prazo', 'avaliadoEm', 'acoesPendentes', 'rota'];
+  readonly filtros = new FormGroup({
+    q: new FormControl('', { nonNullable: true }),
+    area: new FormControl('', { nonNullable: true }),
+    status: new FormControl('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForm();
-    this.loadData();
-    this.setupFilterListeners();
+    this.dataSource.sortingDataAccessor = (r, col) => {
+      const v = (r as unknown as Record<string, unknown>)[col];
+      return typeof v === 'number' ? v : String(v ?? '').toLowerCase();
+    };
+    this.api.compResumo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (s) => this.resumo.set(s), error: () => this.resumo.set(null) });
+    this.filtros.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregar());
+    this.carregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
   }
 
-  private initForm(): void {
-    this.filterForm = this.fb.group({
-      searchText: [''],
-      area: [''],
-      status: ['']
-    });
-  }
-
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
-  }
-
-  private loadData(): void {
-    this.isLoading = true;
-
-    this.complianceService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-
-    this.complianceService.getAreaBreakdowns()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(areas => this.areaBreakdowns = areas);
-
-    this.complianceService.getReports()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(reports => {
-        this.dataSource.data = reports;
-        setTimeout(() => {
-          this.dataSource.paginator = this.compliancePaginator;
-          this.dataSource.sort = this.complianceSort;
-        });
-        this.isLoading = false;
+  carregar(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.compRequisitos(this.filtros.getRawValue()).pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (l) => { this.dataSource.data = l; this.total.set(l.length); },
+        error: (e: Error) => { this.dataSource.data = []; this.total.set(0); this.erro.set(e.message); },
       });
   }
 
-  applyFilters(): void {
-    const { searchText, area, status } = this.filterForm.value;
+  filtrarArea(a: string): void { this.filtros.controls.area.setValue(this.filtros.controls.area.value === a ? '' : a); }
 
-    this.dataSource.filterPredicate = (data: ComplianceReport, filter: string) => {
-      const filterObj = JSON.parse(filter);
-      let match = true;
+  limpar(): void { this.filtros.reset(); }
 
-      if (filterObj.searchText) {
-        const search = filterObj.searchText.toLowerCase();
-        match = match && (
-          data.requirement.toLowerCase().includes(search) ||
-          data.regulation.toLowerCase().includes(search) ||
-          data.responsible.toLowerCase().includes(search) ||
-          data.area.toLowerCase().includes(search)
-        );
-      }
-      if (filterObj.area) {
-        match = match && data.area === filterObj.area;
-      }
-      if (filterObj.status) {
-        match = match && data.status === filterObj.status;
-      }
+  abrir(r: Requisito): void { if (r.rota) this.router.navigateByUrl(r.rota); }
 
-      return match;
-    };
-
-    this.dataSource.filter = JSON.stringify({ searchText, area, status });
+  exportar(tipo: 'pdf' | 'xlsx'): void {
+    this.exportando.set(true);
+    this.api.arquivo('compliance', tipo, this.filtros.getRawValue()).pipe(finalize(() => this.exportando.set(false))).subscribe({
+      next: (b) => baixarBlob(b, `relatorio-compliance.${tipo}`),
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  clearFilters(): void {
-    this.filterForm.reset({ searchText: '', area: '', status: '' });
-  }
-
-  exportPDF(): void {
-    const columns = [
-      { key: 'area', label: 'Área' },
-      { key: 'requirement', label: 'Requisito' },
-      { key: 'regulation', label: 'Regulamentação' },
-      { key: 'status', label: 'Status' },
-      { key: 'riskScore', label: 'Score de Risco' },
-      { key: 'responsible', label: 'Responsável' },
-      { key: 'dueDate', label: 'Data Limite' },
-      { key: 'lastAssessment', label: 'Última Avaliação' },
-      { key: 'actions', label: 'Ações' },
-      { key: 'observations', label: 'Observações' }
-    ];
-    this.exportService.exportToPDF('Relatório de Compliance', this.dataSource.filteredData, columns, 'relatorio-compliance');
-    this.snackBar.open('Relatório PDF gerado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  exportExcel(): void {
-    const columns = [
-      { key: 'area', label: 'Área' },
-      { key: 'requirement', label: 'Requisito' },
-      { key: 'regulation', label: 'Regulamentação' },
-      { key: 'status', label: 'Status' },
-      { key: 'riskScore', label: 'Score de Risco' },
-      { key: 'responsible', label: 'Responsável' },
-      { key: 'dueDate', label: 'Data Limite' },
-      { key: 'lastAssessment', label: 'Última Avaliação' },
-      { key: 'actions', label: 'Ações' },
-      { key: 'observations', label: 'Observações' }
-    ];
-    this.exportService.exportToCSV(this.dataSource.filteredData, columns, 'relatorio-compliance');
-    this.snackBar.open('Arquivo CSV exportado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  getStatusLabel(status: ComplianceLevel): string {
-    const labels: Record<ComplianceLevel, string> = {
-      'CONFORME': 'Conforme',
-      'PARCIAL': 'Parcial',
-      'NÃO_CONFORME': 'Não Conforme',
-      'NÃO_AVALIADO': 'Não Avaliado'
-    };
-    return labels[status] || status;
-  }
-
-  getAreaBarWidth(area: ComplianceByArea, type: 'conforme' | 'parcial' | 'naoConforme'): number {
-    if (area.total === 0) return 0;
-    const value = type === 'conforme' ? area.conforme :
-                  type === 'parcial' ? area.parcial : area.naoConforme;
-    return (value / area.total) * 100;
-  }
+  classeRisco(r: number): string { return r >= 70 ? 'risk-critical' : r >= 40 ? 'risk-high' : r >= 15 ? 'risk-medium' : 'risk-low'; }
 }

@@ -63,6 +63,11 @@
     </mat-card>
   </div>
 
+  <div class="perfis-erro" *ngIf="erro">
+    <mat-icon>error_outline</mat-icon> <span>{{ erro }}</span>
+    <button mat-button color="primary" (click)="load()">Tentar novamente</button>
+  </div>
+
   <!-- Grid de Perfis -->
   <div class="perfis-grid">
     <mat-card class="perfil-card" *ngFor="let profile of profiles">
@@ -94,14 +99,15 @@
 
       <mat-card-actions class="perfil-actions">
         <button mat-button color="primary" (click)="editarPerfil(profile)"
-                matTooltip="Editar permissões">
-          <mat-icon>edit</mat-icon> Editar
+                [matTooltip]="profile.system || !podeEditar ? 'Ver permissões' : 'Editar permissões'">
+          <mat-icon>{{ profile.system || !podeEditar ? 'visibility' : 'edit' }}</mat-icon>
+          {{ profile.system || !podeEditar ? 'Visualizar' : 'Editar' }}
         </button>
-        <button mat-button (click)="duplicarPerfil(profile)"
+        <button mat-button *ngIf="podeCriar" (click)="duplicarPerfil(profile)"
                 matTooltip="Duplicar perfil">
           <mat-icon>content_copy</mat-icon> Duplicar
         </button>
-        <button mat-button color="warn" *ngIf="!profile.system"
+        <button mat-button color="warn" *ngIf="!profile.system && podeExcluir"
                 (click)="excluirPerfil(profile)" matTooltip="Excluir perfil">
           <mat-icon>delete</mat-icon> Excluir
         </button>

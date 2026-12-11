@@ -1,5 +1,5 @@
 <div class="sa-container">
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
+  <mat-progress-bar *ngIf="isLoading || sugerindo" mode="indeterminate" class="loading-bar"></mat-progress-bar>
 
   <!-- HERO HEADER -->
   <div class="page-header">
@@ -15,6 +15,11 @@
     </div>
   </div>
 
+  @if (erro) {
+    <div class="inst-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+      <button mat-button color="primary" (click)="load()">Tentar novamente</button></div>
+  }
+
   <!-- Dados institucionais -->
   <mat-card class="info-card">
     <mat-card-header>
@@ -25,71 +30,84 @@
         <div class="form-grid">
           <mat-form-field appearance="outline">
             <mat-label>Razão social</mat-label>
-            <input matInput formControlName="companyLegalName" />
+            <input matInput formControlName="companyLegalName" maxlength="200" />
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>CNPJ</mat-label>
-            <input matInput formControlName="companyCnpj" placeholder="A cadastrar" />
+            <input matInput formControlName="companyCnpj" appMask="cnpj" placeholder="00.000.000/0000-00" />
+            <mat-error>{{ msg('companyCnpj', 'CNPJ inválido') }}</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline" class="span-2">
             <mat-label>Endereço</mat-label>
-            <input matInput formControlName="companyAddress" placeholder="A cadastrar" />
+            <input matInput formControlName="companyAddress" maxlength="300" placeholder="A cadastrar" />
           </mat-form-field>
           <mat-form-field appearance="outline" class="span-2">
             <mat-label>Missão</mat-label>
-            <textarea matInput rows="2" formControlName="mission"></textarea>
+            <textarea matInput rows="2" formControlName="mission" maxlength="600"></textarea>
           </mat-form-field>
           <mat-form-field appearance="outline" class="span-2">
             <mat-label>Visão</mat-label>
-            <textarea matInput rows="2" formControlName="vision"></textarea>
+            <textarea matInput rows="2" formControlName="vision" maxlength="600"></textarea>
           </mat-form-field>
           <mat-form-field appearance="outline" class="span-2">
             <mat-label>Valores</mat-label>
-            <textarea matInput rows="2" formControlName="values"></textarea>
+            <textarea matInput rows="2" formControlName="values" maxlength="600"></textarea>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>E-mail de suporte</mat-label>
-            <input matInput formControlName="supportEmail" />
+            <input matInput type="email" formControlName="supportEmail" maxlength="160" />
+            <mat-error>{{ msg('supportEmail', 'E-mail inválido') }}</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>E-mail comercial</mat-label>
-            <input matInput formControlName="commercialEmail" />
+            <input matInput type="email" formControlName="commercialEmail" maxlength="160" />
+            <mat-error>{{ msg('commercialEmail', 'E-mail inválido') }}</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Telefone</mat-label>
-            <input matInput formControlName="phone" />
+            <input matInput formControlName="phone" appMask="telefone" placeholder="(00) 0000-0000" />
+            <mat-error>{{ msg('phone', 'Telefone inválido') }}</mat-error>
           </mat-form-field>
         </div>
-
         <div class="form-note">
           <mat-icon>info</mat-icon>
           <span>CNPJ e endereço são publicados apenas quando os dados reais forem cadastrados.</span>
         </div>
-
-        <div class="form-actions">
-          <button mat-flat-button color="primary" type="submit">
-            <mat-icon>save</mat-icon> Salvar
-          </button>
-        </div>
+        @if (avisoIa) { <div class="form-note ia"><mat-icon>auto_awesome</mat-icon><span>{{ avisoIa }}</span></div> }
+        @if (erros.length) { <div class="inst-erro"><mat-icon>error_outline</mat-icon> {{ erros.join(' • ') }}</div> }
+        @if (podeEditar) {
+          <div class="form-actions">
+            <button mat-stroked-button color="primary" type="button" (click)="sugerirIa()" [disabled]="sugerindo"
+                    matTooltip="O Gemini revisa Missão, Visão e Valores; nada é publicado sem Salvar">
+              <mat-icon>auto_awesome</mat-icon> Revisar textos com IA
+            </button>
+            <button mat-flat-button color="primary" type="submit" [disabled]="isLoading || form.pristine">
+              <mat-icon>save</mat-icon> Salvar
+            </button>
+          </div>
+        }
       </form>
     </mat-card-content>
   </mat-card>
 
   <!-- Links oficiais -->
   <mat-card class="info-card">
-    <mat-card-header>
+    <mat-card-header class="links-header">
       <mat-card-title><mat-icon>link</mat-icon> Links oficiais</mat-card-title>
+      @if (podeEditar) {
+        <button mat-stroked-button color="primary" class="card-acao" (click)="abrirLink(null)"><mat-icon>add_link</mat-icon> Novo link</button>
+      }
     </mat-card-header>
     <mat-card-content>
       <div class="table-wrapper">
         <table mat-table [dataSource]="links" class="sa-table">
           <ng-container matColumnDef="category">
             <th mat-header-cell *matHeaderCellDef>Categoria</th>
-            <td mat-cell *matCellDef="let l">{{ l.category }}</td>
+            <td mat-cell *matCellDef="let l">{{ categorias[l.categoria] || l.categoria }}</td>
           </ng-container>
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef>Nome</th>
-            <td mat-cell *matCellDef="let l">{{ l.name }}</td>
+            <td mat-cell *matCellDef="let l">{{ l.nome }}</td>
           </ng-container>
           <ng-container matColumnDef="url">
             <th mat-header-cell *matHeaderCellDef>URL</th>
@@ -97,21 +115,38 @@
           </ng-container>
           <ng-container matColumnDef="country">
             <th mat-header-cell *matHeaderCellDef>País</th>
-            <td mat-cell *matCellDef="let l">{{ l.country }}</td>
+            <td mat-cell *matCellDef="let l">{{ l.pais || '—' }}</td>
           </ng-container>
           <ng-container matColumnDef="displayOrder">
             <th mat-header-cell *matHeaderCellDef>Ordem</th>
-            <td mat-cell *matCellDef="let l">{{ l.displayOrder }}</td>
+            <td mat-cell *matCellDef="let l; let i = index">
+              {{ l.ordem }}
+              @if (podeEditar) {
+                <button mat-icon-button (click)="mover(l, 'subir')" [disabled]="i === 0" matTooltip="Subir"><mat-icon>arrow_upward</mat-icon></button>
+                <button mat-icon-button (click)="mover(l, 'descer')" [disabled]="i === links.length - 1" matTooltip="Descer"><mat-icon>arrow_downward</mat-icon></button>
+              }
+            </td>
           </ng-container>
           <ng-container matColumnDef="active">
             <th mat-header-cell *matHeaderCellDef>Ativo</th>
             <td mat-cell *matCellDef="let l">
-              <mat-slide-toggle [checked]="l.active" (change)="toggleLink(l)"></mat-slide-toggle>
+              <mat-slide-toggle [checked]="l.ativo" [disabled]="!podeEditar" (change)="toggleLink(l)"></mat-slide-toggle>
             </td>
           </ng-container>
-
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let l">
+              @if (podeEditar) {
+                <button mat-icon-button (click)="abrirLink(l)" matTooltip="Editar"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button color="warn" (click)="excluir(l)" matTooltip="Excluir"><mat-icon>delete</mat-icon></button>
+              }
+            </td>
+          </ng-container>
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
           <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <tr class="no-data-row" *matNoDataRow>
+            <td class="no-data-cell" [attr.colspan]="displayedColumns.length">Nenhum link cadastrado.</td>
+          </tr>
         </table>
       </div>
     </mat-card-content>

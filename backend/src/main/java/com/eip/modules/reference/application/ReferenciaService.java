@@ -72,7 +72,7 @@ public class ReferenciaService implements ConsultarReferenciasUseCase {
     public List<RefOptionView> orgaosReguladores() {
         UUID org = OrganizationContextHolder.current().organizationId().value();
         return orgaos.listar(org).stream()
-                .map(o -> new RefOptionView(o.id().toString(), o.nome(), o.sigla()))
+                .map(o -> new RefOptionView(o.id().toString(), o.nome(), o.sigla(), o.paisCodigo()))
                 .toList();
     }
 

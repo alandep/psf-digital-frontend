@@ -1,116 +1,146 @@
-<div class="precos">
-  <!-- Header / hero -->
-  <header class="precos-hero">
-    <a class="back" routerLink="/site"><mat-icon>arrow_back</mat-icon> Início</a>
-    <h1>Planos e preços</h1>
-    <p>Cobrança por empresa (CNPJ). Usuários ilimitados em todos os planos.</p>
+<div class="eip-public precos">
+  <app-public-header></app-public-header>
 
-    <mat-button-toggle-group [value]="interval" (change)="setInterval($event.value)" class="interval-toggle">
-      <mat-button-toggle value="MONTHLY">Mensal</mat-button-toggle>
-      <mat-button-toggle value="ANNUAL">Anual <span class="save">2 meses grátis</span></mat-button-toggle>
-    </mat-button-toggle-group>
+  <!-- Hero -->
+  <header class="precos-hero">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="eip-container hero-inner">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Planos e preços</span>
+      <h1>Planos por empresa.<br><span class="eip-gradient-text">Usuários ilimitados.</span></h1>
+      <p>Cobrança por CNPJ, sem custo por usuário. Comece com 14 dias grátis e mude de plano quando quiser.</p>
+
+      <div class="interval" role="radiogroup" aria-label="Periodicidade">
+        <button type="button" role="radio" [attr.aria-checked]="interval === 'MONTHLY'"
+                [class.active]="interval === 'MONTHLY'" (click)="setInterval('MONTHLY')">Mensal</button>
+        <button type="button" role="radio" [attr.aria-checked]="interval === 'ANNUAL'"
+                [class.active]="interval === 'ANNUAL'" (click)="setInterval('ANNUAL')">
+          Anual <span class="save">2 meses grátis</span>
+        </button>
+      </div>
+    </div>
   </header>
 
-  <!-- Founder note -->
-  <div class="founder-note" *ngIf="founders as f">
-    <mat-icon>star</mat-icon>
-    <span><strong>Programa Cliente Fundador EIP:</strong> Business por R$ {{ f.price | number:'1.0-0' }}/mês
-      nas primeiras {{ f.cycles }} cobranças, para um grupo limitado de clientes fundadores.</span>
+  <div class="eip-container">
+    <!-- Programa Cliente Fundador -->
+    <div class="founder-note" *ngIf="founders as f">
+      <span class="founder-icon"><mat-icon>workspace_premium</mat-icon></span>
+      <div>
+        <strong>Programa Cliente Fundador EIP</strong>
+        <span>Business por R$ {{ f.price | number:'1.0-0' }}/mês nas primeiras {{ f.cycles }} cobranças, para um grupo limitado de clientes fundadores.</span>
+      </div>
+    </div>
+
+    <!-- Estados -->
+    <section class="state" *ngIf="loading" role="status" aria-live="polite">
+      <mat-spinner diameter="36"></mat-spinner>
+      <p>Carregando planos...</p>
+    </section>
+    <section class="state error" *ngIf="!loading && error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <p>Não foi possível carregar os planos agora.</p>
+      <button type="button" class="eip-btn eip-btn--outline" (click)="load()">Tentar novamente</button>
+    </section>
+
+    <!-- Planos -->
+    <section class="plan-cards" *ngIf="!loading && !error" [class.with-founder]="founders">
+      <article class="eip-card eip-plan" [class.eip-plan--featured]="p.highlighted" *ngFor="let p of mainPlans">
+        <span class="eip-plan-badge" *ngIf="p.highlighted">Mais escolhido</span>
+        <h3>{{ p.name }}</h3>
+        <p class="eip-plan-desc">{{ p.description }}</p>
+        <div class="eip-price">
+          <span class="cur">R$</span><span class="val">{{ price(p) | number:'1.0-0' }}</span>
+          <span class="per">/{{ interval === 'ANNUAL' ? 'ano' : 'mês' }}</span>
+        </div>
+        <p class="equiv">
+          <ng-container *ngIf="interval === 'ANNUAL'; else mensal">equivale a R$ {{ p.annualPrice / 12 | number:'1.0-0' }}/mês</ng-container>
+          <ng-template #mensal>cobrança mensal por empresa</ng-template>
+        </p>
+        <a class="eip-btn eip-btn--block plan-cta"
+           [class.eip-btn--primary]="p.highlighted" [class.eip-btn--outline]="!p.highlighted"
+           [routerLink]="['/checkout']" [queryParams]="{ plan: p.code, interval: interval }">{{ p.ctaLabel }}</a>
+        <div class="divider"></div>
+        <p class="users"><mat-icon>groups</mat-icon> Usuários ilimitados</p>
+        <ul>
+          <li *ngFor="let b of p.limitBullets" class="limit"><mat-icon>bolt</mat-icon>{{ b }}</li>
+          <li *ngFor="let b of p.bullets"><mat-icon>check_circle</mat-icon>{{ b }}</li>
+        </ul>
+      </article>
+
+      <!-- Enterprise -->
+      <article class="eip-card eip-plan eip-plan--dark" *ngIf="enterprise as e">
+        <h3>{{ e.name }}</h3>
+        <p class="eip-plan-desc">{{ e.description }}</p>
+        <div class="eip-price"><span class="val consulta">Sob consulta</span></div>
+        <p class="equiv" *ngIf="e.monthlyPrice > 0">a partir de R$ {{ e.monthlyPrice | number:'1.0-0' }}/mês</p>
+        <button type="button" class="eip-btn eip-btn--light eip-btn--block plan-cta" (click)="openEnterpriseDemo()">{{ e.ctaLabel }}</button>
+        <div class="divider"></div>
+        <p class="users"><mat-icon>groups</mat-icon> Usuários ilimitados</p>
+        <ul>
+          <li class="limit"><mat-icon>bolt</mat-icon>Créditos de IA, OCR e armazenamento ilimitados</li>
+          <li *ngFor="let b of e.bullets"><mat-icon>check_circle</mat-icon>{{ b }}</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Comparação -->
+    <section class="matrix" *ngIf="!loading && !error">
+      <div class="eip-section-head">
+        <span class="eip-eyebrow">Comparativo</span>
+        <h2>Comparação de recursos</h2>
+        <p>Todos os planos incluem usuários ilimitados e os dados isolados por empresa.</p>
+      </div>
+      <div class="matrix-scroll eip-card">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th class="feat-col" scope="col">Recurso</th>
+              <th scope="col">Start</th>
+              <th scope="col" class="col-hl">Business</th>
+              <th scope="col">Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of features">
+              <th class="feat-col" scope="row">{{ f.label }}</th>
+              <td>
+                <ng-container *ngIf="isBool(f.startValue); else sTxt">
+                  <mat-icon class="yes" *ngIf="f.startValue" aria-label="Incluído">check_circle</mat-icon>
+                  <span class="no" *ngIf="!f.startValue" aria-label="Não incluído">—</span>
+                </ng-container>
+                <ng-template #sTxt>{{ f.startValue }}</ng-template>
+              </td>
+              <td class="col-hl">
+                <ng-container *ngIf="isBool(f.businessValue); else bTxt">
+                  <mat-icon class="yes" *ngIf="f.businessValue" aria-label="Incluído">check_circle</mat-icon>
+                  <span class="no" *ngIf="!f.businessValue" aria-label="Não incluído">—</span>
+                </ng-container>
+                <ng-template #bTxt>{{ f.businessValue }}</ng-template>
+              </td>
+              <td>
+                <ng-container *ngIf="isBool(f.proValue); else pTxt">
+                  <mat-icon class="yes" *ngIf="f.proValue" aria-label="Incluído">check_circle</mat-icon>
+                  <span class="no" *ngIf="!f.proValue" aria-label="Não incluído">—</span>
+                </ng-container>
+                <ng-template #pTxt>{{ f.proValue }}</ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Ajuda -->
+    <section class="help">
+      <div class="help-card">
+        <span class="eip-icon-tile"><mat-icon>support_agent</mat-icon></span>
+        <div>
+          <strong>Não sabe qual plano escolher?</strong>
+          <span>Fale com nosso time e receba uma recomendação para o volume da sua operação.</span>
+        </div>
+        <button type="button" class="eip-btn eip-btn--primary" (click)="openDemo()">Agendar demonstração</button>
+      </div>
+    </section>
   </div>
 
-  <!-- Estados de carregamento / erro -->
-  <section class="state" *ngIf="loading" role="status" aria-live="polite">
-    <mat-spinner diameter="36"></mat-spinner>
-    <p>Carregando planos...</p>
-  </section>
-  <section class="state error" *ngIf="!loading && error" role="alert">
-    <mat-icon>error_outline</mat-icon>
-    <p>Não foi possível carregar os planos agora.</p>
-    <button mat-stroked-button color="primary" (click)="load()">Tentar novamente</button>
-  </section>
-
-  <!-- Plan cards -->
-  <section class="plan-cards" *ngIf="!loading && !error">
-    <mat-card class="plan-card" [class.highlight]="p.highlighted" *ngFor="let p of mainPlans">
-      <span class="badge" *ngIf="p.highlighted">MAIS ESCOLHIDO</span>
-      <h2>{{ p.name }}</h2>
-      <p class="desc">{{ p.description }}</p>
-      <div class="price">
-        <span class="cur">R$</span>{{ price(p) | number:'1.0-0' }}
-        <span class="per">/{{ interval === 'ANNUAL' ? 'ano' : 'mês' }}</span>
-      </div>
-      <p class="users"><mat-icon>groups</mat-icon> Usuários ilimitados</p>
-      <ul>
-        <li *ngFor="let b of p.limitBullets"><mat-icon>bolt</mat-icon>{{ b }}</li>
-        <li *ngFor="let b of p.bullets"><mat-icon>check</mat-icon>{{ b }}</li>
-      </ul>
-      <a mat-flat-button color="primary" class="plan-cta"
-         [routerLink]="['/checkout']"
-         [queryParams]="{ plan: p.code, interval: interval }">{{ p.ctaLabel }}</a>
-    </mat-card>
-
-    <!-- Enterprise -->
-    <mat-card class="plan-card enterprise" *ngIf="enterprise as e">
-      <h2>{{ e.name }}</h2>
-      <p class="desc">{{ e.description }}</p>
-      <div class="price sob">Sob consulta</div>
-      <p class="from" *ngIf="e.monthlyPrice > 0">A partir de R$ {{ e.monthlyPrice | number:'1.0-0' }}/mês</p>
-      <p class="users"><mat-icon>groups</mat-icon> Usuários ilimitados</p>
-      <ul>
-        <li><mat-icon>bolt</mat-icon>Créditos de IA, OCR e armazenamento ilimitados</li>
-        <li *ngFor="let b of e.bullets"><mat-icon>check</mat-icon>{{ b }}</li>
-      </ul>
-      <button mat-stroked-button color="primary" class="plan-cta" type="button"
-              (click)="openEnterpriseDemo()">{{ e.ctaLabel }}</button>
-    </mat-card>
-  </section>
-
-  <!-- Feature comparison matrix -->
-  <section class="matrix" *ngIf="!loading && !error">
-    <h2>Comparação de recursos</h2>
-    <div class="matrix-scroll">
-      <table class="matrix-table">
-        <thead>
-          <tr>
-            <th class="feat-col">Recurso</th>
-            <th>Start</th>
-            <th class="col-hl">Business</th>
-            <th>Pro</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let f of features">
-            <td class="feat-col">{{ f.label }}</td>
-            <td>
-              <ng-container *ngIf="isBool(f.startValue); else sTxt">
-                <mat-icon class="yes" *ngIf="f.startValue">check</mat-icon>
-                <span class="no" *ngIf="!f.startValue">—</span>
-              </ng-container>
-              <ng-template #sTxt>{{ f.startValue }}</ng-template>
-            </td>
-            <td class="col-hl">
-              <ng-container *ngIf="isBool(f.businessValue); else bTxt">
-                <mat-icon class="yes" *ngIf="f.businessValue">check</mat-icon>
-                <span class="no" *ngIf="!f.businessValue">—</span>
-              </ng-container>
-              <ng-template #bTxt>{{ f.businessValue }}</ng-template>
-            </td>
-            <td>
-              <ng-container *ngIf="isBool(f.proValue); else pTxt">
-                <mat-icon class="yes" *ngIf="f.proValue">check</mat-icon>
-                <span class="no" *ngIf="!f.proValue">—</span>
-              </ng-container>
-              <ng-template #pTxt>{{ f.proValue }}</ng-template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer class="precos-footer">
-    <a routerLink="/legal/termos">Termos de Uso</a>
-    <a routerLink="/legal/privacidade">Política de Privacidade</a>
-    <a routerLink="/trust">Central de Confiança</a>
-  </footer>
+  <app-public-footer></app-public-footer>
 </div>

@@ -1,399 +1,117 @@
-<div class="detail-dialog">
-  <!-- Portos-gradient hero header -->
-  <div class="dialog-hero">
-    <div class="dialog-title-section">
-      <mat-icon class="dialog-icon">policy</mat-icon>
-      <div>
-        <h2>{{ data.regulation.code }}</h2>
-        <p>{{ data.regulation.shortTitle }}</p>
-      </div>
-    </div>
-    <div class="dialog-header-actions">
-      <span class="category-chip" [ngClass]="getCategoryClass(data.regulation.category)">{{ getCategoryLabel(data.regulation.category) }}</span>
-      <span class="criticality-badge" [ngClass]="getCriticalityClass(data.regulation.criticality)">{{ getCriticalityLabel(data.regulation.criticality) }}</span>
-      <span class="status-chip" [ngClass]="getStatusClass(data.regulation.status)">{{ getStatusLabel(data.regulation.status) }}</span>
-      <button mat-icon-button (click)="close()" matTooltip="Fechar" class="close-btn">
-        <mat-icon>close</mat-icon>
-      </button>
+<div class="dialog-header">
+  <div class="header-content">
+    <mat-icon class="header-icon">policy</mat-icon>
+    <div>
+      @if (detalhe(); as d) {
+        <h2>{{ d.regulamentacao.numeroOficial }}</h2>
+        <p>{{ d.regulamentacao.titulo }}</p>
+      } @else { <h2>Regulamentação</h2> }
     </div>
   </div>
+  <div class="header-actions">
+    @if (detalhe()) {
+      <button mat-stroked-button class="edit-btn" *appHasPermission="'compliance/regulamentacoes:edit'" (click)="editar()">
+        <mat-icon>edit</mat-icon> Editar</button>
+    }
+    <button mat-icon-button (click)="fechar()" aria-label="Fechar"><mat-icon>close</mat-icon></button>
+  </div>
+</div>
+@if (carregando() || enviando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
 
-  <div mat-dialog-content class="dialog-body">
-    <mat-tab-group>
-      <!-- Tab 1: Dados Gerais -->
-      <mat-tab label="Dados Gerais">
-        <div class="tab-content">
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="info-label">Código</span>
-              <span class="info-value">{{ data.regulation.code }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Título</span>
-              <span class="info-value">{{ data.regulation.title }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Tipo</span>
-              <span class="info-value">{{ getTypeLabel(data.regulation.regulationType) }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Categoria</span>
-              <span class="info-value">{{ getCategoryLabel(data.regulation.category) }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">País</span>
-              <span class="info-value">{{ data.regulation.country }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Órgão Regulador</span>
-              <span class="info-value">{{ data.regulation.regulatoryBody }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Nº Oficial</span>
-              <span class="info-value">{{ data.regulation.officialNumber }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Fonte Oficial</span>
-              <span class="info-value">{{ data.regulation.officialSource }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Data Publicação</span>
-              <span class="info-value">{{ data.regulation.publicationDate | date:'dd/MM/yyyy' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Início Vigência</span>
-              <span class="info-value">{{ data.regulation.effectiveStartDate | date:'dd/MM/yyyy' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Fim Vigência</span>
-              <span class="info-value">{{ data.regulation.effectiveEndDate ? (data.regulation.effectiveEndDate | date:'dd/MM/yyyy') : 'Indefinido' }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Responsável</span>
-              <span class="info-value">{{ data.regulation.owner }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Versão</span>
-              <span class="info-value">{{ data.regulation.version }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Produtos Afetados</span>
-              <span class="info-value">{{ data.regulation.affectedProducts }}</span>
-            </div>
-            <div class="info-item">
-              <span class="info-label">Operações Afetadas</span>
-              <span class="info-value">{{ data.regulation.affectedOperations }}</span>
-            </div>
+<mat-dialog-content>
+  @if (erro(); as e) { <div class="form-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span></div> }
+  @if (detalhe(); as d) {
+    @let r = d.regulamentacao;
+    <div class="summary-row">
+      <span class="pill">{{ status(r.statusEfetivo) }}</span>
+      <span class="pill">{{ criticidade(r.criticidade) }}</span>
+      <span class="pill">Score {{ r.scoreRisco }}</span>
+      <span class="pill">{{ r.operacoesAfetadas }} operação(ões) afetada(s)</span>
+    </div>
+    <mat-tab-group animationDuration="0ms">
+      <mat-tab label="Dados">
+        <div class="info-grid">
+          <div class="info-item"><span class="info-label">País</span><span class="info-value">{{ r.paisNome ?? r.paisCodigo }}</span></div>
+          <div class="info-item"><span class="info-label">Órgão regulador</span><span class="info-value">{{ r.orgaoSigla }} — {{ r.orgaoNome }}</span></div>
+          <div class="info-item"><span class="info-label">Categoria</span><span class="info-value">{{ categoria(r.categoria) }}</span></div>
+          <div class="info-item"><span class="info-label">Tipo</span><span class="info-value">{{ tipo(r.tipo) }}</span></div>
+          <div class="info-item"><span class="info-label">Publicação</span><span class="info-value">{{ dataBr(r.dataPublicacao) }}</span></div>
+          <div class="info-item"><span class="info-label">Vigência</span><span class="info-value">{{ dataBr(r.vigenciaInicio) }} – {{ dataBr(r.vigenciaFim) }}</span></div>
+          <div class="info-item"><span class="info-label">Fonte oficial</span><span class="info-value">{{ r.fonteOficial }}</span></div>
+          <div class="info-item"><span class="info-label">URL oficial</span><a class="info-value" [href]="r.urlOficial" target="_blank" rel="noopener noreferrer">{{ r.urlOficial }}</a></div>
+          <div class="info-item span-2"><span class="info-label">NCM afetados</span><span class="info-value">{{ r.ncmAfetados.join(', ') || '—' }}</span></div>
+          <div class="info-item span-2"><span class="info-label">Produtos afetados</span><span class="info-value">{{ r.produtosAfetados.length }}</span></div>
+          @if (r.descricao) { <div class="info-item span-2"><span class="info-label">Descrição</span><span class="info-value">{{ r.descricao }}</span></div> }
+        </div>
+      </mat-tab>
+
+      <mat-tab label="Impacto">
+        <div class="tab-pad">
+          @if (d.impacto.mensagem) { <p class="aviso"><mat-icon>info</mat-icon>{{ d.impacto.mensagem }}</p> }
+          <div class="impact-cols">
+            <div><h4>Exportações ({{ d.impacto.exportacoesAfetadas.length }})</h4>
+              @for (a of d.impacto.exportacoesAfetadas; track a.id) { <a [routerLink]="['/home-logged/exportacao/detalhes', a.id]" (click)="fechar()">{{ a.rotulo }}</a> } @empty { <span class="muted">Nenhuma</span> }</div>
+            <div><h4>Embarques ({{ d.impacto.embarquesAfetados.length }})</h4>
+              @for (a of d.impacto.embarquesAfetados; track a.id) { <a routerLink="/home-logged/embarques" (click)="fechar()">{{ a.rotulo }}</a> } @empty { <span class="muted">Nenhum</span> }</div>
+            <div><h4>Licenças ({{ d.impacto.licencasAfetadas.length }})</h4>
+              @for (a of d.impacto.licencasAfetadas; track a.id) { <a routerLink="/home-logged/compliance/licencas" (click)="fechar()">{{ a.rotulo }}</a> } @empty { <span class="muted">Nenhuma</span> }</div>
+            <div><h4>Certificados ({{ d.impacto.certificadosAfetados.length }})</h4>
+              @for (a of d.impacto.certificadosAfetados; track a.id) { <a routerLink="/home-logged/documentos/certificados" (click)="fechar()">{{ a.rotulo }}</a> } @empty { <span class="muted">Nenhum</span> }</div>
           </div>
-          <div class="observations-section" *ngIf="data.regulation.description">
-            <span class="info-label">Descrição</span>
-            <p class="observations-text">{{ data.regulation.description }}</p>
+          <p class="muted">Custo estimado e prazo de adaptação: {{ d.impacto.semDados['custoEstimado'] ?? '—' }}</p>
+
+          <div class="ia-box">
+            <div class="ia-head"><mat-icon>auto_awesome</mat-icon><strong>Resumo por IA</strong>
+              <button mat-stroked-button color="primary" [disabled]="iaCarregando()" (click)="gerarIa()">
+                {{ ia() ? 'Atualizar' : 'Gerar resumo' }}</button></div>
+            @if (iaCarregando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+            @if (iaErro(); as e) { <p class="erro">{{ e }} Os números acima continuam válidos.</p> }
+            @if (ia(); as i) {
+              <p>{{ i.summary }}</p>
+              @if (i.suggestions.length) { <ul>@for (s of i.suggestions; track s) { <li>{{ s }}</li> }</ul> }
+              <small class="muted">{{ i.model }} · {{ i.cached ? 'em cache' : 'gerado agora' }}{{ i.generatedAt ? ' · ' + (i.generatedAt | date: 'dd/MM/yyyy HH:mm') : '' }}</small>
+            }
           </div>
         </div>
       </mat-tab>
 
-      <!-- Tab 2: Exigências -->
-      <mat-tab label="Exigências">
-        <div class="tab-content">
-          <table mat-table [dataSource]="data.requirements" class="requirements-table" *ngIf="data.requirements.length > 0; else noRequirements">
-            <ng-container matColumnDef="title">
-              <th mat-header-cell *matHeaderCellDef>Exigência</th>
-              <td mat-cell *matCellDef="let r">{{ r.title }}</td>
-            </ng-container>
-            <ng-container matColumnDef="requirementType">
-              <th mat-header-cell *matHeaderCellDef>Tipo</th>
-              <td mat-cell *matCellDef="let r">{{ r.requirementType }}</td>
-            </ng-container>
-            <ng-container matColumnDef="mandatory">
-              <th mat-header-cell *matHeaderCellDef>Obrigatório</th>
-              <td mat-cell *matCellDef="let r">
-                <span class="mandatory-badge" [ngClass]="r.mandatory ? 'mandatory-yes' : 'mandatory-no'">
-                  {{ r.mandatory ? 'SIM' : 'NÃO' }}
-                </span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="blocking">
-              <th mat-header-cell *matHeaderCellDef>Bloqueante</th>
-              <td mat-cell *matCellDef="let r">
-                <span class="blocking-badge" [ngClass]="r.blocking ? 'blocking-yes' : 'blocking-no'">
-                  {{ r.blocking ? 'BLOQUEANTE' : 'Não' }}
-                </span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="responsibleRole">
-              <th mat-header-cell *matHeaderCellDef>Responsável</th>
-              <td mat-cell *matCellDef="let r">{{ r.responsibleRole }}</td>
-            </ng-container>
-            <ng-container matColumnDef="riskScore">
-              <th mat-header-cell *matHeaderCellDef>Risco</th>
-              <td mat-cell *matCellDef="let r">{{ r.riskScore }}</td>
-            </ng-container>
-            <tr mat-header-row *matHeaderRowDef="['title', 'requirementType', 'mandatory', 'blocking', 'responsibleRole', 'riskScore']"></tr>
-            <tr mat-row *matRowDef="let row; columns: ['title', 'requirementType', 'mandatory', 'blocking', 'responsibleRole', 'riskScore']"></tr>
-          </table>
-          <ng-template #noRequirements>
-            <div class="empty-state">
-              <mat-icon>checklist</mat-icon>
-              <p>Nenhuma exigência cadastrada para esta regulamentação</p>
+      <mat-tab label="Histórico ({{ d.historico.length }})">
+        <div class="tab-pad">
+          @for (h of d.historico; track h.id) {
+            <div class="hist-item">
+              <span class="hist-when">{{ h.ocorridoEm | date: 'dd/MM/yyyy HH:mm' }}</span>
+              <span class="hist-what"><b>{{ h.evento }}</b>
+                @if (h.campo) { — {{ campo(h.campo) }}: <s>{{ h.valorAnterior || '—' }}</s> → {{ h.valorNovo || '—' }} }
+                @else if (h.valorNovo) { — {{ h.valorNovo }} }</span>
+              <span class="hist-who">{{ h.usuarioNome ?? 'Sistema' }}</span>
             </div>
-          </ng-template>
+          } @empty { <p class="muted">Sem eventos.</p> }
         </div>
       </mat-tab>
 
-      <!-- Tab 3: Análise de Impacto -->
-      <mat-tab label="Análise de Impacto">
-        <div class="tab-content">
-          <div class="impact-tree" *ngIf="data.impactAnalysis; else noImpact">
-            <div class="impact-item">
-              <mat-icon>inventory_2</mat-icon>
-              <span class="impact-label">Produtos Afetados</span>
-              <span class="impact-value">{{ data.impactAnalysis.affectedProducts }}</span>
-            </div>
-            <div class="impact-item indent">
-              <mat-icon>qr_code</mat-icon>
-              <span class="impact-label">NCMs Afetados</span>
-              <span class="impact-value">{{ data.impactAnalysis.affectedNCMs }}</span>
-            </div>
-            <div class="impact-item">
+      <mat-tab label="Anexos ({{ d.arquivos.length }})">
+        <div class="tab-pad">
+          <input #arq type="file" hidden accept="application/pdf,image/png,image/jpeg" (change)="anexar(arq)">
+          <button mat-stroked-button color="primary" *appHasPermission="'compliance/regulamentacoes:edit'" [disabled]="enviando()" (click)="arq.click()">
+            <mat-icon>upload_file</mat-icon> Anexar PDF da norma</button>
+          @for (a of d.arquivos; track a.id) {
+            <div class="file-item">
               <mat-icon>description</mat-icon>
-              <span class="impact-label">Contratos Afetados</span>
-              <span class="impact-value">{{ data.impactAnalysis.affectedContracts }}</span>
+              <span class="file-name">{{ a.nome }} <small class="muted">{{ tamanho(a.tamanhoBytes) }} · {{ a.enviadoEm | date: 'dd/MM/yyyy' }}</small></span>
+              <button mat-icon-button matTooltip="Baixar" (click)="baixar(a.id)"><mat-icon>download</mat-icon></button>
+              <button mat-icon-button matTooltip="Ler com IA (OCR)" *appHasPermission="'compliance/regulamentacoes:edit'" [disabled]="enviando()" (click)="lerComIa(a.id)"><mat-icon>auto_awesome</mat-icon></button>
             </div>
-            <div class="impact-item">
-              <mat-icon>local_shipping</mat-icon>
-              <span class="impact-label">Exportações Impactadas</span>
-              <span class="impact-value">{{ data.impactAnalysis.affectedExports }}</span>
+          } @empty { <p class="muted">Nenhum anexo.</p> }
+          @if (ocr(); as o) {
+            <div class="ia-box">
+              <strong>Leitura do documento ({{ o.score }}%)</strong>
+              @for (m of o.messages; track m) { <p class="aviso">{{ m }}</p> }
+              <ul>@for (s of o.suggestions; track s.field) { <li><b>{{ campo(s.field) }}:</b> {{ s.readText }} @if (s.warning) { <small class="erro">({{ s.warning }})</small> }</li> }</ul>
+              <small class="muted">Use “Editar” para aplicar os valores após revisão.</small>
             </div>
-            <div class="impact-item indent">
-              <mat-icon>directions_boat</mat-icon>
-              <span class="impact-label">Embarques Afetados</span>
-              <span class="impact-value">{{ data.impactAnalysis.affectedShipments }}</span>
-            </div>
-            <div class="impact-item">
-              <mat-icon>folder_open</mat-icon>
-              <span class="impact-label">Documentos para Revisão</span>
-              <span class="impact-value">{{ data.impactAnalysis.documentsToReview }}</span>
-            </div>
-            <div class="impact-item">
-              <mat-icon>people</mat-icon>
-              <span class="impact-label">Usuários Responsáveis</span>
-              <span class="impact-value">{{ data.impactAnalysis.responsibleUsers }}</span>
-            </div>
-            <div class="impact-item highlight">
-              <mat-icon>payments</mat-icon>
-              <span class="impact-label">Custo Estimado de Adequação</span>
-              <span class="impact-value cost">{{ formatCurrency(data.impactAnalysis.estimatedCost) }}</span>
-            </div>
-            <div class="impact-item highlight">
-              <mat-icon>event</mat-icon>
-              <span class="impact-label">Prazo de Adequação</span>
-              <span class="impact-value deadline">{{ data.impactAnalysis.adaptationDeadline }} dias</span>
-            </div>
-          </div>
-          <ng-template #noImpact>
-            <div class="empty-state">
-              <mat-icon>analytics</mat-icon>
-              <p>Análise de impacto não disponível</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
-
-      <!-- Tab 4: Não Conformidades -->
-      <mat-tab label="Não Conformidades">
-        <div class="tab-content">
-          <div class="nc-list" *ngIf="data.nonConformities.length > 0; else noNC">
-            <div class="nc-item" *ngFor="let nc of data.nonConformities" [ngClass]="getCriticalityClass(nc.severity)">
-              <div class="nc-header">
-                <span class="criticality-badge" [ngClass]="getCriticalityClass(nc.severity)">{{ getCriticalityLabel(nc.severity) }}</span>
-                <strong>{{ nc.title }}</strong>
-                <span class="nc-status" [ngClass]="getNcStatusClass(nc.status)">{{ getNcStatusLabel(nc.status) }}</span>
-              </div>
-              <p class="nc-description">{{ nc.description }}</p>
-              <div class="nc-details">
-                <div class="nc-detail">
-                  <mat-icon>person</mat-icon>
-                  <span>{{ nc.responsible }}</span>
-                </div>
-                <div class="nc-detail">
-                  <mat-icon>event</mat-icon>
-                  <span>Prazo: {{ nc.dueDate | date:'dd/MM/yyyy' }}</span>
-                </div>
-                <div class="nc-detail">
-                  <mat-icon>today</mat-icon>
-                  <span>Detectada: {{ nc.detectedAt | date:'dd/MM/yyyy' }}</span>
-                </div>
-                <div class="nc-detail" *ngIf="nc.blocking">
-                  <mat-icon class="blocking-icon">block</mat-icon>
-                  <span class="blocking-text">BLOQUEANTE</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <ng-template #noNC>
-            <div class="empty-state">
-              <mat-icon>verified_user</mat-icon>
-              <p>Nenhuma não conformidade registrada</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
-
-      <!-- Tab 5: Matriz País×Produto -->
-      <mat-tab label="Matriz País×Produto">
-        <div class="tab-content">
-          <div class="matrix-table-wrapper">
-            <table class="matrix-table">
-              <thead>
-                <tr>
-                  <th>Produto</th>
-                  <th>País</th>
-                  <th>Permitido</th>
-                  <th>Certificados</th>
-                  <th>Licenças</th>
-                  <th>Risco</th>
-                  <th>Compliance</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let item of data.matrix">
-                  <td class="matrix-product">{{ item.product }}</td>
-                  <td>{{ item.country }}</td>
-                  <td>
-                    <span class="allowed-badge" [ngClass]="getMatrixAllowedClass(item.allowed)">{{ item.allowed }}</span>
-                  </td>
-                  <td class="matrix-count">{{ item.certificates }}</td>
-                  <td class="matrix-count">{{ item.licenses }}</td>
-                  <td>
-                    <span class="criticality-badge" [ngClass]="getCriticalityClass(item.riskLevel)">{{ getCriticalityLabel(item.riskLevel) }}</span>
-                  </td>
-                  <td>
-                    <span class="compliance-badge" [ngClass]="getMatrixComplianceClass(item.complianceStatus)">{{ getMatrixComplianceLabel(item.complianceStatus) }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </mat-tab>
-
-      <!-- Tab 6: Timeline -->
-      <mat-tab label="Timeline">
-        <div class="tab-content">
-          <div class="timeline-list" *ngIf="data.timeline.length > 0; else noTimeline">
-            <div class="timeline-item" *ngFor="let event of data.timeline; let last = last">
-              <div class="timeline-dot"></div>
-              <div class="timeline-connector" *ngIf="!last"></div>
-              <div class="timeline-content">
-                <div class="timeline-header">
-                  <span class="timeline-event">{{ event.event }}</span>
-                  <span class="timeline-date">{{ event.date | date:'dd/MM/yyyy' }}</span>
-                </div>
-                <div class="timeline-details">
-                  <span>{{ event.details }}</span>
-                  <span class="timeline-user">{{ event.user }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <ng-template #noTimeline>
-            <div class="empty-state">
-              <mat-icon>timeline</mat-icon>
-              <p>Nenhum evento de timeline disponível</p>
-            </div>
-          </ng-template>
-        </div>
-      </mat-tab>
-
-      <!-- Tab 7: IA & Insights -->
-      <mat-tab label="IA &amp; Insights">
-        <div class="tab-content" *ngIf="data.aiInsights">
-          <!-- Score Gauge -->
-          <div class="ai-score-section">
-            <div class="score-gauge">
-              <div class="score-circle">
-                <span class="score-number">{{ data.aiInsights.riskScore }}</span>
-                <span class="score-label">Risk Score</span>
-              </div>
-              <mat-progress-bar mode="determinate" [value]="data.aiInsights.riskScore" class="score-bar"></mat-progress-bar>
-            </div>
-            <div class="ai-recommendations">
-              <div class="recommendation-item">
-                <mat-icon>shield</mat-icon>
-                <span><strong>Criticidade:</strong>
-                  <span class="criticality-badge" [ngClass]="getCriticalityClass(data.aiInsights.criticality)">{{ getCriticalityLabel(data.aiInsights.criticality) }}</span>
-                </span>
-              </div>
-              <div class="recommendation-item">
-                <mat-icon>psychology</mat-icon>
-                <span>{{ data.aiInsights.summary }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Key Changes -->
-          <h4>Principais Alterações</h4>
-          <div class="key-changes-list">
-            <div class="key-change-item" *ngFor="let change of data.aiInsights.keyChanges">
-              <mat-icon>chevron_right</mat-icon>
-              <span>{{ change }}</span>
-            </div>
-          </div>
-
-          <!-- Affected Areas -->
-          <h4>Áreas Afetadas</h4>
-          <div class="affected-areas">
-            <span class="area-chip" *ngFor="let area of data.aiInsights.affectedAreas">{{ area }}</span>
-          </div>
-
-          <!-- Alerts -->
-          <h4>Alertas Regulatórios</h4>
-          <div class="alerts-list">
-            <div class="alert-item" *ngFor="let alert of data.aiInsights.alerts" [ngClass]="getAlertClass(alert.severity)">
-              <mat-icon>{{ getAlertIcon(alert.severity) }}</mat-icon>
-              <div class="alert-content">
-                <span class="alert-message">{{ alert.message }}</span>
-                <span class="alert-regulation">{{ alert.regulation }}</span>
-                <span class="alert-time">{{ alert.detectedAt | date:'dd/MM HH:mm' }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recommendations -->
-          <h4>Recomendações da IA</h4>
-          <div class="suggestions-list">
-            <div class="suggestion-card" *ngFor="let rec of data.aiInsights.recommendations">
-              <div class="suggestion-header">
-                <mat-icon>lightbulb</mat-icon>
-                <span class="suggestion-action">{{ rec.action }}</span>
-                <span class="suggestion-confidence">{{ rec.confidence }}% confiança</span>
-              </div>
-              <p class="suggestion-reason">{{ rec.reason }}</p>
-              <div class="suggestion-details">
-                <div class="suggestion-detail">
-                  <mat-icon>description</mat-icon>
-                  <span>{{ rec.regulation }}</span>
-                </div>
-                <div class="suggestion-detail">
-                  <mat-icon>schedule</mat-icon>
-                  <span>Prazo: {{ rec.deadline }}</span>
-                </div>
-                <div class="suggestion-detail">
-                  <mat-icon>trending_up</mat-icon>
-                  <span>Impacto: {{ rec.impact }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Executive Summary -->
-          <h4>Resumo Executivo</h4>
-          <div class="executive-summary">
-            <mat-icon>summarize</mat-icon>
-            <p>{{ data.aiInsights.executiveSummary }}</p>
-          </div>
+          }
         </div>
       </mat-tab>
     </mat-tab-group>
-  </div>
-</div>
+  }
+</mat-dialog-content>

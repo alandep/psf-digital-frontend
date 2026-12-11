@@ -102,7 +102,7 @@ export class AiAssistantDialogComponent implements AfterViewChecked {
 
     // Mostra imediatamente a mensagem do usuário.
     this.data.messages.push({
-      id: 'usr_' + Math.random().toString(36).substring(2, 11),
+      id: 'usr_' + crypto.randomUUID(),
       type: 'user',
       message: text,
       timestamp: new Date()
@@ -123,7 +123,7 @@ export class AiAssistantDialogComponent implements AfterViewChecked {
       error: (error: any) => {
         console.error('Erro na consulta IA:', error);
         this.data.messages.push({
-          id: 'err_' + Math.random().toString(36).substring(2, 11),
+          id: 'err_' + crypto.randomUUID(),
           type: 'assistant',
           message:
             'Desculpe, ocorreu um erro ao processar sua solicitação. Tente novamente.',

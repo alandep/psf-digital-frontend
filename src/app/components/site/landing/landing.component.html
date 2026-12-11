@@ -1,99 +1,113 @@
-<div class="site">
-  <!-- Top nav -->
-  <header class="site-nav">
-    <div class="nav-inner">
-      <div class="brand">
-        <mat-icon>public</mat-icon>
-        <span>EIP</span>
-      </div>
-      <nav class="nav-links">
-        <a href="#produto">Produto</a>
-        <a routerLink="/precos">Preços</a>
-        <a routerLink="/trust">Segurança</a>
-        <a mat-stroked-button color="primary" routerLink="/login">Entrar</a>
-      </nav>
-    </div>
-  </header>
+<div class="eip-public site">
+  <app-public-header></app-public-header>
 
   <!-- Hero -->
   <section class="hero">
-    <div class="hero-content">
-      <h1>SUA EXPORTAÇÃO.<br>UMA ÚNICA PLATAFORMA.</h1>
-      <p>Contratos, exportações, documentos, logística, financeiro, compliance, IA e BI
-        integrados em um só lugar. Feito para o exportador brasileiro.</p>
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="eip-container hero-content">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Plataforma completa de comércio exterior</span>
+      <h1>Sua exportação.<br><span class="eip-gradient-text">Uma única plataforma.</span></h1>
+      <p>Contratos, exportações, documentos, logística, financeiro, compliance, IA e BI integrados em um só lugar.
+        Feito para o exportador brasileiro.</p>
       <div class="hero-cta">
-        <button mat-flat-button class="cta-white" routerLink="/checkout">Começar agora</button>
-        <button mat-stroked-button class="cta-ghost" (click)="openDemo()">Agendar demonstração</button>
+        <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/checkout">Começar agora <mat-icon>arrow_forward</mat-icon></a>
+        <button type="button" class="eip-btn eip-btn--glass eip-btn--lg" (click)="openDemo()">
+          <mat-icon>event</mat-icon> Agendar demonstração
+        </button>
+      </div>
+      <div class="hero-stats">
+        <div><strong>8</strong><span>módulos integrados</span></div>
+        <div><strong>∞</strong><span>usuários em todos os planos</span></div>
+        <div><strong>14 dias</strong><span>de avaliação grátis</span></div>
       </div>
     </div>
   </section>
 
   <!-- Módulos -->
-  <section id="produto" class="modules">
-    <h2>Tudo o que sua operação de comércio exterior precisa</h2>
-    <div class="chips">
-      <span class="chip" *ngFor="let m of modules">
-        <mat-icon>check_circle</mat-icon>{{ m }}
-      </span>
+  <section id="produto" class="eip-section modules">
+    <div class="eip-container">
+      <div class="eip-section-head">
+        <span class="eip-eyebrow">Módulos</span>
+        <h2>Tudo o que sua operação de comércio exterior precisa</h2>
+        <p>Cada módulo conversa com os outros: o dado cadastrado uma vez aparece em toda a operação.</p>
+      </div>
+      <div class="module-grid">
+        <article class="eip-card eip-card--hover module" *ngFor="let m of modules">
+          <span class="eip-icon-tile"><mat-icon>{{ m.icon }}</mat-icon></span>
+          <h3>{{ m.nome }}</h3>
+          <p>{{ m.desc }}</p>
+        </article>
+      </div>
     </div>
   </section>
 
-  <!-- Banner usuários ilimitados -->
-  <section class="banner">
-    <mat-icon>groups</mat-icon>
-    <h2>USUÁRIOS ILIMITADOS</h2>
-    <p>Sem cobrança por usuário. O EIP cresce junto com a sua equipe — você não paga
-      mais porque contratou mais pessoas.</p>
+  <!-- Usuários ilimitados -->
+  <section class="eip-container unlimited-wrap">
+    <div class="unlimited">
+      <div class="unlimited-icon"><mat-icon>groups</mat-icon></div>
+      <div class="unlimited-text">
+        <span class="eip-eyebrow eip-eyebrow--dark">Modelo de cobrança</span>
+        <h2>Usuários ilimitados</h2>
+        <p>Sem cobrança por usuário. O EIP cresce junto com a sua equipe: você não paga mais porque contratou mais pessoas.</p>
+      </div>
+      <a class="eip-btn eip-btn--light" routerLink="/precos">Ver planos</a>
+    </div>
   </section>
 
   <!-- Seus dados são seus -->
-  <section class="data-own">
-    <div class="data-own-inner">
+  <section class="eip-section data-own">
+    <div class="eip-container data-own-inner">
       <div class="data-own-text">
-        <h2>SEUS DADOS SÃO SEUS. SEMPRE.</h2>
-        <p>Os dados e documentos que você insere no EIP permanecem sob o domínio da sua
-          empresa. No cancelamento, você solicita o Pacote de Exportação EIP com tudo em
-          formato estruturado (CSV/JSON) e os documentos originais.</p>
-        <ul>
-          <li><mat-icon>lock</mat-icon> Isolamento multi-tenant por CNPJ</li>
-          <li><mat-icon>download</mat-icon> Portabilidade e exportação de dados</li>
-          <li><mat-icon>verified_user</mat-icon> Conformidade com a LGPD</li>
-        </ul>
-        <a mat-stroked-button color="primary" routerLink="/trust">Central de Confiança</a>
+        <span class="eip-eyebrow">Segurança e LGPD</span>
+        <h2>Seus dados são seus. Sempre.</h2>
+        <p>Os dados e documentos que você insere no EIP permanecem sob o domínio da sua empresa. No cancelamento, você
+          solicita o Pacote de Exportação EIP com tudo em formato estruturado (CSV/JSON) e os documentos originais.</p>
+        <a class="eip-btn eip-btn--outline" routerLink="/trust">Central de Confiança <mat-icon>arrow_forward</mat-icon></a>
       </div>
+      <ul class="data-own-list">
+        <li class="eip-card">
+          <span class="eip-icon-tile"><mat-icon>lock</mat-icon></span>
+          <div><strong>Isolamento por empresa</strong><span>Cada CNPJ tem seus dados isolados no banco (multi-tenant).</span></div>
+        </li>
+        <li class="eip-card">
+          <span class="eip-icon-tile"><mat-icon>download</mat-icon></span>
+          <div><strong>Portabilidade de dados</strong><span>Exporte tudo em CSV/JSON, com os documentos originais.</span></div>
+        </li>
+        <li class="eip-card">
+          <span class="eip-icon-tile"><mat-icon>verified_user</mat-icon></span>
+          <div><strong>Conformidade com a LGPD</strong><span>Trilha de auditoria e controle de acesso por perfil.</span></div>
+        </li>
+      </ul>
     </div>
   </section>
 
   <!-- Preview de preços -->
-  <section class="pricing-preview">
-    <h2>Planos por empresa, usuários ilimitados</h2>
-    <div class="preview-cards">
-      <mat-card class="preview-card" [class.highlight]="p.highlighted" *ngFor="let p of plans">
-        <span class="badge" *ngIf="p.highlighted">MAIS ESCOLHIDO</span>
-        <h3>{{ p.name }}</h3>
-        <div class="price"><span class="cur">R$</span>{{ p.monthlyPrice | number:'1.0-0' }}<span class="per">/mês</span></div>
-        <p class="desc">{{ p.description }}</p>
-        <a mat-flat-button color="primary" [routerLink]="['/precos']">Ver detalhes</a>
-      </mat-card>
+  <section class="eip-section eip-section--surface pricing-preview">
+    <div class="eip-container">
+      <div class="eip-section-head">
+        <span class="eip-eyebrow">Planos</span>
+        <h2>Planos por empresa, usuários ilimitados</h2>
+        <p>Escolha o plano pelo tamanho da operação, não pelo tamanho da equipe.</p>
+      </div>
+      <div class="preview-cards">
+        <article class="eip-card eip-plan" [class.eip-plan--featured]="p.highlighted" *ngFor="let p of plans">
+          <span class="eip-plan-badge" *ngIf="p.highlighted">Mais escolhido</span>
+          <h3>{{ p.name }}</h3>
+          <p class="eip-plan-desc">{{ p.description }}</p>
+          <div class="eip-price">
+            <span class="cur">R$</span><span class="val">{{ p.monthlyPrice | number:'1.0-0' }}</span><span class="per">/mês</span>
+          </div>
+          <p class="users"><mat-icon>groups</mat-icon>Usuários ilimitados</p>
+          <a class="eip-btn eip-btn--block eip-plan-cta"
+             [class.eip-btn--primary]="p.highlighted" [class.eip-btn--outline]="!p.highlighted"
+             [routerLink]="['/precos']">Ver detalhes</a>
+        </article>
+      </div>
+      <div class="center">
+        <a class="eip-btn eip-btn--text" routerLink="/precos">Ver todos os planos e comparação de recursos <mat-icon>arrow_forward</mat-icon></a>
+      </div>
     </div>
-    <a class="see-all" routerLink="/precos">Ver todos os planos e comparação de recursos →</a>
   </section>
 
-  <!-- Footer -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <mat-icon>public</mat-icon>
-        <span>EIP — Export Integration Platform</span>
-      </div>
-      <nav class="footer-links">
-        <a routerLink="/precos">Preços</a>
-        <a routerLink="/trust">Central de Confiança</a>
-        <a routerLink="/legal/termos">Termos de Uso</a>
-        <a routerLink="/legal/privacidade">Política de Privacidade</a>
-        <a routerLink="/login">Entrar</a>
-      </nav>
-    </div>
-    <p class="copyright">© {{ (nowYear) }} EIP. Todos os direitos reservados.</p>
-  </footer>
+  <app-public-footer></app-public-footer>
 </div>

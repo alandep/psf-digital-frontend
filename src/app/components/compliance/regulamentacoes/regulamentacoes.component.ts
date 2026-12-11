@@ -1,434 +1,238 @@
-import { Component, OnInit, OnDestroy, inject, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, forkJoin, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-
-// Angular Material Components
-import { MatCardModule } from '@angular/material/card';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { debounceTime } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatListModule } from '@angular/material/list';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
-import { MatMenuModule } from '@angular/material/menu';
 
-// Services and Types
-import { RegulamentacoesMockService } from '../../../../services/regulamentacoesMockService';
-import { RegulamentacaoDetailDialogComponent } from './regulamentacao-detail-dialog/regulamentacao-detail-dialog.component';
-import {
-  Regulamentacao, RegulationRequirement, CountryProductMatrix,
-  ImpactAnalysis, NonConformity, RegulationTimelineEvent,
-  RegulationAIInsights, RegulamentacaoMetrics, RegulamentacaoFilters,
-  RegulationType, RegulationStatus, RegulationCategory, Criticality
-} from '../../../../types/regulamentacoes';
+import { RegulamentacoesHttpService, mensagemErroRegulamentacao } from '../../../services/compliance/regulamentacoes-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import {
+  COMPLIANCE_LABEL, CATEGORIA_LABEL, CRITICIDADE_LABEL, ComplianceMatriz, Criticidade, MatrizPaisProdutoLinha,
+  MotorImpactoResultado, PERMITIDO_LABEL, Permitido, Regulamentacao, RegulamentacaoCategoria, RegulamentacaoFiltro,
+  RegulamentacaoKpis, RegulamentacaoOpcoes, RegulamentacaoStatus, RegulamentacaoTipo, STATUS_LABEL, TIPO_LABEL,
+} from '../../../../types/regulamentacoes';
+import { RegulamentacaoDialogComponent } from './regulamentacao-dialog/regulamentacao-dialog.component';
+import { RegulamentacaoDetailDialogComponent } from './regulamentacao-detail-dialog/regulamentacao-detail-dialog.component';
 
+const LINKS: Record<string, string> = {
+  exportacoesAfetadas: '/home-logged/exportacao/detalhes',
+  embarquesAfetados: '/home-logged/embarques',
+  licencasAfetadas: '/home-logged/compliance/licencas',
+  certificadosAfetados: '/home-logged/documentos/certificados',
+};
+
+/**
+ * Tela Regulamentações (Requisitos 1 a 5) sobre o BFF real: KPIs do Motor_Regulatorio, Matriz País × Produto,
+ * filtros com combos de cadastro, lista paginada no servidor, Analisar Impacto e PDF gerado no servidor. Sem mocks.
+ */
 @Component({
   selector: 'app-regulamentacoes',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatTabsModule,
-    MatListModule,
-    MatSnackBarModule,
-    MatProgressSpinnerModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatDividerModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatMenuModule,
-    MatDialogModule,
-    HasPermissionDirective
+    ReactiveFormsModule, RouterLink, MatButtonModule, MatCardModule, MatDialogModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, MatTableModule,
+    MatTooltipModule, RefAutocompleteComponent, HasPermissionDirective,
   ],
   templateUrl: './regulamentacoes.component.html',
-  styleUrls: ['./regulamentacoes.component.scss']
+  styleUrls: ['./regulamentacoes.component.scss'],
 })
-export class RegulamentacoesComponent implements OnInit, OnDestroy {
+export class RegulamentacoesComponent implements OnInit {
+  private readonly svc = inject(RegulamentacoesHttpService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
-  // Services
-  private service = inject(RegulamentacoesMockService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
+  readonly kpis = signal<RegulamentacaoKpis | null>(null);
+  readonly itens = signal<Regulamentacao[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(0);
+  readonly size = signal(20);
+  readonly matriz = signal<MatrizPaisProdutoLinha[]>([]);
+  readonly matrizTotal = signal(0);
+  readonly matrizPage = signal(0);
+  readonly matrizSelecionada = signal<MatrizPaisProdutoLinha | null>(null);
+  readonly impacto = signal<{ titulo: string; r: MotorImpactoResultado } | null>(null);
+  readonly selecionada = signal<Regulamentacao | null>(null);
+  readonly opcoes = signal<RegulamentacaoOpcoes>({ categorias: [], tipos: [], status: [], criticidades: [] });
+  readonly paises = signal<RefOption[]>([]);
+  readonly produtos = signal<RefOption[]>([]);
+  readonly carregando = signal(false);
+  readonly analisando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
 
-  // Destroy subject
-  private destroy$ = new Subject<void>();
-
-  // ViewChild
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-  @ViewChild(MatSort) sort!: MatSort;
-
-  // Data State
-  regulations: Regulamentacao[] = [];
-  dataSource = new MatTableDataSource<Regulamentacao>([]);
-  matrix: CountryProductMatrix[] = [];
-  metrics: RegulamentacaoMetrics | null = null;
-
-  // UI State
-  isLoading = false;
-
-  // Forms
-  filterForm!: FormGroup;
-
-  // Table columns
-  displayedColumns: string[] = [
-    'code', 'title', 'country', 'regulatoryBody', 'category',
-    'criticality', 'status', 'effectiveStartDate', 'riskScore',
-    'affectedOperations', 'aiAnalyzed', 'actions'
+  readonly colunas = ['numero', 'titulo', 'pais', 'orgao', 'categoria', 'criticidade', 'status', 'vigencia', 'score', 'operacoes', 'acoes'];
+  readonly colunasMatriz = ['produto', 'pais', 'permitido', 'certificados', 'licencas', 'risco', 'compliance'];
+  readonly grupos: { key: keyof MotorImpactoResultado; label: string; icon: string }[] = [
+    { key: 'exportacoesAfetadas', label: 'Exportações', icon: 'local_shipping' },
+    { key: 'embarquesAfetados', label: 'Embarques', icon: 'directions_boat' },
+    { key: 'licencasAfetadas', label: 'Licenças', icon: 'gavel' },
+    { key: 'certificadosAfetados', label: 'Certificados', icon: 'verified' },
   ];
 
-  // Dropdown data
-  categories: RegulationCategory[] = [];
-  types: RegulationType[] = [];
-  statuses: RegulationStatus[] = [];
-  criticalities: Criticality[] = [];
-  countries: string[] = [];
-  bodies: string[] = [];
+  readonly filtros = new FormGroup({
+    q: new FormControl('', { nonNullable: true }),
+    categoria: new FormControl<RegulamentacaoCategoria | ''>('', { nonNullable: true }),
+    tipo: new FormControl<RegulamentacaoTipo | ''>('', { nonNullable: true }),
+    status: new FormControl<RegulamentacaoStatus | ''>('', { nonNullable: true }),
+    criticidade: new FormControl<Criticidade | ''>('', { nonNullable: true }),
+    pais: new FormControl('', { nonNullable: true }),
+    produtoId: new FormControl('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadDropdownData();
-    this.loadRegulations();
-    this.loadMetrics();
-    this.loadMatrix();
-    this.setupFilterListeners();
+    this.svc.opcoes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (o) => this.opcoes.set(o), error: (e) => this.falha(e) });
+    this.svc.paises().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.paises.set(l), error: () => undefined });
+    this.svc.produtos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (l) => this.produtos.set(l), error: () => undefined });
+    this.filtros.valueChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.page.set(0);
+      this.matrizPage.set(0);
+      this.carregarLista();
+      this.carregarMatriz();
+    });
+    this.recarregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  recarregar(): void {
+    this.carregarKpis();
+    this.carregarLista();
+    this.carregarMatriz();
   }
 
-  ngAfterViewInit(): void {
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+  private filtro(): RegulamentacaoFiltro {
+    return this.filtros.getRawValue();
   }
 
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      category: [''],
-      regulationType: [''],
-      status: [''],
-      criticality: [''],
-      country: [''],
-      regulatoryBody: [''],
-      dateStart: [null],
-      dateEnd: [null]
+  carregarKpis(): void {
+    this.svc.kpis().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (k) => this.kpis.set(k), error: (e) => this.falha(e) });
+  }
+
+  carregarLista(): void {
+    this.carregando.set(true);
+    this.svc.listar(this.filtro(), this.page(), this.size()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => { this.itens.set(p.items); this.total.set(p.total); this.carregando.set(false); this.erro.set(null); },
+      error: (e) => { this.carregando.set(false); this.falha(e); },
     });
   }
 
-  private loadDropdownData(): void {
-    this.categories = this.service.getCategories();
-    this.types = this.service.getTypes();
-    this.statuses = this.service.getStatuses();
-    this.criticalities = this.service.getCriticalities();
-    this.countries = this.service.getCountries();
-    this.bodies = this.service.getBodies();
-  }
-
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
-  }
-
-  loadRegulations(): void {
-    this.isLoading = true;
-    this.service.getRegulations()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.regulations = data;
-          this.dataSource.data = data;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar regulamentações', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
-        }
+  carregarMatriz(): void {
+    const f = this.filtros.getRawValue();
+    this.svc.matriz(f.pais || undefined, f.produtoId || undefined, this.matrizPage(), 10)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (p) => { this.matriz.set(p.items); this.matrizTotal.set(p.total); },
+        error: (e) => this.falha(e),
       });
   }
 
-  loadMetrics(): void {
-    this.service.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
+  paginar(e: PageEvent): void {
+    this.page.set(e.pageIndex);
+    this.size.set(e.pageSize);
+    this.carregarLista();
   }
 
-  loadMatrix(): void {
-    this.service.getCountryProductMatrix()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(matrix => this.matrix = matrix);
+  paginarMatriz(e: PageEvent): void {
+    this.matrizPage.set(e.pageIndex);
+    this.carregarMatriz();
   }
 
-  applyFilters(): void {
-    const filters: RegulamentacaoFilters = this.filterForm.value;
-    this.service.getRegulations(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(data => {
-        this.regulations = data;
-        this.dataSource.data = data;
+  limpar(): void {
+    this.filtros.reset();
+    this.selecionada.set(null);
+  }
+
+  nova(): void {
+    this.dialog.open(RegulamentacaoDialogComponent, { width: '920px', maxWidth: '96vw', maxHeight: '94vh', autoFocus: false })
+      .afterClosed().subscribe((d) => {
+        if (d) { this.snack.open('Regulamentação cadastrada.', 'OK', { duration: 3000 }); this.recarregar(); }
       });
   }
 
-  clearFilters(): void {
-    this.filterForm.reset({
-      searchText: '',
-      category: '',
-      regulationType: '',
-      status: '',
-      criticality: '',
-      country: '',
-      regulatoryBody: '',
-      dateStart: null,
-      dateEnd: null
+  abrir(r: Regulamentacao): void {
+    this.selecionada.set(r);
+    this.dialog.open(RegulamentacaoDetailDialogComponent, {
+      width: '1040px', maxWidth: '96vw', maxHeight: '94vh', panelClass: 'regulamentacao-detail-panel', autoFocus: false,
+      data: { id: r.id },
+    }).afterClosed().subscribe((alterou) => { if (alterou) this.recarregar(); });
+  }
+
+  selecionar(r: Regulamentacao, ev?: Event): void {
+    ev?.stopPropagation();
+    this.selecionada.set(this.selecionada()?.id === r.id ? null : r);
+  }
+
+  /** Com uma regulamentação selecionada, impacto dela; senão, consolidado das ativas (Requisito 4.5). */
+  analisarImpacto(): void {
+    const sel = this.selecionada();
+    this.analisando.set(true);
+    this.svc.analisarImpacto(sel?.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => {
+        this.analisando.set(false);
+        this.impacto.set({ titulo: sel ? `${sel.numeroOficial} — ${sel.titulo}` : 'Consolidado das regulamentações ativas', r });
+      },
+      error: (e) => { this.analisando.set(false); this.falha(e); },
     });
   }
 
-  selectRegulation(regulation: Regulamentacao): void {
-    forkJoin({
-      requirements: this.service.getRequirements(regulation.id),
-      impactAnalysis: this.service.getImpactAnalysis(regulation.id),
-      nonConformities: this.service.getNonConformities(regulation.id),
-      timeline: this.service.getTimeline(regulation.id),
-      aiInsights: this.service.getAIInsights(regulation.id)
-    })
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(details => {
-        this.dialog.open(RegulamentacaoDetailDialogComponent, {
-          width: '1000px',
-          maxWidth: '95vw',
-          maxHeight: '92vh',
-          panelClass: 'regulamentacao-detail-panel',
-          data: {
-            regulation,
-            requirements: details.requirements,
-            matrix: this.matrix,
-            impactAnalysis: details.impactAnalysis,
-            nonConformities: details.nonConformities,
-            timeline: details.timeline,
-            aiInsights: details.aiInsights
-          }
-        });
-      });
+  exportarPdf(): void {
+    this.exportando.set(true);
+    this.svc.relatorioPdf(this.filtro()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (b) => {
+        this.exportando.set(false);
+        const url = URL.createObjectURL(b);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'regulamentacoes.pdf';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (e) => { this.exportando.set(false); this.falha(e); },
+    });
   }
 
-  createRegulation(): void {
-    this.snackBar.open('Cadastro de nova regulamentação disponível em breve (dados simulados no momento).', 'OK', { duration: 3000 });
+  link(grupo: keyof MotorImpactoResultado, id: string): string[] {
+    const base = LINKS[grupo as string];
+    return grupo === 'exportacoesAfetadas' ? [base, id] : [base];
   }
 
-  analyzeImpact(): void {
-    this.snackBar.open('Análise de impacto em andamento...', 'OK', { duration: 2000 });
+  afetados(r: MotorImpactoResultado, key: keyof MotorImpactoResultado): { id: string; rotulo: string }[] {
+    return (r[key] as { id: string; rotulo: string }[]) ?? [];
   }
 
-  exportPDF(): void {
-    this.snackBar.open('Exportando relatório regulatório em PDF...', 'OK', { duration: 2000 });
+  private falha(e: unknown): void {
+    this.erro.set(mensagemErroRegulamentacao(e));
   }
 
-  // ================================
-  // HELPER METHODS FOR TEMPLATE
-  // ================================
-
-  getCategoryLabel(category: RegulationCategory): string {
-    const map: Record<RegulationCategory, string> = {
-      'ADUANEIRA': 'Aduaneira',
-      'FISCAL': 'Fiscal',
-      'SANITÁRIA': 'Sanitária',
-      'FITOSSANITÁRIA': 'Fitossanitária',
-      'AMBIENTAL': 'Ambiental',
-      'CAMBIAL': 'Cambial',
-      'SEGURANÇA_ALIMENTAR': 'Seg. Alimentar',
-      'QUALIDADE': 'Qualidade',
-      'ESG': 'ESG',
-      'CERTIFICAÇÕES': 'Certificações',
-      'ROTULAGEM': 'Rotulagem',
-      'EMBALAGEM': 'Embalagem'
-    };
-    return map[category] || category;
+  // --- rótulos ---
+  categoria(c: RegulamentacaoCategoria): string { return CATEGORIA_LABEL[c] ?? c; }
+  tipo(t: RegulamentacaoTipo): string { return TIPO_LABEL[t] ?? t; }
+  status(s: RegulamentacaoStatus): string { return STATUS_LABEL[s] ?? s; }
+  criticidade(c: Criticidade | null): string { return c ? CRITICIDADE_LABEL[c] ?? c : 'Sem dados'; }
+  permitido(p: Permitido | null): string { return p ? PERMITIDO_LABEL[p] : 'Sem dados'; }
+  compliance(c: ComplianceMatriz | null): string { return c ? COMPLIANCE_LABEL[c] : 'Sem dados'; }
+  classeCriticidade(c: Criticidade | null): string {
+    return ({ BAIXA: 'crit-low', MEDIA: 'crit-medium', ALTA: 'crit-high', CRITICA: 'crit-critical' } as Record<string, string>)[c ?? ''] ?? '';
   }
-
-  getCategoryClass(category: RegulationCategory): string {
-    const map: Record<RegulationCategory, string> = {
-      'ADUANEIRA': 'cat-aduaneira',
-      'FISCAL': 'cat-fiscal',
-      'SANITÁRIA': 'cat-sanitaria',
-      'FITOSSANITÁRIA': 'cat-fitossanitaria',
-      'AMBIENTAL': 'cat-ambiental',
-      'CAMBIAL': 'cat-cambial',
-      'SEGURANÇA_ALIMENTAR': 'cat-seguranca',
-      'QUALIDADE': 'cat-qualidade',
-      'ESG': 'cat-esg',
-      'CERTIFICAÇÕES': 'cat-certificacoes',
-      'ROTULAGEM': 'cat-rotulagem',
-      'EMBALAGEM': 'cat-embalagem'
-    };
-    return map[category] || '';
+  classeStatus(s: RegulamentacaoStatus): string {
+    return ({ RASCUNHO: 'status-draft', EM_REVISAO: 'status-review', ATIVA: 'status-active', SUSPENSA: 'status-suspended',
+      REVOGADA: 'status-revoked', EXPIRADA: 'status-expired', SUBSTITUIDA: 'status-replaced', ARQUIVADA: 'status-archived' } as Record<string, string>)[s] ?? '';
   }
-
-  getCriticalityLabel(criticality: Criticality): string {
-    const map: Record<Criticality, string> = {
-      'LOW': 'Baixo',
-      'MEDIUM': 'Médio',
-      'HIGH': 'Alto',
-      'CRITICAL': 'Crítico'
-    };
-    return map[criticality] || criticality;
-  }
-
-  getCriticalityClass(criticality: Criticality): string {
-    const map: Record<Criticality, string> = {
-      'LOW': 'crit-low',
-      'MEDIUM': 'crit-medium',
-      'HIGH': 'crit-high',
-      'CRITICAL': 'crit-critical'
-    };
-    return map[criticality] || '';
-  }
-
-  getStatusLabel(status: RegulationStatus): string {
-    const map: Record<RegulationStatus, string> = {
-      'DRAFT': 'Rascunho',
-      'UNDER_REVIEW': 'Em Revisão',
-      'ACTIVE': 'Ativa',
-      'SUSPENDED': 'Suspensa',
-      'REVOKED': 'Revogada',
-      'EXPIRED': 'Expirada',
-      'REPLACED': 'Substituída',
-      'ARCHIVED': 'Arquivada'
-    };
-    return map[status] || status;
-  }
-
-  getStatusClass(status: RegulationStatus): string {
-    const map: Record<RegulationStatus, string> = {
-      'DRAFT': 'status-draft',
-      'UNDER_REVIEW': 'status-review',
-      'ACTIVE': 'status-active',
-      'SUSPENDED': 'status-suspended',
-      'REVOKED': 'status-revoked',
-      'EXPIRED': 'status-expired',
-      'REPLACED': 'status-replaced',
-      'ARCHIVED': 'status-archived'
-    };
-    return map[status] || '';
-  }
-
-  getTypeLabel(type: RegulationType): string {
-    const map: Record<RegulationType, string> = {
-      'LAW': 'Lei',
-      'DECREE': 'Decreto',
-      'RESOLUTION': 'Resolução',
-      'ORDINANCE': 'Portaria',
-      'NORMATIVE_INSTRUCTION': 'Instrução Normativa',
-      'TECHNICAL_STANDARD': 'Norma Técnica',
-      'TRADE_AGREEMENT': 'Acordo Comercial',
-      'INTERNAL_POLICY': 'Política Interna',
-      'CLIENT_REQUIREMENT': 'Requisito Cliente',
-      'OTHER': 'Outro'
-    };
-    return map[type] || type;
-  }
-
-  getScoreColor(score: number): string {
-    if (score >= 80) return 'score-critical';
-    if (score >= 60) return 'score-high';
-    if (score >= 40) return 'score-medium';
-    return 'score-low';
-  }
-
-  getMatrixAllowedClass(allowed: string): string {
-    const map: Record<string, string> = {
-      'SIM': 'allowed-sim',
-      'CONDICIONAL': 'allowed-condicional',
-      'NÃO': 'allowed-nao'
-    };
-    return map[allowed] || '';
-  }
-
-  getMatrixComplianceClass(status: string): string {
-    const map: Record<string, string> = {
-      'CONFORME': 'compliance-conforme',
-      'PENDENTE': 'compliance-pendente',
-      'NÃO_CONFORME': 'compliance-nao-conforme'
-    };
-    return map[status] || '';
-  }
-
-  getMatrixComplianceLabel(status: string): string {
-    const map: Record<string, string> = {
-      'CONFORME': 'Conforme',
-      'PENDENTE': 'Pendente',
-      'NÃO_CONFORME': 'Não Conforme'
-    };
-    return map[status] || status;
-  }
-
-  getNcStatusLabel(status: string): string {
-    const map: Record<string, string> = {
-      'ABERTA': 'Aberta',
-      'EM_TRATAMENTO': 'Em Tratamento',
-      'RESOLVIDA': 'Resolvida',
-      'CANCELADA': 'Cancelada'
-    };
-    return map[status] || status;
-  }
-
-  getNcStatusClass(status: string): string {
-    const map: Record<string, string> = {
-      'ABERTA': 'nc-aberta',
-      'EM_TRATAMENTO': 'nc-tratamento',
-      'RESOLVIDA': 'nc-resolvida',
-      'CANCELADA': 'nc-cancelada'
-    };
-    return map[status] || '';
-  }
-
-  getAlertIcon(severity: string): string {
-    const map: Record<string, string> = {
-      'LOW': 'info',
-      'MEDIUM': 'warning',
-      'HIGH': 'error',
-      'CRITICAL': 'dangerous'
-    };
-    return map[severity] || 'info';
-  }
-
-  getAlertClass(severity: string): string {
-    return `alert-${severity.toLowerCase()}`;
-  }
-
-  formatCurrency(value: number): string {
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-  }
+  classePermitido(p: Permitido | null): string { return p ? `allowed-${p.toLowerCase()}` : 'sem-dados'; }
+  classeCompliance(c: ComplianceMatriz | null): string { return c ? `compliance-${c.toLowerCase().replace('_', '-')}` : 'sem-dados'; }
+  classeScore(s: number): string { return s >= 80 ? 'score-critical' : s >= 60 ? 'score-high' : s >= 40 ? 'score-medium' : 'score-low'; }
+  data(iso?: string | null): string { return iso ? iso.split('-').reverse().join('/') : '—'; }
 }

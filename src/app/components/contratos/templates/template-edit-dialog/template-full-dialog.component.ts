@@ -17,6 +17,10 @@ import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 import { AI_SERVICE } from '../../../../services/ai/ai-service.token';
 import { IAiService } from '../../../../services/ai/ai-service.interface';
 import { AiAnalyzeRequest, AiAnalysisResult } from '../../../../../types/ai-hub';
+import { TemplatesHttpService } from '../../../../services/contratos/templates-http.service';
+import { ReferenciasHttpService } from '../../../../services/referencias/referencias-http.service';
+import { RefOption } from '../../../../services/referencias/referencias.types';
+import { RefAutocompleteComponent } from '../../../../shared/components/ref-autocomplete/ref-autocomplete.component';
 
 interface DialogData {
   template?: any;
@@ -41,7 +45,8 @@ interface DialogData {
     MatDatepickerModule,
     MatNativeDateModule,
     MatProgressSpinnerModule,
-    MatSnackBarModule
+    MatSnackBarModule,
+    RefAutocompleteComponent
   ],
   template: `
     <div class="template-dialog-container" style="width: 100%; max-width: 1200px;">
@@ -81,6 +86,15 @@ interface DialogData {
                   </mat-form-field>
 
                   <mat-form-field appearance="outline">
+                    <mat-label>Código do Template *</mat-label>
+                    <input matInput formControlName="template_code" maxlength="50" placeholder="Ex: SOJA-CN-CIF">
+                    <mat-hint>Letras, números, ponto e hífen (3 a 50)</mat-hint>
+                    @if (templateForm.get('template_code')?.invalid && templateForm.get('template_code')?.touched) {
+                      <mat-error>{{ templateForm.get('template_code')?.errors?.['servidor'] || 'Código entre 3 e 50 caracteres (letras, números, ponto, hífen)' }}</mat-error>
+                    }
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline">
                     <mat-label>Descrição</mat-label>
                     <textarea matInput formControlName="description" rows="3" placeholder="Descrição detalhada do template"></textarea>
                   </mat-form-field>
@@ -95,8 +109,9 @@ interface DialogData {
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                      <mat-label>Versão *</mat-label>
-                      <input matInput formControlName="version" placeholder="1.0">
+                      <mat-label>Versão</mat-label>
+                      <input matInput formControlName="version" readonly>
+                      <mat-hint>Controlada pelo sistema (use "Nova versão" na lista)</mat-hint>
                     </mat-form-field>
                   </div>
 
@@ -237,15 +252,10 @@ interface DialogData {
                 <div style="display: grid; gap: 16px;">
                   
                   <div class="dialog-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                    <mat-form-field appearance="outline">
-                      <mat-label>Porto/Local Origem</mat-label>
-                      <input matInput formControlName="port_origin" placeholder="Santos, SP">
-                    </mat-form-field>
-
-                    <mat-form-field appearance="outline">
-                      <mat-label>Porto/Local Destino</mat-label>
-                      <input matInput formControlName="port_destination" placeholder="Shanghai, China">
-                    </mat-form-field>
+                    <app-ref-autocomplete formControlName="port_origin" label="Porto de Origem"
+                      placeholder="Buscar porto (nome ou UN/LOCODE)" [options]="portosOrigem"></app-ref-autocomplete>
+                    <app-ref-autocomplete formControlName="port_destination" label="Porto de Destino"
+                      placeholder="Buscar porto (nome ou UN/LOCODE)" [options]="portosDestino"></app-ref-autocomplete>
                   </div>
 
                   <div class="dialog-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
@@ -565,6 +575,11 @@ export class TemplateFullDialogComponent {
   // Resultados retornados pelos agentes de IA, exibidos na aba IA.
   aiResults: { risco?: string; conformidade?: string; incoterm?: string; texto?: string } = {};
 
+  private readonly templatesApi = inject(TemplatesHttpService);
+  private readonly referencias = inject(ReferenciasHttpService);
+  portosOrigem: RefOption[] = [];
+  portosDestino: RefOption[] = [];
+
   constructor(
     private fb: FormBuilder,
     private dialogRef: MatDialogRef<TemplateFullDialogComponent>,
@@ -577,15 +592,18 @@ export class TemplateFullDialogComponent {
     if (this.isEditMode && data.template) {
       this.loadTemplate(data.template);
     }
+    this.referencias.portos('ORIGEM').subscribe({ next: (p) => (this.portosOrigem = p), error: () => (this.portosOrigem = []) });
+    this.referencias.portos('DESTINO').subscribe({ next: (p) => (this.portosDestino = p), error: () => (this.portosDestino = []) });
   }
 
   private createForm(): FormGroup {
     return this.fb.group({
       // Aba Geral
       template_name: ['', [Validators.required, Validators.minLength(3)]],
+      template_code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9._-]{3,50}$/)]],
       description: [''],
       contract_type: ['export', [Validators.required]],
-      version: ['1.0', [Validators.required]],
+      version: [{ value: 1, disabled: true }],
       organization_standard: ['GAFTA', [Validators.required]],
       active: [true],
 
@@ -631,9 +649,10 @@ export class TemplateFullDialogComponent {
   private loadTemplate(template: any): void {
     this.templateForm.patchValue({
       template_name: template.template_name || '',
+      template_code: template.template_code || '',
       description: template.description || '',
       contract_type: template.contract_type || 'export',
-      version: template.version || '1.0',
+      version: template.version || 1,
       organization_standard: template.organization_standard || 'GAFTA',
       active: template.active !== false,
       commodity: template.commodity || 'SOJA',
@@ -658,18 +677,47 @@ export class TemplateFullDialogComponent {
     }
   }
 
+  /** Documento enviado ao backend (o servidor controla id, versão e datas). */
+  private montarTemplate(): Record<string, unknown> {
+    const formData = this.templateForm.value;
+    const { version: _v, ...resto } = formData;
+    return {
+      ...(this.isEditMode ? this.data.template ?? {} : {}),
+      ...resto,
+      ai_config: {
+        ai_enabled: formData.ai_enabled,
+        ai_auto_fill: formData.ai_auto_fill,
+        ai_risk_analysis: formData.ai_risk_analysis,
+        ai_suggest_incoterm: formData.ai_suggest_incoterm,
+        ai_generate_contract_text: formData.ai_generate_contract_text,
+        ai_compliance_check: formData.ai_compliance_check
+      }
+    };
+  }
+
+  /** Validação real no backend (código único, Incoterm, variáveis do texto, cláusulas). */
   onValidate(): void {
-    if (this.templateForm.valid) {
-      this.snackBar.open('✅ Template válido! Todos os campos obrigatórios foram preenchidos.', 'Fechar', {
-        duration: 3000
-      });
-    } else {
+    if (this.templateForm.invalid) {
       this.templateForm.markAllAsTouched();
-      this.snackBar.open('❌ Template inválido! Verifique os campos obrigatórios.', 'Fechar', {
-        duration: 4000
-      });
+      this.snackBar.open('Preencha os campos obrigatórios.', 'Fechar', { duration: 4000 });
       this.goToFirstErrorTab();
+      return;
     }
+    const id = this.isEditMode ? this.data.template?.template_id : undefined;
+    this.templatesApi.validateTemplate({ ...this.montarTemplate(), template_id: id } as never).subscribe({
+      next: (r) => {
+        const avisos = (r.warnings ?? []).map((w) => w.message);
+        const erros = (r.errors ?? []).map((e) => e.message);
+        this.snackBar.open(
+          r.isValid
+            ? `Template válido${avisos.length ? ' · Avisos: ' + avisos.join(' · ') : '.'}`
+            : `Corrija: ${erros.join(' · ')}`,
+          'Fechar',
+          { duration: 8000 }
+        );
+      },
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
+    });
   }
 
   onSave(): void {
@@ -677,37 +725,8 @@ export class TemplateFullDialogComponent {
       this.onValidate();
       return;
     }
-
-    this.isSaving = true;
-
-    // Simular salvamento
-    setTimeout(() => {
-      const formData = this.templateForm.value;
-      
-      const templateData = {
-        ...formData,
-        template_id: this.isEditMode ? this.data.template?.template_id : undefined,
-        created_at: this.isEditMode ? this.data.template?.created_at : new Date(),
-        updated_at: new Date(),
-        ai_config: {
-          ai_enabled: formData.ai_enabled,
-          ai_auto_fill: formData.ai_auto_fill,
-          ai_risk_analysis: formData.ai_risk_analysis,
-          ai_suggest_incoterm: formData.ai_suggest_incoterm,
-          ai_generate_contract_text: formData.ai_generate_contract_text,
-          ai_compliance_check: formData.ai_compliance_check
-        }
-      };
-
-      this.snackBar.open(
-        `✅ Template ${this.isEditMode ? 'atualizado' : 'criado'} com sucesso!`, 
-        'Fechar', 
-        { duration: 3000 }
-      );
-
-      this.isSaving = false;
-      this.dialogRef.close(templateData);
-    }, 1500);
+    // O componente pai grava (POST/PUT) e mostra erros por campo do backend.
+    this.dialogRef.close(this.montarTemplate());
   }
 
   // === AÇÕES DE IA (agentes reais Vertex/GCP via AI_SERVICE) ===
@@ -791,11 +810,27 @@ export class TemplateFullDialogComponent {
     });
   }
 
+  /** Regras do backend + Gemini (recomendações e cláusulas ausentes). */
   public analisarRiscos(): void {
-    const input =
-      'Analise os riscos jurídicos e comerciais deste template de contrato de exportação e liste mitigações.\n\n' +
-      this.construirResumoTemplate();
-    this.executarAcaoIa('risco', 'risco', { task: 'RISK_ANALYSIS', input });
+    this.aiRunning['risco'] = true;
+    this.aiResults.risco = undefined;
+    this.templatesApi.analyzeRisk(this.montarTemplate() as never).subscribe({
+      next: (r) => {
+        this.aiRunning['risco'] = false;
+        const linhas = [
+          `Risco ${r.risk_level ?? '-'} (${r.risk_score ?? 0}/100) · fonte: ${r.source === 'IA+REGRAS' ? 'Gemini + regras' : 'regras'}`,
+          ...(r.factors ?? []).map((f) => `• ${f}`),
+          ...((r.recommendations ?? []).length ? ['Recomendações:', ...(r.recommendations ?? []).map((x) => `• ${x}`)] : []),
+          ...((r.missing_clauses ?? []).length ? ['Cláusulas ausentes:', ...(r.missing_clauses ?? []).map((x) => `• ${x}`)] : []),
+          ...(r.aviso ? [`(${r.aviso})`] : [])
+        ];
+        this.aiResults.risco = linhas.join('\n');
+      },
+      error: (e: Error) => {
+        this.aiRunning['risco'] = false;
+        this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
+      }
+    });
   }
 
   public verificarConformidade(): void {
@@ -815,11 +850,20 @@ export class TemplateFullDialogComponent {
     this.executarAcaoIa('incoterm', 'incoterm', { task: 'CHAT', input });
   }
 
+  /** Texto do contrato redigido pelo Gemini com as variáveis padrão ({{contract_number}}, {{importer_name}}...). */
   public gerarTextoContratual(): void {
-    const input =
-      'Gere um texto/cláusulas de contrato de exportação (em pt-BR) coerente com os parâmetros abaixo. Seja objetivo e use linguagem jurídica adequada.\n\n' +
-      this.construirResumoTemplate();
-    this.executarAcaoIa('texto', 'texto', { task: 'CHAT', input });
+    this.aiRunning['texto'] = true;
+    this.aiResults.texto = undefined;
+    this.templatesApi.generateContractText(this.montarTemplate() as never).subscribe({
+      next: (r) => {
+        this.aiRunning['texto'] = false;
+        this.aiResults.texto = r.text;
+      },
+      error: (e: Error) => {
+        this.aiRunning['texto'] = false;
+        this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
+      }
+    });
   }
 
   // Aplica o texto gerado pela IA ao campo de cláusulas do template.

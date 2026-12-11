@@ -7,7 +7,7 @@
         <p class="hero-subtitle">{{ data.lote.productName }} &mdash; {{ data.lote.currentStatus }}</p>
       </div>
     </div>
-    <button mat-icon-button class="hero-close" mat-dialog-close matTooltip="Fechar">
+    <button mat-icon-button class="hero-close" [mat-dialog-close]="alterou" matTooltip="Fechar">
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -18,6 +18,35 @@
       <!-- Tab 1 - Timeline -->
       <mat-tab label="Timeline">
         <div class="tab-content">
+          <mat-expansion-panel class="registrar-etapa">
+            <mat-expansion-panel-header>
+              <mat-panel-title><mat-icon>add_location_alt</mat-icon>&nbsp;Registrar etapa de campo</mat-panel-title>
+              <mat-panel-description>Safra, manejo, colheita, recebimento ou entrega ao cliente</mat-panel-description>
+            </mat-expansion-panel-header>
+            <form [formGroup]="etapaForm" class="etapa-form">
+              <mat-form-field appearance="outline">
+                <mat-label>Etapa</mat-label>
+                <mat-select formControlName="eventType">
+                  <mat-option *ngFor="let e of etapasManuais" [value]="e.tipo">{{ e.nome }}</mat-option>
+                </mat-select>
+                <mat-error>Selecione a etapa</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Data</mat-label>
+                <input matInput [matDatepicker]="etapaData" formControlName="date" placeholder="dd/mm/aaaa">
+                <mat-datepicker-toggle matSuffix [for]="etapaData"></mat-datepicker-toggle>
+                <mat-datepicker #etapaData></mat-datepicker>
+                <mat-error>Informe a data</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Título (opcional)</mat-label><input matInput formControlName="title" maxlength="120"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Local</mat-label><input matInput formControlName="location" maxlength="160"></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Responsável</mat-label><input matInput formControlName="responsibleUser" maxlength="120"></mat-form-field>
+              <mat-form-field appearance="outline" class="etapa-full"><mat-label>Descrição</mat-label><textarea matInput formControlName="description" rows="2"></textarea></mat-form-field>
+              <button mat-raised-button color="primary" type="button" (click)="registrarEtapa()" [disabled]="salvandoEtapa">
+                <mat-icon>save</mat-icon> {{ salvandoEtapa ? 'Salvando...' : 'Registrar' }}
+              </button>
+            </form>
+          </mat-expansion-panel>
           <div class="timeline-container">
             <div class="timeline-event" *ngFor="let event of data.timeline; trackBy: trackByEventId"
                  [ngClass]="'event-' + getEventColor(event.status)">
@@ -34,7 +63,8 @@
                   <span class="meta-item"><mat-icon>place</mat-icon> {{ event.location }}</span>
                   <span class="meta-item"><mat-icon>person</mat-icon> {{ event.responsibleUser }}</span>
                 </div>
-                <div class="timeline-docs" *ngIf="event.documents.length > 0">
+                <span class="meta-item" *ngIf="event.manual"><mat-icon>edit_note</mat-icon> Registrada manualmente</span>
+                <div class="timeline-docs" *ngIf="event.documents?.length">
                   <mat-chip-set>
                     <mat-chip *ngFor="let doc of event.documents">
                       <mat-icon matChipAvatar>description</mat-icon>
@@ -190,16 +220,6 @@
               </td>
             </ng-container>
 
-            <!-- Actions -->
-            <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef>Ações</th>
-              <td mat-cell *matCellDef="let doc">
-                <button mat-icon-button matTooltip="Download" *ngIf="doc.fileUrl" [disabled]="!doc.fileUrl">
-                  <mat-icon>download</mat-icon>
-                </button>
-              </td>
-            </ng-container>
-
             <tr mat-header-row *matHeaderRowDef="docDisplayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: docDisplayedColumns;"></tr>
           </table>
@@ -243,7 +263,7 @@
 
             <!-- Executive Summary -->
             <div class="executive-summary">
-              <h4><mat-icon>auto_awesome</mat-icon> Resumo Executivo</h4>
+              <h4><mat-icon>auto_awesome</mat-icon> Resumo Executivo <small>({{ aiInsights.summarySource === 'IA' ? 'Gemini' : 'regras' }})</small></h4>
               <p>{{ aiInsights.executiveSummary }}</p>
             </div>
 
@@ -271,7 +291,8 @@
 
             <!-- Compliance Checks -->
             <div class="compliance-section" *ngIf="aiInsights.complianceChecks.length > 0">
-              <h4><mat-icon>verified</mat-icon> Conformidade por País</h4>
+              <h4><mat-icon>verified</mat-icon> Verificações documentais por destino</h4>
+              <p class="hint">Checagem dos documentos do lote/exportação; não substitui assessoria regulatória.</p>
               <div class="compliance-list">
                 <div class="compliance-item" *ngFor="let check of aiInsights.complianceChecks"
                      [ngClass]="'compliance-' + getComplianceStatusColor(check.status)">

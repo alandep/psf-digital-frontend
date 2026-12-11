@@ -6,9 +6,7 @@ import {
   AiErrorEntry,
   AiOperationsFilters
 } from '../../../types/ai-operations';
-import { environment } from '../../../environments/environment';
 import { AiOperationsHttpService } from './ai-operations-http.service';
-import { AiOperationsMockAdapter } from './ai-operations-mock.adapter';
 
 /**
  * Contrato do serviço de observabilidade do AI Operations Center.
@@ -29,12 +27,8 @@ export const AI_OPERATIONS_SERVICE = new InjectionToken<IAiOperationsService>(
   'AiOperationsService'
 );
 
-// Default (realApis.ai === false) mantém o mock para a demo. Com a flag ligada,
-// a observabilidade passa a consumir o backend real
-// (GET /bff/ai/operations/metrics e /errors), sem fallback para mock.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export const aiOperationsServiceProvider: Provider = {
   provide: AI_OPERATIONS_SERVICE,
-  useClass: environment.realApis?.ai
-    ? AiOperationsHttpService
-    : AiOperationsMockAdapter
+  useClass: AiOperationsHttpService
 };

@@ -1,216 +1,105 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-import { MatCardModule } from '@angular/material/card';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { debounceTime, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatBadgeModule } from '@angular/material/badge';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { NotificationsMockService } from '../../../../services/notificationsMockService';
 import {
-  AppNotification,
-  NotificationChannel,
-  NotificationPriority,
-  NotificationMetrics,
-  NotificationFilters
-} from '../../../../types/notifications';
+  CANAL_ICONE, CANAL_LABEL, CATEGORIA_NOTIF_LABEL, Notificacao, NotificacoesHttpService, NotificacoesKpis, PRIORIDADE_LABEL,
+  tempoRelativo,
+} from '../../../services/notificacoes/notificacoes-http.service';
+import { HasPermissionDirective } from '../../../directives/has-permission.directive';
 
+const CLASSE_PRIORIDADE: Record<string, string> = {
+  CRITICA: 'priority-critical', ALTA: 'priority-high', MEDIA: 'priority-medium', BAIXA: 'priority-low',
+};
+
+/** Central de Notificações integrada a /bff/notificacoes (leitura individual por usuário). Sem mock. */
 @Component({
   selector: 'app-notificacoes-centro',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatChipsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSnackBarModule,
-    MatBadgeModule,
-    MatButtonToggleModule,
-    MatTooltipModule,
-    MatProgressBarModule
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, MatButtonModule, MatButtonToggleModule, MatCardModule, MatChipsModule, MatFormFieldModule,
+    MatIconModule, MatInputModule, MatProgressBarModule, MatSnackBarModule, MatTooltipModule, HasPermissionDirective],
   templateUrl: './notificacoes-centro.component.html',
-  styleUrls: ['./notificacoes-centro.component.scss']
+  styleUrls: ['./notificacoes-centro.component.scss'],
 })
-export class NotificacoesCentroComponent implements OnInit, OnDestroy {
+export class NotificacoesCentroComponent implements OnInit {
+  private readonly api = inject(NotificacoesHttpService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private service = inject(NotificationsMockService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private destroy$ = new Subject<void>();
+  readonly itens = signal<Notificacao[]>([]);
+  readonly kpis = signal<NotificacoesKpis | null>(null);
+  readonly carregando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly canal = signal<string>('');
+  readonly prioridade = signal<string>('');
+  readonly status = signal<string>('TODAS');
+  readonly busca = new FormControl('', { nonNullable: true });
 
-  notifications: AppNotification[] = [];
-  metrics: NotificationMetrics | null = null;
-  isLoading = false;
-
-  channels: { value: NotificationChannel; label: string; icon: string }[] = [];
-  priorities: { value: NotificationPriority; label: string }[] = [];
-
-  selectedChannels: NotificationChannel[] = [];
-  selectedPriorities: NotificationPriority[] = [];
-  readStatus: 'all' | 'read' | 'unread' = 'all';
-  searchText = '';
-
-  filterForm!: FormGroup;
+  readonly canais = Object.keys(CANAL_LABEL);
+  readonly prioridades = Object.keys(PRIORIDADE_LABEL);
+  readonly canalLabel: Record<string, string | undefined> = CANAL_LABEL;
+  readonly canalIcone: Record<string, string | undefined> = CANAL_ICONE;
+  readonly prioridadeLabel: Record<string, string | undefined> = PRIORIDADE_LABEL;
+  readonly categoriaLabel: Record<string, string | undefined> = CATEGORIA_NOTIF_LABEL;
+  readonly tempo = tempoRelativo;
 
   ngOnInit(): void {
-    this.filterForm = this.fb.group({ searchText: [''] });
-    this.channels = this.service.getChannels();
-    this.priorities = this.service.getPriorities();
-    this.loadNotifications();
-    this.loadMetrics();
-    this.setupSearch();
+    this.busca.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregar());
+    this.carregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  carregar(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.kpis().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (k) => this.kpis.set(k), error: () => undefined });
+    this.api.listar({ q: this.busca.value, canal: this.canal(), prioridade: this.prioridade(), status: this.status() })
+      .pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (l) => this.itens.set(l), error: (e: Error) => { this.itens.set([]); this.erro.set(e.message); } });
   }
 
-  private setupSearch(): void {
-    this.filterForm.get('searchText')!.valueChanges
-      .pipe(takeUntil(this.destroy$), debounceTime(300), distinctUntilChanged())
-      .subscribe((val: string) => {
-        this.searchText = val || '';
-        this.loadNotifications();
-      });
+  alternarCanal(c: string): void { this.canal.set(this.canal() === c ? '' : c); this.carregar(); }
+  alternarPrioridade(p: string): void { this.prioridade.set(this.prioridade() === p ? '' : p); this.carregar(); }
+  definirStatus(s: string): void { this.status.set(s); this.carregar(); }
+
+  marcar(n: Notificacao, lida: boolean): void {
+    this.api.marcar(n.id, lida).subscribe({
+      next: () => { this.itens.set(this.itens().map((x) => (x.id === n.id ? { ...x, lida } : x))); this.atualizarKpis(); },
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 4000 }),
+    });
   }
 
-  loadNotifications(): void {
-    this.isLoading = true;
-    const filters: NotificationFilters = {
-      searchText: this.searchText,
-      channels: this.selectedChannels,
-      priorities: this.selectedPriorities,
-      readStatus: this.readStatus,
-      dateStart: null,
-      dateEnd: null
-    };
-    this.service.getNotifications(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.notifications = data;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar notificações', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
-        }
-      });
+  marcarTodas(): void {
+    this.api.marcarTodas().subscribe({
+      next: (r) => {
+        this.snack.open(`${r.marcadas} notificação(ões) marcada(s) como lida(s)`, 'OK', { duration: 3000 });
+        this.carregar();
+      },
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 4000 }),
+    });
   }
 
-  loadMetrics(): void {
-    this.service.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(m => this.metrics = m);
+  abrir(n: Notificacao): void {
+    if (!n.lida) this.marcar(n, true);
+    if (n.link && n.link.startsWith('/')) this.router.navigateByUrl(n.link);
   }
 
-  toggleChannel(channel: NotificationChannel): void {
-    const idx = this.selectedChannels.indexOf(channel);
-    if (idx >= 0) {
-      this.selectedChannels.splice(idx, 1);
-    } else {
-      this.selectedChannels.push(channel);
-    }
-    this.loadNotifications();
-  }
+  classe(p: string): string { return CLASSE_PRIORIDADE[p] ?? ''; }
 
-  isChannelSelected(channel: NotificationChannel): boolean {
-    return this.selectedChannels.includes(channel);
-  }
-
-  togglePriority(priority: NotificationPriority): void {
-    const idx = this.selectedPriorities.indexOf(priority);
-    if (idx >= 0) {
-      this.selectedPriorities.splice(idx, 1);
-    } else {
-      this.selectedPriorities.push(priority);
-    }
-    this.loadNotifications();
-  }
-
-  isPrioritySelected(priority: NotificationPriority): boolean {
-    return this.selectedPriorities.includes(priority);
-  }
-
-  setReadStatus(status: 'all' | 'read' | 'unread'): void {
-    this.readStatus = status;
-    this.loadNotifications();
-  }
-
-  markAsRead(notification: AppNotification): void {
-    this.service.markAsRead(notification.id)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
-        notification.isRead = true;
-        this.loadMetrics();
-      });
-  }
-
-  markAllAsRead(): void {
-    this.service.markAllAsRead()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(result => {
-        this.snackBar.open(`${result.count} notificações marcadas como lidas`, 'OK', { duration: 3000 });
-        this.loadNotifications();
-        this.loadMetrics();
-      });
-  }
-
-  getChannelIcon(channel: NotificationChannel): string {
-    const map: Record<NotificationChannel, string> = {
-      'PLATFORM': 'computer',
-      'EMAIL': 'email',
-      'PUSH': 'notifications',
-      'WHATSAPP': 'chat'
-    };
-    return map[channel] || 'notifications';
-  }
-
-  getPriorityClass(priority: NotificationPriority): string {
-    const map: Record<NotificationPriority, string> = {
-      'CRITICAL': 'priority-critical',
-      'HIGH': 'priority-high',
-      'MEDIUM': 'priority-medium',
-      'LOW': 'priority-low'
-    };
-    return map[priority] || '';
-  }
-
-  getPriorityLabel(priority: NotificationPriority): string {
-    const map: Record<NotificationPriority, string> = {
-      'CRITICAL': 'Crítica',
-      'HIGH': 'Alta',
-      'MEDIUM': 'Média',
-      'LOW': 'Baixa'
-    };
-    return map[priority] || priority;
-  }
-
-  getTimeAgo(date: Date): string {
-    const now = new Date();
-    const diff = now.getTime() - new Date(date).getTime();
-    const minutes = Math.floor(diff / 60000);
-    if (minutes < 1) return 'Agora';
-    if (minutes < 60) return `${minutes}min`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h`;
-    const days = Math.floor(hours / 24);
-    if (days < 7) return `${days}d`;
-    return new Date(date).toLocaleDateString('pt-BR');
+  private atualizarKpis(): void {
+    this.api.kpis().subscribe({ next: (k) => this.kpis.set(k), error: () => undefined });
   }
 }

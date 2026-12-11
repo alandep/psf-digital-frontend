@@ -1,10 +1,23 @@
-<div class="checkout">
+<div class="checkout eip-public">
   <!-- Hero -->
-  <header class="checkout-hero">
-    <a class="back" routerLink="/precos"><mat-icon aria-hidden="true">arrow_back</mat-icon> Voltar aos planos</a>
-    <h1>Contratar EIP</h1>
-    <p>Ative sua plataforma de comércio exterior em poucos passos.</p>
-  </header>
+  <header class="eip-page-hero eip-page-hero--overlap checkout-hero">
+    <div class="eip-container">
+      <div class="hero-top">
+        <a class="hero-brand" routerLink="/home" aria-label="EIP, página inicial">
+          <img src="icon-192.png" alt="" width="36" height="36" /><strong>EIP</strong>
+        </a>
+        <a class="eip-btn eip-btn--glass eip-btn--sm" routerLink="/precos"><mat-icon aria-hidden="true">arrow_back</mat-icon> Voltar aos planos</a>
+      </div>
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Contratação</span>
+      <h1>Contratar o EIP</h1>
+      <p>Ative sua plataforma de comércio exterior em quatro passos: empresa, administrador, plano e pagamento.</p>
+      <ul class="hero-trust">
+        <li><mat-icon>lock</mat-icon>Pagamento seguro</li>
+        <li><mat-icon>groups</mat-icon>Usuários ilimitados</li>
+        <li><mat-icon>event_repeat</mat-icon>Troque de plano quando quiser</li>
+      </ul>
+    </div>
+</header>
 
   <!-- Estado de sucesso -->
   <section class="success" *ngIf="done">
@@ -25,7 +38,7 @@
       </div>
 
       <div class="success-actions">
-        <button mat-flat-button color="primary" class="btn-primary" type="button"
+        <button class="eip-btn eip-btn--primary btn-primary" type="button"
                 (click)="accessEip()" [disabled]="accessing">
           <mat-spinner *ngIf="accessing" diameter="20" class="btn-spinner"></mat-spinner>
           <span>{{ accessing ? 'Carregando...' : 'Acessar o EIP' }}</span>
@@ -93,7 +106,7 @@
           </div>
 
           <div class="step-actions">
-            <button mat-flat-button color="primary" matStepperNext type="button"
+            <button class="eip-btn eip-btn--primary" matStepperNext type="button"
                     [disabled]="empresa.invalid">Continuar</button>
           </div>
         </form>
@@ -163,8 +176,8 @@
           </p>
 
           <div class="step-actions">
-            <button mat-stroked-button matStepperPrevious type="button">Voltar</button>
-            <button mat-flat-button color="primary" matStepperNext type="button" [disabled]="admin.invalid">Continuar</button>
+            <button class="eip-btn eip-btn--outline" matStepperPrevious type="button">Voltar</button>
+            <button class="eip-btn eip-btn--primary" matStepperNext type="button" [disabled]="admin.invalid">Continuar</button>
           </div>
         </form>
       </mat-step>
@@ -191,7 +204,7 @@
           <div class="inline-error" *ngIf="!plansLoading && plansError" role="alert">
             <mat-icon aria-hidden="true">error_outline</mat-icon>
             Não foi possível carregar os planos.
-            <button mat-button type="button" (click)="loadPlans()">Tentar novamente</button>
+            <button class="eip-btn eip-btn--text" type="button" (click)="loadPlans()">Tentar novamente</button>
           </div>
 
           <div class="plan-cards" role="radiogroup" aria-label="Planos disponíveis" *ngIf="!plansLoading && !plansError">
@@ -215,7 +228,7 @@
 
           <p class="sales-link">
             Precisa do Enterprise?
-            <button mat-button color="primary" type="button" (click)="openSalesDialog()">Fale com vendas</button>
+            <button class="eip-btn eip-btn--text" type="button" (click)="openSalesDialog()">Fale com vendas</button>
           </p>
 
           <div class="coupon-row">
@@ -224,7 +237,7 @@
               <input matInput formControlName="coupon" placeholder="Ex.: FOUNDERS2026" autocomplete="off"
                      (blur)="applyCoupon()" (keydown.enter)="applyCoupon(); $event.preventDefault()" />
             </mat-form-field>
-            <button mat-stroked-button type="button" (click)="applyCoupon()"
+            <button class="eip-btn eip-btn--outline" type="button" (click)="applyCoupon()"
                     [disabled]="!couponText || couponLoading">Aplicar</button>
           </div>
 
@@ -248,8 +261,8 @@
           </div>
 
           <div class="step-actions">
-            <button mat-stroked-button matStepperPrevious type="button">Voltar</button>
-            <button mat-flat-button color="primary" matStepperNext type="button"
+            <button class="eip-btn eip-btn--outline" matStepperPrevious type="button">Voltar</button>
+            <button class="eip-btn eip-btn--primary" matStepperNext type="button"
                     [disabled]="plano.invalid || !selectedPlan || couponBlocking">Continuar</button>
           </div>
         </form>
@@ -319,8 +332,8 @@
           </div>
 
           <div class="step-actions submit-actions">
-            <button mat-stroked-button matStepperPrevious type="button" [disabled]="submitting">Voltar</button>
-            <button mat-flat-button color="primary" class="btn-submit" type="button"
+            <button class="eip-btn eip-btn--outline" matStepperPrevious type="button" [disabled]="submitting">Voltar</button>
+            <button class="eip-btn eip-btn--primary btn-submit" type="button"
                     (click)="submit()" [disabled]="submitting" [attr.aria-busy]="submitting">
               <mat-spinner *ngIf="submitting" diameter="20" class="btn-spinner"></mat-spinner>
               <span *ngIf="!submitting">CONTRATAR E ATIVAR EIP</span>

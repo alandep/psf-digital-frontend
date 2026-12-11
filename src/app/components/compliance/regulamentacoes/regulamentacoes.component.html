@@ -1,10 +1,6 @@
-<!-- Main Container -->
 <div class="regulamentacoes-container">
+  @if (carregando() || analisando() || exportando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
 
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header Premium -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,119 +11,75 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button color="primary" *appHasPermission="'compliance/regulamentacoes:create'" (click)="createRegulation()">
+        <button mat-raised-button color="primary" *appHasPermission="'compliance/regulamentacoes:create'" (click)="nova()">
           <mat-icon>add</mat-icon> Nova Regulamentação
         </button>
-        <button mat-raised-button color="primary" (click)="analyzeImpact()">
+        <button mat-raised-button color="primary" [disabled]="analisando()" (click)="analisarImpacto()"
+          [matTooltip]="selecionada() ? 'Impacto da regulamentação selecionada' : 'Impacto consolidado das regulamentações ativas'">
           <mat-icon>analytics</mat-icon> Analisar Impacto
         </button>
-        <button mat-raised-button color="primary" *appHasPermission="'compliance/regulamentacoes:export'" (click)="exportPDF()">
+        <button mat-raised-button color="primary" *appHasPermission="'compliance/regulamentacoes:export'" [disabled]="exportando()" (click)="exportarPdf()">
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard (8 cards, 4x2 grid) -->
+  @if (erro(); as e) {
+    <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+      <button mat-button (click)="recarregar()">Tentar novamente</button></div>
+  }
+
   <div class="kpi-dashboard">
-    <mat-card class="kpi-card kpi-active">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>verified_user</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.activeCount || 0 }}</div>
-          <div class="kpi-label">Regulamentações Ativas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-changes">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>update</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-purple">{{ metrics?.recentChanges || 0 }}</div>
-          <div class="kpi-label">Alterações Recentes</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-operations">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>local_shipping</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-warning">{{ metrics?.affectedOperations || 0 }}</div>
-          <div class="kpi-label">Operações Impactadas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-nonconformities">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>report_problem</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-danger">{{ metrics?.nonConformities || 0 }}</div>
-          <div class="kpi-label">Não Conformidades</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-critical">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>dangerous</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-danger">{{ metrics?.criticalRisks || 0 }}</div>
-          <div class="kpi-label">Riscos Críticos</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-deadlines">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>schedule</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-warning">5</div>
-          <div class="kpi-label">Obrigações Próx. Vencimento</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-countries">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>public</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.countriesMonitored || 0 }}</div>
-          <div class="kpi-label">Países Monitorados</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-pendencies">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>inventory_2</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value kpi-value-warning">{{ metrics?.productsWithPendencies || 0 }}</div>
-          <div class="kpi-label">Produtos com Pendências</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    @let k = kpis();
+    <mat-card class="kpi-card kpi-active"><mat-card-content><div class="kpi-icon"><mat-icon>verified_user</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.regulamentacoesAtivas ?? '—' }}</div><div class="kpi-label">Regulamentações Ativas</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-changes"><mat-card-content><div class="kpi-icon"><mat-icon>update</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-purple">{{ k?.alteracoesRecentes ?? '—' }}</div><div class="kpi-label">Alterações Recentes</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-operations"><mat-card-content><div class="kpi-icon"><mat-icon>local_shipping</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-warning">{{ k?.operacoesImpactadas ?? '—' }}</div><div class="kpi-label">Operações Impactadas</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-nonconformities"><mat-card-content><div class="kpi-icon"><mat-icon>report_problem</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-danger">{{ k?.naoConformidades ?? '—' }}</div><div class="kpi-label">Não Conformidades</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-critical"><mat-card-content><div class="kpi-icon"><mat-icon>dangerous</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-danger">{{ k?.riscosCriticos ?? '—' }}</div><div class="kpi-label">Riscos Críticos</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-deadlines"><mat-card-content><div class="kpi-icon"><mat-icon>schedule</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-warning">{{ k?.obrigacoesProxVencimento ?? '—' }}</div><div class="kpi-label">Obrigações Próx. Vencimento</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-countries"><mat-card-content><div class="kpi-icon"><mat-icon>public</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.paisesMonitorados ?? '—' }}</div><div class="kpi-label">Países Monitorados</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-pendencies"><mat-card-content><div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value kpi-value-warning">{{ k?.produtosComPendencias ?? '—' }}</div><div class="kpi-label">Produtos com Pendências</div></div></mat-card-content></mat-card>
   </div>
 
-  <!-- Country × Product Matrix Card -->
+  @if (impacto(); as imp) {
+    <mat-card class="impact-panel">
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="matrix-header-icon">analytics</mat-icon>
+        <mat-card-title>Análise de impacto</mat-card-title>
+        <mat-card-subtitle>{{ imp.titulo }}</mat-card-subtitle>
+        <button mat-icon-button class="close-panel" (click)="impacto.set(null)" aria-label="Fechar"><mat-icon>close</mat-icon></button>
+      </mat-card-header>
+      <mat-card-content>
+        @if (imp.r.mensagem) { <p class="impact-msg"><mat-icon>info</mat-icon>{{ imp.r.mensagem }}</p> }
+        <div class="impact-grid">
+          @for (g of grupos; track g.key) {
+            <div class="impact-col">
+              <h4><mat-icon>{{ g.icon }}</mat-icon>{{ g.label }} <span class="count">{{ afetados(imp.r, g.key).length }}</span></h4>
+              @for (a of afetados(imp.r, g.key); track a.id) {
+                <a [routerLink]="link(g.key, a.id)" class="impact-link">{{ a.rotulo }}</a>
+              } @empty { <span class="muted">Nenhum</span> }
+            </div>
+          }
+        </div>
+        <div class="impact-foot">
+          <span>Exigências sem cobertura: <strong>{{ imp.r.exigenciasNaoCobertas }}</strong></span>
+          <span>Custo estimado: <strong>{{ imp.r.custoEstimado ?? '—' }}</strong>
+            @if (imp.r.semDados['custoEstimado']) { <small class="muted">({{ imp.r.semDados['custoEstimado'] }})</small> }</span>
+          <span>Prazo de adaptação: <strong>{{ imp.r.prazoAdaptacao ?? '—' }}</strong></span>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+
   <mat-card class="matrix-card">
     <mat-card-header>
       <mat-icon mat-card-avatar class="matrix-header-icon">grid_on</mat-icon>
@@ -137,71 +89,122 @@
     <mat-card-content>
       <div class="matrix-table-wrapper">
         <table class="matrix-table">
-          <thead>
-            <tr>
-              <th>Produto</th>
-              <th>País</th>
-              <th>Permitido</th>
-              <th>Certificados</th>
-              <th>Licenças</th>
-              <th>Risco</th>
-              <th>Compliance</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Produto</th><th>País</th><th>Permitido</th><th>Certificados</th><th>Licenças</th><th>Risco</th><th>Compliance</th></tr></thead>
           <tbody>
-            <tr *ngFor="let item of matrix">
-              <td class="matrix-product">{{ item.product }}</td>
-              <td>{{ item.country }}</td>
-              <td>
-                <span class="allowed-badge" [ngClass]="getMatrixAllowedClass(item.allowed)">{{ item.allowed }}</span>
-              </td>
-              <td class="matrix-count">{{ item.certificates }}</td>
-              <td class="matrix-count">{{ item.licenses }}</td>
-              <td>
-                <span class="criticality-badge" [ngClass]="getCriticalityClass(item.riskLevel)">{{ getCriticalityLabel(item.riskLevel) }}</span>
-              </td>
-              <td>
-                <span class="compliance-badge" [ngClass]="getMatrixComplianceClass(item.complianceStatus)">{{ getMatrixComplianceLabel(item.complianceStatus) }}</span>
-              </td>
-            </tr>
+            @for (m of matriz(); track m.paisCodigo + m.produtoId) {
+              <tr class="clickable-row" [class.selected]="matrizSelecionada() === m" (click)="matrizSelecionada.set(matrizSelecionada() === m ? null : m)">
+                <td class="matrix-product">{{ m.produto }}</td>
+                <td>{{ m.pais ?? m.paisCodigo }}</td>
+                <td><span class="allowed-badge" [class]="classePermitido(m.permitido)" [matTooltip]="m.semDados ?? ''">{{ permitido(m.permitido) }}</span></td>
+                <td class="matrix-count">{{ m.certificados }}</td>
+                <td class="matrix-count">{{ m.licencas }}</td>
+                <td><span class="criticality-badge" [class]="classeCriticidade(m.risco)">{{ criticidade(m.risco) }}</span></td>
+                <td><span class="compliance-badge" [class]="classeCompliance(m.compliance)">{{ compliance(m.compliance) }}</span></td>
+              </tr>
+              @if (matrizSelecionada() === m) {
+                <tr class="matrix-refs"><td colspan="7">
+                  @for (r of m.referencias; track r.kind + r.id) { <span class="ref-chip"><b>{{ r.kind }}</b> {{ r.rotulo }}</span> }
+                  @empty { <span class="muted">{{ m.semDados ?? 'Sem referências' }}</span> }
+                </td></tr>
+              }
+            } @empty {
+              <tr><td colspan="7" class="empty-cell">Nenhum par país × produto com exportação, regulamentação ou restrição cadastrada.</td></tr>
+            }
           </tbody>
         </table>
       </div>
+      <mat-paginator [length]="matrizTotal()" [pageIndex]="matrizPage()" [pageSize]="10" [hidePageSize]="true" (page)="paginarMatriz($event)"></mat-paginator>
     </mat-card-content>
   </mat-card>
 
-  <!-- Filters Section -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filtros" class="filters-form">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Código, título, país, órgão...">
+            <input matInput formControlName="q" placeholder="Código, título ou órgão">
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Categoria</mat-label>
-            <mat-select formControlName="category">
-              <mat-option value="">Todas</mat-option>
-              <mat-option *ngFor="let c of categories" [value]="c">{{ getCategoryLabel(c) }}</mat-option>
-            </mat-select>
+            <mat-select formControlName="categoria"><mat-option value="">Todas</mat-option>
+              @for (o of opcoes().categorias; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }</mat-select>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Tipo</mat-label>
-            <mat-select formControlName="regulationType">
-              <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let t of types" [value]="t">{{ getTypeLabel(t) }}</mat-option>
-            </mat-select>
+            <mat-select formControlName="tipo"><mat-option value="">Todos</mat-option>
+              @for (o of opcoes().tipos; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }</mat-select>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Status</mat-label>
-            <mat-select formControlName="status">
-              <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let s of statuses" [value]="s">{{ getStatusLabel(s) }}</mat-option>
-            </mat-select>
+            <mat-select formControlName="status"><mat-option value="">Todos</mat-option>
+              @for (o of opcoes().status; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }</mat-select>
           </mat-form-field>
         </div>
+        <div class="filter-row">
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>Criticidade</mat-label>
+            <mat-select formControlName="criticidade"><mat-option value="">Todas</mat-option>
+              @for (o of opcoes().criticidades; track o.value) { <mat-option [value]="o.value">{{ o.label }}</mat-option> }</mat-select>
+          </mat-form-field>
+          <app-ref-autocomplete class="filter-field" label="País" formControlName="pais" [options]="paises()" placeholder="Todos os países"></app-ref-autocomplete>
+          <app-ref-autocomplete class="filter-field" label="Produto" formControlName="produtoId" [options]="produtos()" placeholder="Todos os produtos"></app-ref-autocomplete>
+          <div class="clear-filter-wrapper">
+            <button mat-stroked-button type="button" class="clear-filters-btn" (click)="limpar()"><mat-icon>filter_alt_off</mat-icon> Limpar</button>
+          </div>
+        </div>
+      </form>
+    </mat-card-content>
+  </mat-card>
+
+  <mat-card class="results-card">
+    <mat-card-header class="results-header">
+      <mat-card-title>Regulamentações ({{ total() }})</mat-card-title>
+      @if (selecionada(); as s) { <mat-card-subtitle>Selecionada para Analisar Impacto: {{ s.numeroOficial }}</mat-card-subtitle> }
+    </mat-card-header>
+    <mat-card-content>
+      @if (!carregando() && total() === 0 && !erro()) {
+        <div class="empty-state">
+          <mat-icon>policy</mat-icon>
+          <p>Nenhuma regulamentação cadastrada</p>
+          <button mat-flat-button color="primary" *appHasPermission="'compliance/regulamentacoes:create'" (click)="nova()"><mat-icon>add</mat-icon> Nova Regulamentação</button>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table mat-table [dataSource]="itens()" class="regulations-table">
+            <ng-container matColumnDef="numero"><th mat-header-cell *matHeaderCellDef>Número</th>
+              <td mat-cell *matCellDef="let r"><span class="reg-code">{{ r.numeroOficial }}</span></td></ng-container>
+            <ng-container matColumnDef="titulo"><th mat-header-cell *matHeaderCellDef>Título</th>
+              <td mat-cell *matCellDef="let r"><span class="reg-title">{{ r.titulo }}</span></td></ng-container>
+            <ng-container matColumnDef="pais"><th mat-header-cell *matHeaderCellDef>País</th>
+              <td mat-cell *matCellDef="let r">{{ r.paisNome ?? r.paisCodigo }}</td></ng-container>
+            <ng-container matColumnDef="orgao"><th mat-header-cell *matHeaderCellDef>Órgão</th>
+              <td mat-cell *matCellDef="let r" [matTooltip]="r.orgaoNome ?? ''">{{ r.orgaoSigla }}</td></ng-container>
+            <ng-container matColumnDef="categoria"><th mat-header-cell *matHeaderCellDef>Categoria</th>
+              <td mat-cell *matCellDef="let r"><span class="category-chip">{{ categoria(r.categoria) }}</span></td></ng-container>
+            <ng-container matColumnDef="criticidade"><th mat-header-cell *matHeaderCellDef>Criticidade</th>
+              <td mat-cell *matCellDef="let r"><span class="criticality-badge" [class]="classeCriticidade(r.criticidade)">{{ criticidade(r.criticidade) }}</span></td></ng-container>
+            <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let r"><span class="status-chip" [class]="classeStatus(r.statusEfetivo)">{{ status(r.statusEfetivo) }}</span></td></ng-container>
+            <ng-container matColumnDef="vigencia"><th mat-header-cell *matHeaderCellDef>Vigência</th>
+              <td mat-cell *matCellDef="let r">{{ data(r.vigenciaInicio) }} – {{ data(r.vigenciaFim) }}</td></ng-container>
+            <ng-container matColumnDef="score"><th mat-header-cell *matHeaderCellDef>Score</th>
+              <td mat-cell *matCellDef="let r"><span class="score-indicator" [class]="classeScore(r.scoreRisco)">{{ r.scoreRisco }}</span></td></ng-container>
+            <ng-container matColumnDef="operacoes"><th mat-header-cell *matHeaderCellDef>Operações</th>
+              <td mat-cell *matCellDef="let r">{{ r.operacoesAfetadas }}</td></ng-container>
+            <ng-container matColumnDef="acoes"><th mat-header-cell *matHeaderCellDef></th>
+              <td mat-cell *matCellDef="let r">
+                <button mat-icon-button (click)="selecionar(r, $event)" [matTooltip]="selecionada()?.id === r.id ? 'Remover seleção' : 'Selecionar para Analisar Impacto'">
+                  <mat-icon>{{ selecionada()?.id === r.id ? 'check_box' : 'check_box_outline_blank' }}</mat-icon></button>
+                <button mat-icon-button (click)="abrir(r); $event.stopPropagation()" matTooltip="Ver detalhes"><mat-icon>visibility</mat-icon></button>
+              </td></ng-container>
+            <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+            <tr mat-row *matRowDef="let r; columns: colunas" class="clickable-row" [class.selected]="selecionada()?.id === r.id" (click)="abrir(r)"></tr>
+          </table>
+        </div>
+        <mat-paginator [length]="total()" [pageIndex]="page()" [pageSize]="size()" [pageSizeOptions]="[10, 20, 50, 100]" (page)="paginar($event)"></mat-paginator>
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

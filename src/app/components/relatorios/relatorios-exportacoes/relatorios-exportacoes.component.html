@@ -1,10 +1,5 @@
-<!-- Main Container -->
 <div class="relatorios-container">
-
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header -->
+  @if (carregando() || exportando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,283 +10,123 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button class="export-btn pdf-btn" *appHasPermission="'relatorios/exportacoes:export'" (click)="exportPDF()">
+        <button mat-raised-button class="export-btn pdf-btn" *appHasPermission="'relatorios/exportacoes:export'" [disabled]="exportando()" (click)="exportar('pdf')">
           <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
         </button>
-        <button mat-raised-button class="export-btn excel-btn" *appHasPermission="'relatorios/exportacoes:export'" (click)="exportExcel()">
+        <button mat-raised-button class="export-btn excel-btn" *appHasPermission="'relatorios/exportacoes:export'" [disabled]="exportando()" (click)="exportar('xlsx')">
           <mat-icon>table_chart</mat-icon> Exportar Excel
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard Cards -->
+  @let r = resumo();
   <div class="kpi-dashboard">
-    <mat-card class="kpi-card kpi-total">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>local_shipping</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.totalExports || 0 }}</div>
-          <div class="kpi-label">Total Exportações</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-value">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>attach_money</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ formatCurrency(metrics?.totalValue || 0) }}</div>
-          <div class="kpi-label">Valor Total (USD)</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-margin">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>trending_up</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.avgMargin || 0 }}%</div>
-          <div class="kpi-label">Margem Média</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-country">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>public</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.topCountry || '—' }}</div>
-          <div class="kpi-label">Top País</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-product">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>inventory_2</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.topProduct || '—' }}</div>
-          <div class="kpi-label">Top Produto</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-volume">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>scale</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ (metrics?.totalVolume || 0) | number }}</div>
-          <div class="kpi-label">Volume Total</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-month">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>calendar_month</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics?.exportsThisMonth || 0 }}</div>
-          <div class="kpi-label">Exportações Mês</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-growth">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>show_chart</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">+{{ metrics?.growthPercent || 0 }}%</div>
-          <div class="kpi-label">Crescimento %</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <mat-card class="kpi-card kpi-total"><mat-card-content><div class="kpi-icon"><mat-icon>local_shipping</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r?.totalExportacoes ?? '—' }}</div><div class="kpi-label">Total Exportações</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-value"><mat-card-content><div class="kpi-icon"><mat-icon>attach_money</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r ? (r.valorTotalUsd | currency:'USD':'symbol':'1.0-0':'en-US') : '—' }}</div>
+        <div class="kpi-label" [matTooltip]="r?.outrasMoedas ? r!.outrasMoedas + ' exportação(ões) em outra moeda fora da soma' : ''">Valor Total (USD)</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-margin"><mat-card-content><div class="kpi-icon"><mat-icon>trending_up</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r?.margemMedia != null ? r!.margemMedia + '%' : '—' }}</div>
+        <div class="kpi-label" matTooltip="(valor − custo) ÷ valor, nas exportações com custo">Margem Média</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-country"><mat-card-content><div class="kpi-icon"><mat-icon>public</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r?.topPais ?? '—' }}</div><div class="kpi-label">Top País</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-product"><mat-card-content><div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r?.topProduto ?? '—' }}</div><div class="kpi-label">Top Produto</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-volume"><mat-card-content><div class="kpi-icon"><mat-icon>scale</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r ? (r.volumeToneladas | number:'1.0-1') : '—' }}</div>
+        <div class="kpi-label" matTooltip="Soma em toneladas dos itens em unidades de massa (t, kg, saca)">Volume Total (t)</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-month"><mat-card-content><div class="kpi-icon"><mat-icon>calendar_month</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ r?.exportacoesMes ?? '—' }}</div><div class="kpi-label">Exportações Mês</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-growth"><mat-card-content><div class="kpi-icon"><mat-icon>show_chart</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ crescimento(r?.crescimentoPct) }}</div>
+        <div class="kpi-label" matTooltip="Valor USD do mês atual comparado ao mês anterior">Crescimento %</div></div></mat-card-content></mat-card>
   </div>
 
-  <!-- Breakdowns Row -->
   <div class="breakdowns-row">
-    <!-- Country Breakdown -->
     <mat-card class="breakdown-card">
-      <mat-card-header>
-        <mat-icon mat-card-avatar class="breakdown-icon">public</mat-icon>
-        <mat-card-title>Distribuição por País</mat-card-title>
-        <mat-card-subtitle>Valor exportado por destino</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <div class="breakdown-list">
-          <div class="breakdown-item" *ngFor="let item of countryBreakdowns">
-            <div class="breakdown-header">
-              <span class="breakdown-name">{{ item.country }}</span>
-              <span class="breakdown-value">{{ formatCurrency(item.value) }} ({{ item.percentage }}%)</span>
-            </div>
-            <mat-progress-bar mode="determinate" [value]="item.percentage" class="breakdown-bar"></mat-progress-bar>
-          </div>
-        </div>
-      </mat-card-content>
+      <mat-card-header><mat-icon mat-card-avatar class="breakdown-icon">public</mat-icon>
+        <mat-card-title>Distribuição por País</mat-card-title><mat-card-subtitle>Valor exportado por destino (USD)</mat-card-subtitle></mat-card-header>
+      <mat-card-content><div class="breakdown-list">
+        @for (f of r?.porPais ?? []; track f.nome) {
+          <div class="breakdown-item"><div class="breakdown-header"><span class="breakdown-name">{{ f.nome }}</span>
+            <span class="breakdown-value">{{ f.valorUsd | currency:'USD':'symbol':'1.0-0':'en-US' }} ({{ f.percentual }}%)</span></div>
+            <mat-progress-bar mode="determinate" [value]="f.percentual" class="breakdown-bar"></mat-progress-bar></div>
+        } @empty { <p class="vazio">Sem dados no período.</p> }
+      </div></mat-card-content>
     </mat-card>
-
-    <!-- Product Breakdown -->
     <mat-card class="breakdown-card">
-      <mat-card-header>
-        <mat-icon mat-card-avatar class="breakdown-icon">inventory_2</mat-icon>
-        <mat-card-title>Distribuição por Produto</mat-card-title>
-        <mat-card-subtitle>Valor exportado por produto</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <div class="breakdown-list">
-          <div class="breakdown-item" *ngFor="let item of productBreakdowns">
-            <div class="breakdown-header">
-              <span class="breakdown-name">{{ item.product }}</span>
-              <span class="breakdown-value">{{ formatCurrency(item.value) }} ({{ item.percentage }}%)</span>
-            </div>
-            <mat-progress-bar mode="determinate" [value]="item.percentage" class="breakdown-bar product-bar"></mat-progress-bar>
-          </div>
-        </div>
-      </mat-card-content>
+      <mat-card-header><mat-icon mat-card-avatar class="breakdown-icon">inventory_2</mat-icon>
+        <mat-card-title>Distribuição por Produto</mat-card-title><mat-card-subtitle>Valor exportado por produto (USD)</mat-card-subtitle></mat-card-header>
+      <mat-card-content><div class="breakdown-list">
+        @for (f of r?.porProduto ?? []; track f.nome) {
+          <div class="breakdown-item"><div class="breakdown-header"><span class="breakdown-name">{{ f.nome }}</span>
+            <span class="breakdown-value">{{ f.valorUsd | currency:'USD':'symbol':'1.0-0':'en-US' }} ({{ f.percentual }}%)</span></div>
+            <mat-progress-bar mode="determinate" [value]="f.percentual" class="breakdown-bar product-bar"></mat-progress-bar></div>
+        } @empty { <p class="vazio">Sem dados no período.</p> }
+      </div></mat-card-content>
     </mat-card>
   </div>
 
-  <!-- Filter -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Buscar</mat-label>
-          <input matInput formControlName="searchText" placeholder="Número, cliente, país, produto...">
-          <mat-icon matPrefix>search</mat-icon>
-        </mat-form-field>
-        <button mat-button class="clear-filters-btn" (click)="clearFilters()">
-          <mat-icon>filter_list_off</mat-icon> Limpar
-        </button>
+      <form [formGroup]="filtros" class="filters-form grade">
+        <mat-form-field appearance="outline" class="filter-field"><mat-label>Buscar</mat-label>
+          <input matInput formControlName="q" placeholder="Nº exportação, cliente, produto, DU-E" maxlength="120"><mat-icon matPrefix>search</mat-icon></mat-form-field>
+        <mat-form-field appearance="outline" class="filter-field"><mat-label>Embarque de</mat-label>
+          <input matInput [matDatepicker]="di" formControlName="dataInicio" placeholder="dd/mm/aaaa">
+          <mat-datepicker-toggle matIconSuffix [for]="di"></mat-datepicker-toggle><mat-datepicker #di></mat-datepicker></mat-form-field>
+        <mat-form-field appearance="outline" class="filter-field"><mat-label>até</mat-label>
+          <input matInput [matDatepicker]="df" formControlName="dataFim" placeholder="dd/mm/aaaa" [min]="filtros.controls.dataInicio.value">
+          <mat-datepicker-toggle matIconSuffix [for]="df"></mat-datepicker-toggle><mat-datepicker #df></mat-datepicker></mat-form-field>
+        <app-ref-autocomplete label="País" formControlName="pais" [options]="paises()" placeholder="Todos os países"></app-ref-autocomplete>
+        <app-ref-autocomplete label="Produto" formControlName="produtoId" [options]="produtos()" placeholder="Todos os produtos"></app-ref-autocomplete>
+        <app-ref-autocomplete label="Cliente" formControlName="clienteId" [options]="clientes()" placeholder="Todos os clientes"></app-ref-autocomplete>
+        <mat-form-field appearance="outline" class="filter-field"><mat-label>Status</mat-label>
+          <mat-select formControlName="status"><mat-option value="">Todos</mat-option>
+            @for (s of statuses; track s) { <mat-option [value]="s">{{ stLabel[s] }}</mat-option> }</mat-select></mat-form-field>
+        <button mat-button type="button" class="clear-filters-btn" (click)="limpar()"><mat-icon>filter_list_off</mat-icon> Limpar</button>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Export Data Table -->
   <mat-card class="results-card">
     <mat-card-content>
-      <div class="results-header">
-        <h3>Dados de Exportação ({{ exportDataSource.data.length }})</h3>
-      </div>
-
-      <div class="table-container">
-        <table mat-table [dataSource]="exportDataSource" matSort #exportSort="matSort" class="data-table">
-
-          <!-- Export Number -->
-          <ng-container matColumnDef="exportNumber">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Nº Exportação</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="code-badge">{{ exp.exportNumber }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Client -->
-          <ng-container matColumnDef="client">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Cliente</th>
-            <td mat-cell *matCellDef="let exp">{{ exp.client }}</td>
-          </ng-container>
-
-          <!-- Country -->
-          <ng-container matColumnDef="country">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>País</th>
-            <td mat-cell *matCellDef="let exp">{{ exp.country }}</td>
-          </ng-container>
-
-          <!-- Product -->
-          <ng-container matColumnDef="product">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Produto</th>
-            <td mat-cell *matCellDef="let exp">{{ exp.product }}</td>
-          </ng-container>
-
-          <!-- Volume -->
-          <ng-container matColumnDef="volume">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Volume</th>
-            <td mat-cell *matCellDef="let exp">{{ formatVolume(exp.volume, exp.unit) }}</td>
-          </ng-container>
-
-          <!-- Total Value -->
-          <ng-container matColumnDef="totalValue">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Valor Total</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="value-text">{{ formatCurrency(exp.totalValue, exp.currency) }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Incoterm -->
-          <ng-container matColumnDef="incoterm">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Incoterm</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="incoterm-badge">{{ exp.incoterm }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Port -->
-          <ng-container matColumnDef="port">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Porto</th>
-            <td mat-cell *matCellDef="let exp">{{ exp.port }}</td>
-          </ng-container>
-
-          <!-- Ship Date -->
-          <ng-container matColumnDef="shipDate">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Data Embarque</th>
-            <td mat-cell *matCellDef="let exp">{{ exp.shipDate | date:'dd/MM/yyyy' }}</td>
-          </ng-container>
-
-          <!-- Status -->
-          <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="status-chip" [ngClass]="getStatusClass(exp.status)">
-                {{ exp.status }}
-              </span>
-            </td>
-          </ng-container>
-
-          <!-- Margin -->
-          <ng-container matColumnDef="margin">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Margem</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="margin-badge" [ngClass]="getMarginClass(exp.margin)">
-                {{ exp.margin }}%
-              </span>
-            </td>
-          </ng-container>
-
-          <!-- DUE Number -->
-          <ng-container matColumnDef="dueNumber">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>DU-E</th>
-            <td mat-cell *matCellDef="let exp">
-              <span class="code-badge small">{{ exp.dueNumber }}</span>
-            </td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="exportDisplayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: exportDisplayedColumns;" class="clickable-row"></tr>
+      <div class="results-header"><h3>Dados de Exportação ({{ total() }})</h3></div>
+      @if (erro(); as e) { <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span><button mat-button (click)="carregar()">Tentar novamente</button></div> }
+      @else if (!carregando() && total() === 0) { <div class="estado"><mat-icon>assessment</mat-icon><span>Nenhuma exportação para os filtros.</span></div> }
+      <div class="table-container" [hidden]="total() === 0">
+        <table mat-table [dataSource]="dataSource" matSort class="data-table">
+          <ng-container matColumnDef="referencia"><th mat-header-cell *matHeaderCellDef mat-sort-header>Nº Exportação</th>
+            <td mat-cell *matCellDef="let x"><span class="code-badge">{{ x.referencia }}</span></td></ng-container>
+          <ng-container matColumnDef="cliente"><th mat-header-cell *matHeaderCellDef mat-sort-header>Cliente</th>
+            <td mat-cell *matCellDef="let x">{{ x.cliente || '—' }}</td></ng-container>
+          <ng-container matColumnDef="pais"><th mat-header-cell *matHeaderCellDef mat-sort-header>País</th>
+            <td mat-cell *matCellDef="let x">{{ x.pais || '—' }}</td></ng-container>
+          <ng-container matColumnDef="produto"><th mat-header-cell *matHeaderCellDef mat-sort-header>Produto</th>
+            <td mat-cell *matCellDef="let x">{{ x.produto || '—' }}</td></ng-container>
+          <ng-container matColumnDef="quantidade"><th mat-header-cell *matHeaderCellDef mat-sort-header>Volume</th>
+            <td mat-cell *matCellDef="let x">{{ x.quantidade !== null ? (x.quantidade | number:'1.0-3') + ' ' + (x.unidade || '') : '—' }}</td></ng-container>
+          <ng-container matColumnDef="valor"><th mat-header-cell *matHeaderCellDef mat-sort-header>Valor Total</th>
+            <td mat-cell *matCellDef="let x"><span class="value-text">{{ x.valor !== null ? (x.valor | currency:(x.moeda || 'USD'):'symbol':'1.0-0':'en-US') : '—' }}</span></td></ng-container>
+          <ng-container matColumnDef="incoterm"><th mat-header-cell *matHeaderCellDef mat-sort-header>Incoterm</th>
+            <td mat-cell *matCellDef="let x">@if (x.incoterm) { <span class="incoterm-badge">{{ x.incoterm }}</span> } @else { — }</td></ng-container>
+          <ng-container matColumnDef="porto"><th mat-header-cell *matHeaderCellDef mat-sort-header>Porto</th>
+            <td mat-cell *matCellDef="let x">{{ x.porto || '—' }}</td></ng-container>
+          <ng-container matColumnDef="dataEmbarque"><th mat-header-cell *matHeaderCellDef mat-sort-header>Data Embarque</th>
+            <td mat-cell *matCellDef="let x">{{ x.dataEmbarque ? (x.dataEmbarque | date:'dd/MM/yyyy') : '—' }}</td></ng-container>
+          <ng-container matColumnDef="status"><th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+            <td mat-cell *matCellDef="let x"><span class="status-chip" [class]="classeStatus(x.status)">{{ stLabel[x.status] }}</span></td></ng-container>
+          <ng-container matColumnDef="margemPct"><th mat-header-cell *matHeaderCellDef mat-sort-header>Margem</th>
+            <td mat-cell *matCellDef="let x">@if (x.margemPct !== null) { <span class="margin-badge" [class]="classeMargem(x.margemPct)">{{ x.margemPct }}%</span> } @else { — }</td></ng-container>
+          <ng-container matColumnDef="due"><th mat-header-cell *matHeaderCellDef mat-sort-header>DU-E</th>
+            <td mat-cell *matCellDef="let x">@if (x.due) { <span class="code-badge">{{ x.due }}</span> } @else { — }</td></ng-container>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let x; columns: colunas;" class="clickable-row" (click)="abrir(x)"></tr>
         </table>
       </div>
-
-      <mat-paginator #exportPaginator
-        [pageSizeOptions]="[10, 25, 50, 100]"
-        [pageSize]="10"
-        showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
-
 </div>

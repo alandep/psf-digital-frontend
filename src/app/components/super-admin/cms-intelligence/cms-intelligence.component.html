@@ -15,6 +15,11 @@
     </div>
   </div>
 
+  @if (erro) {
+    <div class="cms-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+      <button mat-button color="primary" (click)="load()">Tentar novamente</button></div>
+  }
+
   <!-- KPIs -->
   <div class="kpi-grid" *ngIf="stats as s">
     <div class="kpi-card">
@@ -66,11 +71,14 @@
           </ng-container>
           <ng-container matColumnDef="type">
             <th mat-header-cell *matHeaderCellDef>Tipo</th>
-            <td mat-cell *matCellDef="let i">{{ i.type }}</td>
+            <td mat-cell *matCellDef="let i">{{ tipo(i.type) }}</td>
           </ng-container>
           <ng-container matColumnDef="source">
             <th mat-header-cell *matHeaderCellDef>Fonte</th>
-            <td mat-cell *matCellDef="let i">{{ i.source }}</td>
+            <td mat-cell *matCellDef="let i">
+              @if (i.sourceUrl) { <a [href]="i.sourceUrl" target="_blank" rel="noopener">{{ i.sourceName || 'Fonte' }}</a> }
+              @else { {{ i.sourceName || '—' }} }
+            </td>
           </ng-container>
           <ng-container matColumnDef="impactLevel">
             <th mat-header-cell *matHeaderCellDef>Impacto</th>
@@ -91,14 +99,14 @@
           <ng-container matColumnDef="publicationStatus">
             <th mat-header-cell *matHeaderCellDef>Publicação</th>
             <td mat-cell *matCellDef="let i">
-              <span class="chip" [style.color]="publicationView(i.publicationStatus).color" [style.background]="publicationView(i.publicationStatus).bg">
-                {{ publicationView(i.publicationStatus).label }}
+              <span class="chip" [style.color]="publicationView(i).color" [style.background]="publicationView(i).bg">
+                {{ publicationView(i).label }}
               </span>
             </td>
           </ng-container>
           <ng-container matColumnDef="updatedAt">
             <th mat-header-cell *matHeaderCellDef>Atualizado</th>
-            <td mat-cell *matCellDef="let i">{{ i.updatedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td mat-cell *matCellDef="let i">{{ (i.updatedAt || i.createdAt) | date:'dd/MM/yyyy HH:mm' }}</td>
           </ng-container>
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>Ações</th>
@@ -106,15 +114,18 @@
               <button mat-icon-button (click)="toggleExpand(i)" matTooltip="Ver detalhes">
                 <mat-icon>{{ expandedId === i.id ? 'expand_less' : 'expand_more' }}</mat-icon>
               </button>
-              <button mat-icon-button [matMenuTriggerFor]="rowMenu" matTooltip="Ações">
-                <mat-icon>more_vert</mat-icon>
-              </button>
+              @if (podeEditar) {
+                <button mat-icon-button [matMenuTriggerFor]="rowMenu" matTooltip="Ações">
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+              }
               <mat-menu #rowMenu="matMenu">
-                <button mat-menu-item (click)="aprovar(i)"><mat-icon>check_circle</mat-icon><span>Aprovar</span></button>
-                <button mat-menu-item (click)="rejeitar(i)"><mat-icon>cancel</mat-icon><span>Rejeitar</span></button>
-                <button mat-menu-item (click)="publicar(i)"><mat-icon>public</mat-icon><span>Publicar</span></button>
-                <button mat-menu-item (click)="agendar(i)"><mat-icon>schedule</mat-icon><span>Agendar</span></button>
-                <button mat-menu-item (click)="arquivar(i)"><mat-icon>archive</mat-icon><span>Arquivar</span></button>
+                <button mat-menu-item (click)="aprovar(i)" [disabled]="!podeAprovar(i)"><mat-icon>check_circle</mat-icon><span>Aprovar</span></button>
+                <button mat-menu-item (click)="rejeitar(i)" [disabled]="!podeRejeitar(i)"><mat-icon>cancel</mat-icon><span>Rejeitar</span></button>
+                <button mat-menu-item (click)="publicar(i)" [disabled]="!podePublicar(i)"><mat-icon>public</mat-icon><span>Publicar</span></button>
+                <button mat-menu-item (click)="agendar(i)" [disabled]="!podePublicar(i)"><mat-icon>schedule</mat-icon><span>Agendar</span></button>
+                <button mat-menu-item (click)="arquivar(i)" [disabled]="!podeArquivar(i)"><mat-icon>archive</mat-icon><span>Arquivar</span></button>
+                <button mat-menu-item (click)="analisarIa(i)" [disabled]="analisando.has(i.id)"><mat-icon>auto_awesome</mat-icon><span>Analisar com IA</span></button>
               </mat-menu>
             </td>
           </ng-container>
@@ -124,12 +135,19 @@
               <div class="detail-panel" *ngIf="expandedId === i.id">
                 <div class="detail-block">
                   <strong>Resumo</strong>
-                  <p>{{ i.summary }}</p>
-                  <div class="detail-meta">Setores: {{ i.sectors }} · Países: {{ i.countries }}</div>
+                  <p>{{ i.summary || 'Sem resumo.' }}</p>
+                  <div class="detail-meta">Setores: {{ i.sector || '—' }} · Países: {{ i.country || '—' }}{{ i.commodity ? ' · Produto: ' + i.commodity : '' }}
+                    @if (i.publishedAt) { · Publicado em {{ i.publishedAt | date:'dd/MM/yyyy HH:mm' }} }</div>
                 </div>
                 <div class="detail-block ai">
                   <strong><mat-icon>auto_awesome</mat-icon> Análise EIP AI</strong>
-                  <p>{{ i.aiAnalysis }}</p>
+                  @if (i.aiAnalysis) { <p>{{ i.aiAnalysis }}</p> }
+                  @else { <p class="sem-analise">Ainda não analisado.</p> }
+                  @if (podeEditar) {
+                    <button mat-stroked-button color="primary" (click)="analisarIa(i)" [disabled]="analisando.has(i.id)">
+                      <mat-icon>auto_awesome</mat-icon> {{ analisando.has(i.id) ? 'Analisando…' : (i.aiAnalysis ? 'Reanalisar com IA' : 'Analisar com IA') }}
+                    </button>
+                  }
                 </div>
               </div>
             </td>

@@ -44,3 +44,11 @@ export function maskTelefone(d: string): string {
   }
   return `(${s.slice(0, 2)}) ${s.slice(2, 7)}-${s.slice(7)}`;
 }
+
+/** NCM 0000.00.00 (aceita prefixos de 2 a 8 digitos: 0901, 0901.11). */
+export function maskNcm(d: string): string {
+  const s = d.slice(0, 8);
+  if (s.length > 6) return `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}`;
+  if (s.length > 4) return `${s.slice(0, 4)}.${s.slice(4)}`;
+  return s;
+}

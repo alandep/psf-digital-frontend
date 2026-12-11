@@ -11,6 +11,12 @@ public interface DemoRequestPort {
     void save(DemoRequest request);
 
     record DemoRequest(UUID id, String name, String email, String phone, String company,
-            String cnpj, String message, String origin, String ip, OffsetDateTime createdAt) {
+            String cnpj, String message, String origin, String ip, OffsetDateTime createdAt, String utmSource,
+            String utmCampaign) {
+
+        public DemoRequest(UUID id, String name, String email, String phone, String company, String cnpj, String message,
+                String origin, String ip, OffsetDateTime createdAt) {
+            this(id, name, email, phone, company, cnpj, message, origin, ip, createdAt, null, null);
+        }
     }
 }

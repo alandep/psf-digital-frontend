@@ -15,15 +15,7 @@ import {
   OcrExtractionResult
 } from '../../../types/ai-hub';
 
-// Gateway interface for the AI Hub module. Method names and return types are
-// identical across the mock and HTTP adapters so screens can swap the concrete
-// service for the InjectionToken without any other change. The sync methods are
-// backed by the real BFF endpoints in the HTTP adapter and by deterministic
-// in-memory responses in the mock adapter. Beyond the base analisar/reconciliar
-// operations, the interface exposes async job handling and usage/router queries
-// (Req 8) and the Escopo B structured capabilities (Req 14-17), each served by a
-// dedicated BFF endpoint that already returns a typed DTO (no JSON.parse on the
-// front).
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export interface IAiService {
   analisar(req: AiAnalyzeRequest): Observable<AiAnalysisResult>;
   reconciliar(req: AiReconcileRequest): Observable<AiReconciliationResult>;

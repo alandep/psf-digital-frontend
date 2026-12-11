@@ -1,120 +1,174 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Subject, takeUntil } from 'rxjs';
-
-import { MatCardModule } from '@angular/material/card';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { MatDividerModule } from '@angular/material/divider';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { ConstrutorTelasMockService } from '../../../../services/construtorTelasMockService';
-import { WidgetCatalogItem, ScreenWidget, LayoutType } from '../../../../types/construtor-telas';
+import { ConstrutorHttpService, mensagemErroConstrutor } from '../../../services/construtor/construtor-http.service';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import {
+  CampoTela, DefinicaoTela, ExemploTela, FONTE_LABEL, FonteReferencia, RascunhoTela, StatusTela, TIPO_CAMPO_LABEL, TipoCampo,
+} from '../../../../types/telas-geradas';
+import { FormularioDinamicoComponent } from '../shared/formulario-dinamico.component';
 
+/**
+ * Nova Tela / edição (Requisito 32): console de IA (Vertex AI) com 5 exemplos didáticos, editor de campos sobre o
+ * esquema fechado e pré-visualização do formulário real. Salva como rascunho ou publica para o Tenant.
+ * Abre em edição com `?id=` e a partir de um modelo com `?exemplo=`.
+ */
 @Component({
   selector: 'app-nova-tela',
   standalone: true,
-  imports: [
-    HasPermissionDirective,
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatTooltipModule,
-    MatSnackBarModule,
-    MatDividerModule
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, DragDropModule, MatButtonModule, MatCheckboxModule, MatChipsModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, MatTabsModule, MatTooltipModule,
+    HasPermissionDirective, FormularioDinamicoComponent],
   templateUrl: './nova-tela.component.html',
-  styleUrls: ['./nova-tela.component.scss']
+  styleUrls: ['./nova-tela.component.scss'],
 })
-export class NovaTelaComponent implements OnInit, OnDestroy {
+export class NovaTelaComponent implements OnInit {
+  private readonly svc = inject(ConstrutorHttpService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly snack = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private service = inject(ConstrutorTelasMockService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private destroy$ = new Subject<void>();
-
-  screenForm!: FormGroup;
-  widgetCatalog: WidgetCatalogItem[] = [];
-  addedWidgets: ScreenWidget[] = [];
-  layouts: { value: LayoutType; label: string }[] = [];
+  readonly tipos = (Object.keys(TIPO_CAMPO_LABEL) as TipoCampo[]).map((v) => ({ value: v, label: TIPO_CAMPO_LABEL[v] }));
+  readonly fontes = (Object.keys(FONTE_LABEL) as FonteReferencia[]).map((v) => ({ value: v, label: FONTE_LABEL[v] }));
+  readonly exemplos = signal<ExemploTela[]>([]);
+  readonly campos = signal<CampoTela[]>([]);
+  readonly colunas = signal<string[]>([]);
+  readonly nome = signal('');
+  readonly descricao = signal('');
+  readonly icone = signal('web');
+  readonly origem = signal<'MANUAL' | 'IA' | 'MODELO'>('MANUAL');
+  readonly prompt = signal('');
+  readonly avisos = signal<string[]>([]);
+  readonly gerando = signal(false);
+  readonly salvando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly editando = signal<number | null>(null);
+  readonly definicao = computed<DefinicaoTela>(() => ({ campos: this.campos(), colunas: this.colunas() }));
+  private telaId: string | null = null;
+  private version: number | undefined;
 
   ngOnInit(): void {
-    this.screenForm = this.fb.group({
-      name: ['', Validators.required],
-      description: [''],
-      layout: ['2_COLUMNS', Validators.required]
+    const q = this.route.snapshot.queryParamMap;
+    this.svc.exemplos().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => {
+        this.exemplos.set(l);
+        const ex = l.find((e) => e.id === q.get('exemplo'));
+        if (ex) this.usarExemplo(ex);
+      },
+      error: (e) => this.erro.set(mensagemErroConstrutor(e)),
     });
-    this.widgetCatalog = this.service.getWidgetCatalog();
-    this.layouts = this.service.getLayouts();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  addWidget(widget: WidgetCatalogItem): void {
-    const newWidget: ScreenWidget = {
-      id: `widget-${Date.now()}-${this.addedWidgets.length}`,
-      type: widget.type,
-      title: widget.name,
-      config: {},
-      position: this.addedWidgets.length
-    };
-    this.addedWidgets.push(newWidget);
-    this.snackBar.open(`Widget "${widget.name}" adicionado!`, 'OK', { duration: 2000 });
-  }
-
-  removeWidget(index: number): void {
-    this.addedWidgets.splice(index, 1);
-    this.addedWidgets.forEach((w, i) => w.position = i);
-  }
-
-  moveWidget(index: number, direction: 'up' | 'down'): void {
-    const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= this.addedWidgets.length) return;
-    const temp = this.addedWidgets[index];
-    this.addedWidgets[index] = this.addedWidgets[newIndex];
-    this.addedWidgets[newIndex] = temp;
-    this.addedWidgets.forEach((w, i) => w.position = i);
-  }
-
-  saveScreen(): void {
-    if (!this.screenForm.valid) {
-      this.snackBar.open('Preencha o nome da tela', 'OK', { duration: 3000 });
-      return;
-    }
-    if (this.addedWidgets.length === 0) {
-      this.snackBar.open('Adicione pelo menos um widget', 'OK', { duration: 3000 });
-      return;
-    }
-    const formData = this.screenForm.value;
-    this.service.createScreen({
-      name: formData.name,
-      description: formData.description,
-      layout: formData.layout,
-      widgets: this.addedWidgets
-    }).pipe(takeUntil(this.destroy$))
-      .subscribe(screen => {
-        this.snackBar.open(`Tela "${screen.name}" salva com sucesso!`, 'OK', { duration: 3000 });
-        this.screenForm.reset({ layout: '2_COLUMNS' });
-        this.addedWidgets = [];
+    const id = q.get('id');
+    if (id) {
+      this.svc.obter(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (t) => {
+          this.telaId = t.id; this.version = t.version;
+          this.nome.set(t.nome); this.descricao.set(t.descricao ?? ''); this.icone.set(t.icone); this.origem.set(t.origem);
+          this.campos.set(t.definicao.campos); this.colunas.set(t.definicao.colunas);
+        },
+        error: (e) => this.erro.set(mensagemErroConstrutor(e)),
       });
+    }
   }
 
-  getWidgetIcon(type: string): string {
-    const w = this.widgetCatalog.find(c => c.type === type);
-    return w?.icon || 'widgets';
+  usarExemplo(e: ExemploTela): void { this.prompt.set(e.prompt); this.aplicar(e.rascunho); }
+
+  gerar(): void {
+    const p = this.prompt().trim();
+    if (p.length < 5 || this.gerando()) return;
+    this.gerando.set(true);
+    this.erro.set(null);
+    this.svc.gerar(p).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => { this.gerando.set(false); this.aplicar(r); },
+      error: (e) => { this.gerando.set(false); this.erro.set(mensagemErroConstrutor(e)); },
+    });
   }
+
+  private aplicar(r: RascunhoTela): void {
+    if (!this.nome().trim() || !this.telaId) this.nome.set(r.nome);
+    if (!this.descricao().trim() || !this.telaId) this.descricao.set(r.descricao ?? '');
+    this.icone.set(r.icone || 'web');
+    this.campos.set(r.definicao.campos);
+    this.colunas.set(r.definicao.colunas);
+    this.origem.set(r.origem);
+    this.avisos.set(r.avisos ?? []);
+    this.editando.set(null);
+  }
+
+  adicionarCampo(): void {
+    const n = this.campos().length + 1;
+    this.campos.set([...this.campos(), { chave: `campo${n}`, rotulo: `Campo ${n}`, tipo: 'TEXTO', obrigatorio: false, largura: 1, opcoes: [] }]);
+    this.editando.set(this.campos().length - 1);
+  }
+
+  atualizar(i: number, patch: Partial<CampoTela>): void {
+    const l = [...this.campos()];
+    const novo = { ...l[i], ...patch };
+    if (patch.tipo && patch.tipo !== 'REFERENCIA') novo.fonte = null;
+    if (patch.tipo === 'REFERENCIA' && !novo.fonte) novo.fonte = 'CLIENTE';
+    if (patch.tipo === 'TEXTO_LONGO') novo.largura = 2;
+    l[i] = novo;
+    this.campos.set(l);
+  }
+
+  opcoesTexto(c: CampoTela): string { return (c.opcoes ?? []).join('\n'); }
+  definirOpcoes(i: number, texto: string): void {
+    this.atualizar(i, { opcoes: texto.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 30) });
+  }
+
+  remover(i: number): void {
+    const c = this.campos()[i];
+    this.campos.set(this.campos().filter((_, j) => j !== i));
+    this.colunas.set(this.colunas().filter((k) => k !== c.chave));
+    this.editando.set(null);
+  }
+
+  soltar(ev: CdkDragDrop<CampoTela[]>): void {
+    const l = [...this.campos()];
+    moveItemInArray(l, ev.previousIndex, ev.currentIndex);
+    this.campos.set(l);
+  }
+
+  alternarColuna(chave: string): void {
+    const c = this.colunas();
+    this.colunas.set(c.includes(chave) ? c.filter((x) => x !== chave) : c.length >= 8 ? c : [...c, chave]);
+  }
+
+  salvar(status: StatusTela): void {
+    if (!this.nome().trim()) { this.erro.set('Informe o nome da tela.'); return; }
+    if (this.campos().length === 0) { this.erro.set('Adicione ao menos um campo.'); return; }
+    this.salvando.set(true);
+    this.erro.set(null);
+    const req = {
+      nome: this.nome().trim(), descricao: this.descricao().trim() || null, icone: this.icone(), status, origem: this.origem(),
+      campos: this.campos(), colunas: this.colunas(), version: this.version,
+    };
+    const obs = this.telaId ? this.svc.atualizar(this.telaId, req) : this.svc.criar(req);
+    obs.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (t) => {
+        this.salvando.set(false);
+        this.snack.open(status === 'PUBLICADA' ? `Tela "${t.nome}" publicada.` : 'Rascunho salvo.', 'OK', { duration: 3000 });
+        this.router.navigate(status === 'PUBLICADA' ? ['/home-logged/construtor/tela', t.id] : ['/home-logged/construtor/minhas-telas']);
+      },
+      error: (e) => { this.salvando.set(false); this.erro.set(mensagemErroConstrutor(e)); },
+    });
+  }
+
+  tipoLabel(t: TipoCampo): string { return TIPO_CAMPO_LABEL[t]; }
+  fonteLabel(f?: FonteReferencia | null): string { return f ? FONTE_LABEL[f] : ''; }
 }

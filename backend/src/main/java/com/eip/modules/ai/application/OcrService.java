@@ -3,6 +3,7 @@ package com.eip.modules.ai.application;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.slf4j.MDC;
@@ -72,11 +73,19 @@ public class OcrService implements OcrExtractionUseCase {
 
     private static OrganizationContext ctx() {
         return OrganizationContextHolder.current();
-    }
+    }    /** Configuracoes do Tenant (opcional para manter os testes que constroem o servico manualmente). */
+    private com.eip.platform.config.ConfiguracoesTenant configuracoes;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setConfiguracoes(com.eip.platform.config.ConfiguracoesTenant c) {
+        this.configuracoes = c;
+    }
     @Override
     @Transactional
     public OcrExtractionView extract(OcrCommand cmd) {
+        if (configuracoes != null && !configuracoes.ativo(com.eip.platform.config.ConfiguracoesTenant.Chaves.OCR_ATIVO, true)) {
+            throw new IllegalStateException("OCR de documentos desativado nas Configura\u00e7\u00f5es do Sistema");
+        }
         OrganizationContext context = ctx();
         UUID org = context.organizationId().value();
         UUID userId = context.userId();
@@ -111,11 +120,39 @@ public class OcrService implements OcrExtractionUseCase {
             Object extraction;
             int completenessScore;
             List<String> discrepancies;
-            if (DefaultAiPromptRegistry.DOC_KIND_CERT.equals(cmd.docKind())) {
+            if (DefaultAiPromptRegistry.DOC_KIND_TRANSCRICAO.equals(cmd.docKind())) {
+                Map<String, String> tr = extractionValidator.validateTranscricao(result.output());
+                extraction = tr;
+                completenessScore = tr.get("texto") == null || tr.get("texto").isBlank() ? 0 : 100;
+                discrepancies = new ArrayList<>();
+            } else if (DefaultAiPromptRegistry.DOC_KIND_CERT.equals(cmd.docKind())) {
                 CertificadoExportacaoDto cert = extractionValidator.validateCertificado(result.output());
                 extraction = cert;
                 completenessScore = certCompletenessScore(cert);
                 discrepancies = detectCertDiscrepancies(cert);
+            } else if (DefaultAiPromptRegistry.DOC_KIND_EMPRESA.equals(cmd.docKind())) {
+                com.eip.modules.ai.application.extraction.EmpresaExtracaoDto emp =
+                        extractionValidator.validateEmpresa(result.output());
+                extraction = emp;
+                completenessScore = preenchidos(emp.razaoSocial(), emp.taxId(), emp.pais(), emp.endereco(),
+                        emp.email(), emp.telefone());
+                discrepancies = new ArrayList<>();
+            } else if (DefaultAiPromptRegistry.DOC_KIND_REGULAMENTACAO.equals(cmd.docKind())) {
+                com.eip.modules.ai.application.extraction.RegulamentacaoExtracaoDto reg =
+                        extractionValidator.validateRegulamentacao(result.output());
+                extraction = reg;
+                completenessScore = preenchidos(reg.officialNumber(), reg.title(), reg.country(),
+                        reg.regulatoryBody(), reg.effectiveStartDate(), reg.officialUrl());
+                discrepancies = new ArrayList<>();
+                try {
+                    if (reg.effectiveStartDate() != null && reg.effectiveEndDate() != null
+                            && java.time.LocalDate.parse(reg.effectiveEndDate())
+                                    .isBefore(java.time.LocalDate.parse(reg.effectiveStartDate()))) {
+                        discrepancies.add("Fim da vig\u00eancia anterior ao in\u00edcio.");
+                    }
+                } catch (java.time.format.DateTimeParseException e) {
+                    discrepancies.add("Datas da regulamenta\u00e7\u00e3o ileg\u00edveis ou fora do formato ISO.");
+                }
             } else if (DefaultAiPromptRegistry.DOC_KIND_LICENCA.equals(cmd.docKind())) {
                 com.eip.modules.ai.application.extraction.LicencaExtracaoDto lic =
                         extractionValidator.validateLicenca(result.output());
@@ -337,6 +374,17 @@ public class OcrService implements OcrExtractionUseCase {
             out.add("Peso bruto menor ou igual a zero.");
         }
         return out;
+    }
+
+    /** Percentual (0..100) de campos preenchidos, com pesos iguais. */
+    static int preenchidos(String... campos) {
+        int n = 0;
+        for (String s : campos) {
+            if (s != null && !s.isBlank()) {
+                n++;
+            }
+        }
+        return campos.length == 0 ? 0 : Math.round(100f * n / campos.length);
     }
 
     /** Completude da licenca: numero oficial, orgao, produto, pais, emissao e validade (pesos iguais). */

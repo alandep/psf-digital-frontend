@@ -20,7 +20,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.eip.platform.error.BusinessRuleException;
 import com.eip.platform.security.LicenseGate.LicenseMode;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 /**
  * Central access policy: combines the user's role in the organization, the
@@ -93,8 +98,15 @@ public class AccessPolicyService {
     public record AccessSnapshot(UUID userId, UUID organizationId, String name, String email,
             String role, boolean superAdmin, LicenseMode licenseMode,
             SubscriptionInfo subscription, Map<String, Boolean> modules,
-            Map<String, BigDecimal> limits) {
+            Map<String, BigDecimal> limits, String profileName, Map<String, Set<String>> permissions) {
     }
+
+    /** Prefixo do papel de membership que aponta para um perfil personalizado ({@code access_profile.id}). */
+    public static final String PERFIL_PREFIX = "PERFIL:";
+    /** Papeis de sistema aceitos em novas atribuicoes (ADMIN legado vira ADMINISTRADOR). */
+    public static final List<String> SYSTEM_ROLES = List.of(ROLE_ADMIN, "ANALISTA", "VISUALIZADOR", "GERENTE", "OPERADOR",
+            "COMPLIANCE", "FINANCEIRO", "LEITOR");
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private record CacheKey(UUID userId, UUID organizationId) {
     }
@@ -161,7 +173,11 @@ public class AccessPolicyService {
         }
 
         record Tenant(SubscriptionInfo sub, Map<String, Boolean> modules,
-                Map<String, BigDecimal> limits) {
+                Map<String, BigDecimal> limits, String profileName, Map<String, Set<String>> permissions) {
+        }
+        UUID perfilId = perfilId(role);
+        if (perfilId != null) {
+            role = PERFIL_PREFIX + perfilId;
         }
         Tenant tenant = tx.execute(status -> {
             jdbc.queryForObject("select set_config('app.current_organization', ?, true)",
@@ -172,7 +188,16 @@ public class AccessPolicyService {
             Map<String, Boolean> modules = new HashMap<>();
             Map<String, BigDecimal> limits = new HashMap<>();
             loadEntitlements(orgId, trialActive, modules, limits);
-            return new Tenant(sub, modules, limits);
+            String profileName = null;
+            Map<String, Set<String>> perms = null;
+            if (perfilId != null) {
+                var rows = jdbc.queryForList("select name, permissions from access_profile where id = ? and organization_id = ?",
+                        perfilId, orgId);
+                // Perfil removido: nega todas as telas governadas.
+                profileName = rows.isEmpty() ? "Perfil removido" : (String) rows.get(0).get("name");
+                perms = rows.isEmpty() ? Map.of() : lerPermissoes((String) rows.get(0).get("permissions"));
+            }
+            return new Tenant(sub, modules, limits, profileName, perms);
         });
 
         SubscriptionInfo sub = tenant.sub();
@@ -181,7 +206,90 @@ public class AccessPolicyService {
                 || (superAdminAnyAdmin && ROLE_ADMIN.equals(role));
         return new AccessSnapshot(userId, orgId, name, email, role, superAdmin, mode, sub,
                 Collections.unmodifiableMap(tenant.modules()),
-                Collections.unmodifiableMap(tenant.limits()));
+                Collections.unmodifiableMap(tenant.limits()), tenant.profileName(), tenant.permissions());
+    }
+
+    /** Id do perfil personalizado contido no papel ({@code PERFIL:<uuid>}), ou {@code null}. */
+    public static UUID perfilId(String role) {
+        if (role == null || !role.toUpperCase(Locale.ROOT).startsWith(PERFIL_PREFIX)) {
+            return null;
+        }
+        try {
+            return UUID.fromString(role.substring(PERFIL_PREFIX.length()).trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Le o JSON de permissoes ({@code [{"screenId","actions":[...]}]}) mantendo apenas telas e acoes do catalogo.
+     */
+    public static Map<String, Set<String>> lerPermissoes(String json) {
+        Map<String, Set<String>> out = new LinkedHashMap<>();
+        if (json == null || json.isBlank()) {
+            return out;
+        }
+        try {
+            for (JsonNode n : JSON.readTree(json)) {
+                String id = CatalogoTelas.normalizar(n.path("screenId").asText(""));
+                CatalogoTelas.Tela tela = CatalogoTelas.telas().get(id);
+                if (tela == null) {
+                    continue;
+                }
+                Set<String> acoes = new LinkedHashSet<>();
+                for (JsonNode a : n.path("actions")) {
+                    String ac = CatalogoTelas.normalizarAcao(a.asText());
+                    if (tela.acoes().contains(ac)) {
+                        acoes.add(ac);
+                    }
+                }
+                if (!acoes.isEmpty()) {
+                    out.computeIfAbsent(id, k -> new LinkedHashSet<>()).addAll(acoes);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Permissoes de perfil ilegiveis; nenhuma tela liberada");
+            return new LinkedHashMap<>();
+        }
+        return out;
+    }
+
+    /** Serializa permissoes no formato persistido em {@code access_profile.permissions}. */
+    public static String escreverPermissoes(Map<String, Set<String>> perms) {
+        var arr = JSON.createArrayNode();
+        perms.forEach((id, acoes) -> {
+            var o = arr.addObject();
+            o.put("screenId", id);
+            var a = o.putArray("actions");
+            acoes.forEach(a::add);
+        });
+        return arr.toString();
+    }
+
+    /**
+     * Normaliza e valida o papel atribuido a um membro: papel de sistema ou {@code PERFIL:<uuid>} existente na org.
+     */
+    public String normalizarRole(UUID orgId, String role) {
+        String r = role == null || role.isBlank() ? "ANALISTA" : role.trim().toUpperCase(Locale.ROOT);
+        if ("ADMIN".equals(r)) {
+            return ROLE_ADMIN;
+        }
+        if (SYSTEM_ROLES.contains(r)) {
+            return r;
+        }
+        UUID id = perfilId(r);
+        if (id != null) {
+            Boolean existe = tx.execute(st -> {
+                jdbc.queryForObject("select set_config('app.current_organization', ?, true)", String.class, orgId.toString());
+                Integer n = jdbc.queryForObject("select count(*) from access_profile where id = ? and organization_id = ?",
+                        Integer.class, id, orgId);
+                return n != null && n > 0;
+            });
+            if (Boolean.TRUE.equals(existe)) {
+                return PERFIL_PREFIX + id;
+            }
+        }
+        throw new BusinessRuleException("Perfil de acesso inv\u00e1lido.");
     }
 
     private SubscriptionInfo loadSubscription(UUID orgId) {
@@ -336,6 +444,14 @@ public class AccessPolicyService {
 
         if (ROLE_ADMIN.equals(role)) {
             return true;
+        }
+        if (s.permissions() != null) {
+            // Perfil personalizado: telas do catalogo seguem as permissoes marcadas.
+            String id = CatalogoTelas.normalizar(screen);
+            if (CatalogoTelas.governada(id)) {
+                Set<String> acoes = s.permissions().get(id);
+                return acoes != null && acoes.contains(CatalogoTelas.normalizarAcao(act));
+            }
         }
         if (screen.startsWith("admin/") || screen.startsWith("integracoes/")) {
             return false;

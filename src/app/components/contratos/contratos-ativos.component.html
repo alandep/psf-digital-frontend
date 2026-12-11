@@ -89,7 +89,7 @@
             <mat-label>Moeda</mat-label>
             <mat-select formControlName="currency" multiple>
               <mat-option *ngFor="let currency of activeCurrencies" [value]="currency">
-                {{ getCurrencyLabel(currency) }}
+                {{ currency }}
               </mat-option>
             </mat-select>
           </mat-form-field>
@@ -242,22 +242,22 @@
                   <mat-icon>visibility</mat-icon>
                   Ver Detalhes
                 </button>
-                <button mat-menu-item (click)="generateDocuments(contract)">
-                  <mat-icon>description</mat-icon>
-                  Documentos
+                <button mat-menu-item (click)="baixarPdf(contract)">
+                  <mat-icon>picture_as_pdf</mat-icon>
+                  Baixar contrato (PDF)
                 </button>
                 <button mat-menu-item (click)="trackShipment(contract)">
                   <mat-icon>local_shipping</mat-icon>
-                  Rastrear Embarque
-                </button>
-                <button mat-menu-item (click)="sendToReceita(contract)">
-                  <mat-icon>send</mat-icon>
-                  Enviar p/ Receita
+                  Embarques
                 </button>
                 <mat-divider></mat-divider>
-                <button mat-menu-item class="menu-danger" (click)="closeContract(contract)">
-                  <mat-icon>close</mat-icon>
-                  Fechar Contrato
+                <button mat-menu-item (click)="closeContract(contract, 'Closed')" *appHasPermission="'contratos/ativos:edit'">
+                  <mat-icon>task_alt</mat-icon>
+                  Encerrar Contrato
+                </button>
+                <button mat-menu-item class="menu-danger" (click)="closeContract(contract, 'Cancelled')" *appHasPermission="'contratos/ativos:edit'">
+                  <mat-icon>cancel</mat-icon>
+                  Cancelar Contrato
                 </button>
               </mat-menu>
             </div>

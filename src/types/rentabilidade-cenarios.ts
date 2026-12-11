@@ -18,14 +18,19 @@ export interface Cenario {
   riskLevel: string;
   createdAt: Date;
   createdBy: string;
+  productId?: string;
+  productCost?: number;
+  otherCosts?: number;
+  currency?: string;
+  version?: number;
 }
 
 export interface CenarioComparison {
   metric: string;
-  otimista: number;
-  base: number;
-  conservador: number;
-  adverso: number;
+  otimista: number | null;
+  base: number | null;
+  conservador: number | null;
+  adverso: number | null;
   unit: string;
 }
 

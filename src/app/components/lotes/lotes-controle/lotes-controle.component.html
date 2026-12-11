@@ -30,7 +30,7 @@
           <mat-icon>inventory_2</mat-icon>
         </div>
         <div class="kpi-info">
-          <div class="kpi-value">{{ kpiMetrics?.totalAvailableQty | number:'1.0-0' }} kg</div>
+          <div class="kpi-value">{{ kpiMetrics?.totalAvailableQty | number:'1.0-0' }}</div>
           <div class="kpi-label">Quantidade Disponível</div>
         </div>
       </mat-card-content>
@@ -67,7 +67,7 @@
         </div>
         <div class="kpi-info">
           <div class="kpi-value">{{ kpiMetrics?.avgAIScore | number:'1.1-1' }}</div>
-          <div class="kpi-label">Score IA Médio</div>
+          <div class="kpi-label">Score de Qualidade Médio</div>
         </div>
       </mat-card-content>
     </mat-card>
@@ -108,7 +108,7 @@
             <mat-label>Status</mat-label>
             <mat-select formControlName="status">
               <mat-option value="">Todos</mat-option>
-              <mat-option *ngFor="let status of statuses" [value]="status">{{ status }}</mat-option>
+              <mat-option *ngFor="let status of statuses" [value]="status">{{ statusLabels[status] }}</mat-option>
             </mat-select>
           </mat-form-field>
 
@@ -207,7 +207,7 @@
           <td mat-cell *matCellDef="let lot">
             <span class="status-chip" [ngClass]="'status-' + getStatusColor(lot.status)">
               <mat-icon class="status-icon">{{ getStatusIcon(lot.status) }}</mat-icon>
-              {{ lot.status }}
+              {{ nomeStatus(lot.status) }}
             </span>
           </td>
         </ng-container>
@@ -221,7 +221,7 @@
         <!-- Quantity Column -->
         <ng-container matColumnDef="quantity">
           <th mat-header-cell *matHeaderCellDef mat-sort-header>Quantidade</th>
-          <td mat-cell *matCellDef="let lot">{{ formatQuantity(lot.availableQuantity) }}</td>
+          <td mat-cell *matCellDef="let lot">{{ formatQuantity(lot.availableQuantity, lot.unit) }}</td>
         </ng-container>
 
         <!-- Expiry Date Column -->
@@ -252,22 +252,26 @@
                 <mat-icon>visibility</mat-icon>
                 <span>Visualizar</span>
               </button>
-              <button mat-menu-item (click)="editLot(lot)">
+              <button mat-menu-item (click)="editLot(lot)" *appHasPermission="'lotes/controle:edit'">
                 <mat-icon>edit</mat-icon>
                 <span>Editar</span>
               </button>
               <mat-divider></mat-divider>
-              <button mat-menu-item (click)="blockLot(lot)" *ngIf="lot.status === 'DISPONÍVEL'">
+              <button mat-menu-item (click)="blockLot(lot)" *ngIf="lot.status === 'DISPONIVEL' || lot.status === 'RESERVADO'">
                 <mat-icon>block</mat-icon>
                 <span>Bloquear</span>
               </button>
-              <button mat-menu-item (click)="unblockLot(lot)" *ngIf="lot.status === 'BLOQUEADO'">
+              <button mat-menu-item (click)="unblockLot(lot)" *ngIf="lot.status === 'BLOQUEADO' || lot.status === 'QUARENTENA'">
                 <mat-icon>lock_open</mat-icon>
                 <span>Desbloquear</span>
               </button>
-              <button mat-menu-item (click)="reserveLot(lot)" *ngIf="lot.status === 'DISPONÍVEL'">
+              <button mat-menu-item (click)="reserveLot(lot)" *ngIf="lot.status === 'DISPONIVEL' && lot.availableQuantity > 0">
                 <mat-icon>bookmark</mat-icon>
                 <span>Reservar</span>
+              </button>
+              <button mat-menu-item (click)="linkExport(lot)" *ngIf="!lot.exportId && lot.status !== 'BLOQUEADO' && lot.status !== 'QUARENTENA'">
+                <mat-icon>link</mat-icon>
+                <span>Vincular à exportação</span>
               </button>
             </mat-menu>
           </td>
@@ -318,7 +322,7 @@
           <div class="suggestion-item" *ngFor="let suggestion of aiInsights.exportSuggestions">
             <div class="suggestion-header">
               <strong>{{ suggestion.destination }}</strong>
-              <span class="confidence-badge">{{ suggestion.confidence * 100 | number:'1.0-0' }}%</span>
+              <span class="confidence-badge">{{ suggestion.confidence | number:'1.0-0' }}%</span>
             </div>
             <p class="suggestion-reason">{{ suggestion.reason }}</p>
           </div>

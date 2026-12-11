@@ -1,4 +1,5 @@
 import { Component, inject, Inject, Optional } from '@angular/core';
+import { OpcaoPerfil, PerfisAcessoHttpService } from '../../../../services/admin/perfis-acesso-http.service';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MatDialogModule, MAT_DIALOG_DATA } from '@angular/material/dialog';
@@ -66,8 +67,8 @@ import { cpfValidator, telefoneValidator } from '../../../../shared/validators/b
           <mat-form-field appearance="outline">
             <mat-label>Perfil de Acesso</mat-label>
             <mat-select formControlName="role">
-              @for (r of roles; track r) {
-                <mat-option [value]="r">{{ r }}</mat-option>
+              @for (r of roles; track r.valor) {
+                <mat-option [value]="r.valor">{{ r.nome }}</mat-option>
               }
             </mat-select>
             <mat-icon matPrefix>badge</mat-icon>
@@ -244,7 +245,16 @@ export class NovoUsuarioDialogComponent {
   private fb = inject(FormBuilder);
 
   form: FormGroup;
-  roles = ['ADMIN', 'GERENTE', 'ANALISTA', 'OPERADOR', 'VISUALIZADOR', 'COMPLIANCE', 'FINANCEIRO'];
+  // Perfis reais do Tenant (sistema + personalizados) de /bff/admin/perfis-acesso/opcoes.
+  roles: OpcaoPerfil[] = [];
+  private perfisHttp = inject(PerfisAcessoHttpService);
+  private perfis$ = this.perfisHttp.opcoes().subscribe({
+    next: (lista) => {
+        let l = lista;
+        this.roles = l;
+    },
+    error: () => (this.roles = [{ valor: 'ANALISTA', nome: 'Operacional', sistema: true }])
+  });
   empresas: string[] = [];
 
   constructor(@Optional() @Inject(MAT_DIALOG_DATA) public data?: { empresas?: string[]; empresaAtual?: string }) {

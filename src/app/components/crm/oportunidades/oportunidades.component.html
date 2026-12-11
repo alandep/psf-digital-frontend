@@ -1,10 +1,7 @@
-@if (isLoading) {
+@if (carregando() || exportando()) {
   <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
 }
-
 <div class="oportunidades-container">
-
-  <!-- Page Header -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,137 +12,144 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button *appHasPermission="'clientes/oportunidades:create'" (click)="openNewOpportunityDialog()">
+        <button mat-raised-button *appHasPermission="'clientes/oportunidades:create'" (click)="abrir()">
           <mat-icon>add_circle</mat-icon> Nova Oportunidade
         </button>
-        <button mat-icon-button *appHasPermission="'clientes/oportunidades:export'" [matMenuTriggerFor]="exportMenu" matTooltip="Exportar">
+        <button mat-icon-button *appHasPermission="'clientes/oportunidades:export'" [matMenuTriggerFor]="exportMenu"
+                matTooltip="Exportar" [disabled]="exportando()">
           <mat-icon>download</mat-icon>
         </button>
         <mat-menu #exportMenu="matMenu">
-          <button mat-menu-item (click)="exportPDF()">
-            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
-          </button>
-          <button mat-menu-item (click)="exportCSV()">
-            <mat-icon>grid_on</mat-icon> Exportar CSV
-          </button>
+          <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> Exportar PDF</button>
+          <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> Exportar CSV</button>
         </mat-menu>
       </div>
     </div>
   </div>
 
-  <!-- Pipeline total (CRM gateway) -->
-  @if (dashboardTotalCount > 0) {
+  @if (resumo(); as r) {
     <div class="pipeline-total">
       <mat-icon>insights</mat-icon>
-      <span>Pipeline (backend): {{ dashboardTotalCount }} oportunidades &middot; {{ formatCurrency(dashboardTotalValue) }}</span>
+      <span>Pipeline aberto: <strong>{{ r.pipelineAbertoUsd | currency:'USD':'symbol':'1.2-2':'pt-BR' }}</strong></span>
+      <span>· Previsão ponderada: <strong>{{ r.previsaoPonderadaUsd | currency:'USD':'symbol':'1.2-2':'pt-BR' }}</strong></span>
+      <span>· Conversão: <strong>{{ r.taxaConversao !== null ? r.taxaConversao + '%' : 'sem dados' }}</strong></span>
+      @if (r.atrasadas > 0) { <span class="alerta">· {{ r.atrasadas }} com previsão vencida</span> }
+      @if (r.semUsd > 0) { <span class="nota" matTooltip="Valores em outras moedas não entram nas somas em USD">· {{ r.semUsd }} em outra moeda</span> }
     </div>
   }
 
-  <!-- Pipeline Summary -->
   <div class="pipeline-summary">
-    @for (item of pipelineSummary; track item.stage) {
-      <div class="pipeline-card" [style.border-top-color]="item.color">
-        <div class="pipeline-stage-name">{{ item.label }}</div>
-        <div class="pipeline-count">{{ item.count }}</div>
-        <div class="pipeline-value">{{ formatCurrency(item.value) }}</div>
-      </div>
+    @for (e of estagios; track e) {
+      <button type="button" class="pipeline-card" [style.border-top-color]="estagioCor[e]"
+              [class.ativo]="filtros.controls.estagio.value === e" (click)="filtrarEstagio(e)"
+              [matTooltip]="'Filtrar por ' + estagioLabel[e]">
+        <div class="pipeline-stage-name">{{ estagioLabel[e] }}</div>
+        <div class="pipeline-count">{{ etapa(e).quantidade }}</div>
+        <div class="pipeline-value">{{ etapa(e).valorUsd | currency:'USD':'symbol':'1.2-2':'pt-BR' }}</div>
+      </button>
     }
   </div>
 
-  <!-- Filters -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
-        <div class="filter-row">
+      <form [formGroup]="filtros" class="filters-form">
+        <div class="filter-row filtros-3">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Título, cliente, responsável...">
+            <input matInput formControlName="q" placeholder="Título, cliente, responsável, produto..." maxlength="120">
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Estágio</mat-label>
-            <mat-select formControlName="stage">
+            <mat-select formControlName="estagio">
               <mat-option value="">Todos</mat-option>
-              @for (s of stages; track s) {
-                <mat-option [value]="s">{{ getStageLabel(s) }}</mat-option>
-              }
+              @for (e of estagios; track e) { <mat-option [value]="e">{{ estagioLabel[e] }}</mat-option> }
             </mat-select>
           </mat-form-field>
-
+          <mat-form-field appearance="outline" class="filter-field">
+            <mat-label>Responsável</mat-label>
+            <mat-select formControlName="responsavelId">
+              <mat-option value="">Todos</mat-option>
+              @for (u of responsaveis(); track u.value) { <mat-option [value]="u.value">{{ u.nome }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
           <div class="filter-actions">
-            <button mat-button (click)="clearFilters()" class="clear-filters-btn">
-              <mat-icon>clear_all</mat-icon> Limpar
-            </button>
+            <button mat-button type="button" (click)="limpar()" class="clear-filters-btn"><mat-icon>clear_all</mat-icon> Limpar</button>
           </div>
         </div>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Table -->
   <mat-card class="results-card">
     <mat-card-content>
-      <div class="results-header">
-        <h3>{{ dataSource.data.length }} oportunidades</h3>
-      </div>
-
-      <div class="table-wrapper">
+      <div class="results-header"><h3>{{ total() }} oportunidades</h3></div>
+      @if (erro(); as e) {
+        <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+          <button mat-button (click)="carregar()">Tentar novamente</button></div>
+      } @else if (!carregando() && total() === 0) {
+        <div class="estado"><mat-icon>trending_up</mat-icon><span>Nenhuma oportunidade encontrada.</span>
+          <button mat-stroked-button *appHasPermission="'clientes/oportunidades:create'" (click)="abrir()">
+            <mat-icon>add_circle</mat-icon> Nova Oportunidade</button></div>
+      }
+      <div class="table-wrapper" [hidden]="total() === 0">
         <table mat-table [dataSource]="dataSource" matSort class="opportunities-table">
-
-          <ng-container matColumnDef="title">
+          <ng-container matColumnDef="titulo">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Título</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="opp-title">{{ row.title }}</span>
-            </td>
+            <td mat-cell *matCellDef="let o"><span class="opp-title">{{ o.titulo }}</span>
+              @if (o.produtoNome) { <div class="sub">{{ o.produtoNome }}</div> }</td>
           </ng-container>
-
-          <ng-container matColumnDef="customerName">
+          <ng-container matColumnDef="clienteNome">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Cliente</th>
-            <td mat-cell *matCellDef="let row">{{ row.customerName }}</td>
+            <td mat-cell *matCellDef="let o">{{ o.clienteNome || '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="estimatedValue">
+          <ng-container matColumnDef="valor">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Valor</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="value-text">{{ formatCurrency(row.estimatedValue) }}</span>
-            </td>
+            <td mat-cell *matCellDef="let o"><span class="value-text">
+              {{ o.valor !== null ? (o.valor | currency:o.moeda:'symbol':'1.2-2':'pt-BR') : '—' }}</span></td>
           </ng-container>
-
-          <ng-container matColumnDef="probability">
+          <ng-container matColumnDef="probabilidade">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Probabilidade</th>
-            <td mat-cell *matCellDef="let row">{{ row.probability }}%</td>
+            <td mat-cell *matCellDef="let o">{{ o.probabilidade !== null ? o.probabilidade + '%' : '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="stage">
+          <ng-container matColumnDef="estagio">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Estágio</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="stage-chip" [ngClass]="getStageClass(row.stage)">
-                {{ getStageLabel(row.stage) }}
-              </span>
+            <td mat-cell *matCellDef="let o">
+              <span class="stage-chip" [class]="classe(o.estagio)" [matTooltip]="o.motivoPerda ? 'Motivo: ' + o.motivoPerda : ''">
+                {{ estagioLabel[o.estagio] }}</span>
             </td>
           </ng-container>
-
-          <ng-container matColumnDef="expectedCloseDate">
+          <ng-container matColumnDef="fechamentoPrevisto">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Previsão</th>
-            <td mat-cell *matCellDef="let row">{{ formatDate(row.expectedCloseDate) }}</td>
+            <td mat-cell *matCellDef="let o" [class.atrasada]="atrasada(o)" [matTooltip]="atrasada(o) ? 'Previsão vencida' : ''">
+              {{ o.fechamentoPrevisto ? (o.fechamentoPrevisto | date:'dd/MM/yyyy') : '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="assignedUser">
+          <ng-container matColumnDef="responsavelNome">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Responsável</th>
-            <td mat-cell *matCellDef="let row">{{ row.assignedUser }}</td>
+            <td mat-cell *matCellDef="let o">{{ o.responsavelNome || '—' }}</td>
           </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <ng-container matColumnDef="acoes">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let o" class="acoes">
+              <button mat-icon-button [matMenuTriggerFor]="m" matTooltip="Ações"><mat-icon>more_vert</mat-icon></button>
+              <mat-menu #m="matMenu">
+                <button mat-menu-item *appHasPermission="'clientes/oportunidades:edit'" (click)="abrir(o)"><mat-icon>edit</mat-icon> Editar</button>
+                <ng-container *appHasPermission="'clientes/oportunidades:edit'">
+                  @for (e of estagios; track e) {
+                    @if (e !== o.estagio) {
+                      <button mat-menu-item (click)="mover(o, e)"><mat-icon [style.color]="estagioCor[e]">arrow_forward</mat-icon> Mover para {{ estagioLabel[e] }}</button>
+                    }
+                  }
+                </ng-container>
+                <button mat-menu-item *appHasPermission="'clientes/oportunidades:delete'" (click)="remover(o)"><mat-icon>delete</mat-icon> Excluir</button>
+              </mat-menu>
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let o; columns: colunas;" (dblclick)="abrir(o)"></tr>
         </table>
       </div>
-
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]"
-                     [pageSize]="10"
-                     showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
-
 </div>

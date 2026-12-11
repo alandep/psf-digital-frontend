@@ -1,64 +1,103 @@
+<div class="eip-public">
 <app-public-header></app-public-header>
 
-<main class="contact">
-  <section class="hero">
-    <div class="hero-inner">
-      <h1>Fale com o EIP</h1>
-      <p>Envie sua mensagem e nossa equipe retornará o contato.</p>
+<main>
+  <section class="eip-page-hero eip-page-hero--overlap">
+    <div class="eip-container">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Contato</span>
+      <h1>Fale com o EIP.<br><span class="eip-gradient-text">A gente responde rápido.</span></h1>
+      <p>Envie sua mensagem e nossa equipe retornará o contato pelo e-mail informado.</p>
     </div>
   </section>
 
-  <section class="body">
-    <div class="body-inner">
-      <form class="form-card" [formGroup]="form" (ngSubmit)="submit()">
+  <section class="eip-container eip-overlap body">
+    <form class="eip-card form-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="form-head">
+        <h2>Envie sua mensagem</h2>
+        <p>Todos os campos são obrigatórios.</p>
+      </div>
+      <div class="grid">
         <mat-form-field appearance="outline">
           <mat-label>Nome</mat-label>
-          <input matInput formControlName="nome" />
+          <mat-icon matPrefix>person</mat-icon>
+          <input matInput formControlName="nome" autocomplete="name" />
           <mat-error *ngIf="form.get('nome')?.hasError('required')">Informe seu nome.</mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>E-mail corporativo</mat-label>
-          <input matInput type="email" formControlName="email" />
+          <mat-icon matPrefix>mail</mat-icon>
+          <input matInput type="email" formControlName="email" autocomplete="email" />
           <mat-error *ngIf="form.get('email')?.hasError('required')">Informe seu e-mail.</mat-error>
           <mat-error *ngIf="form.get('email')?.hasError('email')">E-mail inválido.</mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>Empresa</mat-label>
-          <input matInput formControlName="empresa" />
+          <mat-label>Telefone / celular</mat-label>
+          <mat-icon matPrefix>call</mat-icon>
+          <input matInput formControlName="telefone" appMask="telefone" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" />
+          <mat-error>Informe um telefone válido.</mat-error>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
+          <mat-label>Empresa</mat-label>
+          <mat-icon matPrefix>business</mat-icon>
+          <input matInput formControlName="empresa" autocomplete="organization" />
+          <mat-error>Informe a empresa.</mat-error>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full">
           <mat-label>Assunto</mat-label>
+          <mat-icon matPrefix>topic</mat-icon>
           <mat-select formControlName="assunto">
             <mat-option *ngFor="let s of subjects" [value]="s">{{ s }}</mat-option>
           </mat-select>
           <mat-error *ngIf="form.get('assunto')?.hasError('required')">Selecione um assunto.</mat-error>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" class="full">
           <mat-label>Mensagem</mat-label>
-          <textarea matInput rows="5" formControlName="mensagem"></textarea>
+          <textarea matInput rows="5" formControlName="mensagem" maxlength="3800"></textarea>
+          <mat-hint align="end">{{ form.get('mensagem')?.value?.length || 0 }}/3800</mat-hint>
           <mat-error *ngIf="form.get('mensagem')?.hasError('required')">Escreva sua mensagem.</mat-error>
         </mat-form-field>
+      </div>
 
-        <button mat-flat-button color="primary" type="submit">Enviar mensagem</button>
-      </form>
+      <div class="form-foot">
+        <p class="privacy"><mat-icon>lock</mat-icon>Usamos seus dados apenas para responder ao contato, conforme a
+          <a routerLink="/legal/privacidade">Política de Privacidade</a>.</p>
+        <button type="submit" class="eip-btn eip-btn--primary eip-btn--lg" [disabled]="enviando">
+          {{ enviando ? 'Enviando...' : 'Enviar mensagem' }} <mat-icon *ngIf="!enviando">send</mat-icon>
+        </button>
+      </div>
+    </form>
 
-      <aside class="info-card">
+    <aside class="side">
+      <div class="eip-card eip-plan--dark info-card">
         <h2>Canais de atendimento</h2>
-        <div class="channel" *ngFor="let c of channels; trackBy: trackById">
-          <div class="channel-icon"><mat-icon>support_agent</mat-icon></div>
-          <div class="channel-body">
-            <span class="channel-label">{{ c.label }}</span>
-            <span class="channel-value">{{ c.value }}</span>
-          </div>
-        </div>
-        <p class="note">Os canais de contato são definidos conforme configuração institucional.</p>
-      </aside>
-    </div>
+        <p class="note" *ngIf="!channels.length">Use o formulário ao lado; respondemos pelo e-mail informado.</p>
+        <ng-container *ngFor="let c of channels; trackBy: trackById">
+          <a class="channel" *ngIf="c.href; else semLink" [href]="c.href">
+            <span class="channel-icon"><mat-icon>{{ c.icon }}</mat-icon></span>
+            <span class="channel-body"><span class="channel-label">{{ c.label }}</span><span class="channel-value">{{ c.value }}</span></span>
+          </a>
+          <ng-template #semLink>
+            <div class="channel">
+              <span class="channel-icon"><mat-icon>{{ c.icon }}</mat-icon></span>
+              <span class="channel-body"><span class="channel-label">{{ c.label }}</span><span class="channel-value">{{ c.value }}</span></span>
+            </div>
+          </ng-template>
+        </ng-container>
+      </div>
+
+      <div class="eip-card shortcut">
+        <span class="eip-icon-tile"><mat-icon>event_available</mat-icon></span>
+        <div><strong>Quer ver o EIP funcionando?</strong><span>Comece grátis por 14 dias, sem cartão de crédito.</span></div>
+        <a class="eip-btn eip-btn--outline eip-btn--sm" routerLink="/signup">Experimentar</a>
+      </div>
+    </aside>
   </section>
 </main>
 
 <app-public-footer></app-public-footer>
+</div>

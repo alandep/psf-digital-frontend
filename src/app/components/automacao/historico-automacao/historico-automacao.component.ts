@@ -1,178 +1,134 @@
-import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-// Angular Material
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { finalize } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-
-// Services and Types
-import { HistoricoAutomacaoMockService } from '../../../../services/historicoAutomacaoMockService';
-import { ExecucaoRegra, HistoricoMetrics, ExecucaoStatus } from '../../../../types/automacao-historico';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import {
+  AutomacaoHttpService, CATEGORIA_LABEL, Execucao, GATILHO_LABEL, HistoricoKpis, Regra, STATUS_EXEC_LABEL,
+} from '../../../services/automacao/automacao-http.service';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
 
+const ORIGEM_LABEL: Record<string, string> = {
+  MANUAL: 'Manual', AGENDAMENTO: 'Agendamento', EVENTO: 'Evento', CONDICAO: 'Condição', WEBHOOK: 'Webhook',
+};
+
+/** Histórico de execuções das regras de automação (/bff/automacao/execucoes). Sem mock. */
 @Component({
   selector: 'app-historico-automacao',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    HasPermissionDirective
+    DatePipe, ReactiveFormsModule, MatCardModule, MatButtonModule, MatIconModule, MatTableModule, MatPaginatorModule,
+    MatFormFieldModule, MatSelectModule, MatSnackBarModule, MatProgressBarModule, MatTooltipModule, HasPermissionDirective,
   ],
   templateUrl: './historico-automacao.component.html',
-  styleUrls: ['./historico-automacao.component.scss']
+  styleUrls: ['./historico-automacao.component.scss'],
 })
-export class HistoricoAutomacaoComponent implements OnInit, OnDestroy {
+export class HistoricoAutomacaoComponent implements OnInit {
+  private readonly api = inject(AutomacaoHttpService);
+  private readonly fb = inject(FormBuilder);
+  private readonly snack = inject(MatSnackBar);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private historicoService = inject(HistoricoAutomacaoMockService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private destroy$ = new Subject<void>();
+  readonly itens = signal<Execucao[]>([]);
+  readonly total = signal(0);
+  readonly pagina = signal(0);
+  readonly tamanho = signal(20);
+  readonly kpis = signal<HistoricoKpis | null>(null);
+  readonly regras = signal<Regra[]>([]);
+  readonly carregando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
 
-  @ViewChild('historicoPaginator') historicoPaginator!: MatPaginator;
-  @ViewChild('historicoSort') historicoSort!: MatSort;
-
-  dataSource = new MatTableDataSource<ExecucaoRegra>([]);
-  metrics: HistoricoMetrics = {
-    totalExecucoes: 0, execucoesHoje: 0, sucessos: 0,
-    falhas: 0, tempoMedio: 0, taxaSucesso: 0
-  };
-  filterForm!: FormGroup;
-  isLoading = false;
-
-  displayedColumns: string[] = [
-    'startTime', 'ruleName', 'categoria', 'trigger', 'status',
-    'duration', 'affectedEntities', 'output', 'error'
+  readonly statusLabel: Record<string, string | undefined> = STATUS_EXEC_LABEL;
+  readonly statuses = Object.keys(STATUS_EXEC_LABEL);
+  readonly catLabel: Record<string, string | undefined> = CATEGORIA_LABEL;
+  readonly periodos: { valor: number | null; rotulo: string }[] = [
+    { valor: 1, rotulo: 'Hoje' }, { valor: 7, rotulo: 'Últimos 7 dias' },
+    { valor: 30, rotulo: 'Últimos 30 dias' }, { valor: 90, rotulo: 'Últimos 90 dias' }, { valor: null, rotulo: 'Todo o período' },
   ];
+  readonly colunas = ['iniciadoEm', 'regra', 'categoria', 'gatilho', 'status', 'duracao', 'entidades', 'resultado', 'erro'];
 
-  statuses: ExecucaoStatus[] = ['SUCESSO', 'FALHA', 'PARCIAL', 'TIMEOUT', 'CANCELADA'];
-  ruleNames: string[] = [];
+  readonly filtros = this.fb.group({
+    status: this.fb.nonNullable.control(''),
+    regraId: this.fb.nonNullable.control(''),
+    dias: this.fb.control<number | null>(30),
+  });
 
   ngOnInit(): void {
-    this.initForm();
-    this.loadData();
-    this.setupFilterListeners();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  private initForm(): void {
-    this.filterForm = this.fb.group({
-      status: [''],
-      ruleName: [''],
-      periodo: ['']
+    const regraId = this.route.snapshot.queryParamMap.get('regraId');
+    if (regraId) this.filtros.patchValue({ regraId }, { emitEvent: false });
+    this.api.regras().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (r) => this.regras.set([...r].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))),
+      error: () => this.regras.set([]),
     });
+    this.filtros.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => { this.pagina.set(0); this.carregar(); });
+    this.carregar();
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
+  private filtro(): { regraId?: string; status?: string; dias?: number | null } {
+    const v = this.filtros.getRawValue();
+    return { regraId: v.regraId || undefined, status: v.status || undefined, dias: v.dias };
   }
 
-  private loadData(): void {
-    this.isLoading = true;
+  carregar(): void {
+    const f = this.filtro();
+    this.api.historicoKpis(f.dias).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (k) => this.kpis.set(k),
+      error: () => this.kpis.set(null),
+    });
+    this.buscarPagina();
+  }
 
-    this.historicoService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-
-    this.historicoService.getExecucoes()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(execucoes => {
-        this.dataSource.data = execucoes;
-        this.ruleNames = [...new Set(execucoes.map(e => e.ruleName))];
-        setTimeout(() => {
-          this.dataSource.paginator = this.historicoPaginator;
-          this.dataSource.sort = this.historicoSort;
-        });
-        this.isLoading = false;
+  private buscarPagina(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.execucoes(this.filtro(), this.pagina(), this.tamanho())
+      .pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (p) => { this.itens.set(p.items); this.total.set(p.total); },
+        error: (e: Error) => { this.itens.set([]); this.total.set(0); this.erro.set(e.message); },
       });
   }
 
-  applyFilters(): void {
-    const { status, ruleName, periodo } = this.filterForm.value;
-
-    this.dataSource.filterPredicate = (data: ExecucaoRegra, filter: string) => {
-      const filterObj = JSON.parse(filter);
-      let match = true;
-
-      if (filterObj.status) {
-        match = match && data.status === filterObj.status;
-      }
-      if (filterObj.ruleName) {
-        match = match && data.ruleName === filterObj.ruleName;
-      }
-      if (filterObj.periodo) {
-        const now = new Date();
-        const hours = parseInt(filterObj.periodo, 10);
-        const cutoff = new Date(now.getTime() - hours * 60 * 60 * 1000);
-        match = match && new Date(data.startTime) >= cutoff;
-      }
-
-      return match;
-    };
-
-    this.dataSource.filter = JSON.stringify({ status, ruleName, periodo });
+  paginar(e: PageEvent): void {
+    this.pagina.set(e.pageIndex);
+    this.tamanho.set(e.pageSize);
+    this.buscarPagina();
   }
 
-  clearFilters(): void {
-    this.filterForm.reset({ status: '', ruleName: '', periodo: '' });
+  limpar(): void { this.filtros.reset({ status: '', regraId: '', dias: 30 }); }
+
+  exportar(): void {
+    this.exportando.set(true);
+    this.api.csv(this.filtro()).pipe(finalize(() => this.exportando.set(false))).subscribe({
+      next: (b) => baixarBlob(b, `historico-automacao-${new Date().toISOString().slice(0, 10)}.csv`),
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  exportData(): void {
-    this.snackBar.open('Exportando histórico de execuções...', 'OK', { duration: 3000 });
+  duracao(ms: number | null | undefined): string {
+    if (ms === null || ms === undefined) return '—';
+    if (ms < 1000) return `${ms} ms`;
+    if (ms < 60_000) return `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+    const min = Math.floor(ms / 60_000);
+    return `${min} min ${Math.round((ms % 60_000) / 1000)} s`;
   }
 
-  getStatusLabel(status: ExecucaoStatus): string {
-    const labels: Record<ExecucaoStatus, string> = {
-      'SUCESSO': 'Sucesso',
-      'FALHA': 'Falha',
-      'PARCIAL': 'Parcial',
-      'TIMEOUT': 'Timeout',
-      'CANCELADA': 'Cancelada'
-    };
-    return labels[status] || status;
-  }
+  gatilho(g: string): string { return (GATILHO_LABEL as Record<string, string>)[g] ?? ORIGEM_LABEL[g] ?? g; }
 
-  formatDuration(ms: number): string {
-    if (ms < 1000) return `${ms}ms`;
-    if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-    return `${(ms / 60000).toFixed(1)}min`;
-  }
-
-  formatTempoMedio(ms: number): string {
-    if (ms < 1000) return `${ms}ms`;
-    return `${(ms / 1000).toFixed(1)}s`;
-  }
+  origem(o: string): string { return ORIGEM_LABEL[o] ?? o; }
 }

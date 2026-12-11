@@ -4,22 +4,58 @@
 
 .signup-page {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 16px;
-  background: linear-gradient(135deg, #e8f0fe 0%, #f4f6f9 60%);
+  display: grid;
+  grid-template-columns: minmax(360px, 0.9fr) minmax(0, 1.1fr);
+  background: var(--eip-surface);
 }
-
+.signup-aside {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 40px 48px;
+  background: var(--eip-grad-hero);
+  color: #fff;
+}
+.aside-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .5;
+  background-image:
+    linear-gradient(rgba(125, 211, 252, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 211, 252, 0.07) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 70% at 30% 40%, #000 30%, transparent 75%);
+}
+.aside-brand, .aside-copy, .aside-foot { position: relative; }
+.aside-brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.aside-brand img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 10px 24px rgba(30, 111, 242, 0.35); }
+.aside-brand span { display: flex; flex-direction: column; line-height: 1.1; }
+.aside-brand strong { color: #fff; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.aside-brand small { color: #8ea6cc; font-size: .72rem; font-weight: 600; letter-spacing: .04em; }
+.aside-copy h1 { margin: 20px 0 14px; font: 800 clamp(2rem, 3.4vw, 2.8rem)/1.1 var(--eip-font); letter-spacing: -0.035em; }
+.aside-copy p { margin: 0 0 24px; max-width: 420px; color: rgba(226, 236, 252, .85); font-size: 1.05rem; line-height: 1.6; }
+.aside-copy ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.aside-copy li { display: flex; align-items: center; gap: 10px; color: #e6f0ff; font-weight: 500; }
+.aside-copy li mat-icon { color: var(--eip-cyan-400); font-size: 20px; width: 20px; height: 20px; }
+.aside-foot { display: flex; align-items: center; gap: 8px; color: rgba(226, 236, 252, .7); font-size: .85rem; }
+.aside-foot mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--eip-cyan-300); }
 .signup-card {
   width: 100%;
   max-width: 640px;
+  box-sizing: border-box;
+  margin: 48px auto;
+  align-self: center;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(25, 118, 210, 0.3);
-  padding: 28px 28px 24px;
+  border: 1px solid var(--eip-line);
+  border-radius: 24px;
+  box-shadow: var(--eip-shadow);
+  padding: 32px 36px 28px;
 }
-
 .brand-row {
   display: flex;
   align-items: center;
@@ -27,20 +63,21 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-
-.brand {
-  font-weight: 800;
-  color: #1565c0;
-  text-decoration: none;
-  font-size: 1.15rem;
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand img { width: 32px; height: 32px; border-radius: 9px; }
+.brand span { display: flex; flex-direction: column; line-height: 1.1; }
+.brand strong { font-size: 1.05rem; font-weight: 800; color: var(--eip-navy-900); }
+.brand small { font-size: .68rem; font-weight: 600; color: var(--eip-muted); }
+@media (min-width: 961px) {
+  /* No desktop a marca já aparece no painel lateral. */
+  .brand-row .brand { visibility: hidden; }
 }
-
-.brand span {
-  font-weight: 500;
-  color: #5a6b7b;
-  font-size: 0.8rem;
+@media (max-width: 960px) {
+  .signup-page { grid-template-columns: 1fr; }
+  .signup-aside { padding: 24px; gap: 16px; }
+  .aside-copy ul, .aside-copy p, .aside-foot { display: none; }
+  .signup-card { margin: 16px auto 32px; width: calc(100% - 32px); max-width: 640px; padding: 24px 20px; }
 }
-
 .login-link {
   font-size: 0.85rem;
   color: #5a6b7b;
@@ -58,8 +95,8 @@
 
 .step-label {
   font-size: 0.8rem;
-  font-weight: 600;
-  color: #1976d2;
+  font-weight: 700;
+  color: var(--eip-blue-600);
 }
 
 .progress-bar {

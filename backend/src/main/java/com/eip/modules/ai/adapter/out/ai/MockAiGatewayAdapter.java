@@ -36,6 +36,19 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
             "{\"invoiceNumber\":\"INV-2024-0001\",\"totalAmount\":4500,\"currency\":\"USD\","
                     + "\"incoterm\":\"FOB\",\"lines\":[{\"sku\":\"CAFE-AR\",\"quantity\":1000,\"unitPrice\":4.5}]}";
 
+    /** Resposta mock para docKind REGULAMENTACAO. */
+    private static final String MOCK_REGULAMENTACAO_JSON = "{\"officialNumber\":\"Portaria 123/2026\","
+            + "\"title\":\"Requisitos sanitarios para exportacao de graos\",\"description\":null,"
+            + "\"country\":\"CN\",\"regulatoryBody\":\"MAPA\",\"category\":\"SANITARIA\","
+            + "\"regulationType\":\"PORTARIA\",\"publicationDate\":\"2026-01-05\","
+            + "\"effectiveStartDate\":\"2026-02-01\",\"effectiveEndDate\":null,\"officialUrl\":null}";
+
+    /** Resposta mock para docKind CADASTRO_EMPRESA. */
+    private static final String MOCK_EMPRESA_JSON = "{\"razaoSocial\":\"Global Imports Inc\",\"nomeFantasia\":\"Global Imports\","
+            + "\"taxId\":\"12-3456789\",\"pais\":\"US\",\"cidade\":\"Miami\",\"endereco\":\"100 Biscayne Blvd\","
+            + "\"contatoNome\":\"John Smith\",\"email\":\"john@globalimports.com\",\"telefone\":\"+1 305 555 0100\","
+            + "\"website\":null}";
+
     /** Resposta canônica para docKind CERTIFICADO_EXPORTACAO. */
     private static final String MOCK_CERT_JSON = "{\"certificateNumber\":\"FITO-2026-000123\",\"certificateType\":\"FITOSSANITARIO\","
             + "\"issuingAuthority\":\"MAPA\",\"issueDate\":\"2026-11-20\",\"expiryDate\":\"2027-05-20\","
@@ -103,6 +116,8 @@ public class MockAiGatewayAdapter implements com.eip.modules.ai.domain.port.out.
         String input = request.input() != null ? request.input() : "";
         long promptTokens = Math.max(1, input.length());
         String output = input.contains("docKind=BILL_OF_LADING") ? MOCK_BL_JSON
+                : input.contains("docKind=CADASTRO_EMPRESA") ? MOCK_EMPRESA_JSON
+                : input.contains("docKind=REGULAMENTACAO") ? MOCK_REGULAMENTACAO_JSON
                 : input.contains("docKind=LICENCA_REGULATORIA") ? MOCK_LICENCA_JSON
                 : input.contains("docKind=CERTIFICADO_EXPORTACAO") ? MOCK_CERT_JSON
                 : input.contains("docKind=REGISTRO_EXPORTACAO") ? MOCK_RE_JSON

@@ -51,3 +51,9 @@
   th { color: #607d8b; font-weight: 600; white-space: nowrap; }
   a { color: #1565c0; text-decoration: none; &:hover { text-decoration: underline; } }
 }
+
+.inst-erro { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #ffebee; color: #c62828; }
+.form-note.ia { background: #f3e5f5; color: #6a1b9a; }
+.form-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.links-header { display: flex; align-items: center; } .card-acao { margin-left: auto; }
+

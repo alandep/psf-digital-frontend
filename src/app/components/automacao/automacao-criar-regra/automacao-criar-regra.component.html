@@ -1,0 +1,172 @@
+<div class="cr">
+  @if (salvando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  <div class="hero">
+    <h1><mat-icon>auto_awesome</mat-icon> {{ editando ? 'Editar Regra de Automação' : 'Criar Regra de Automação' }}</h1>
+    <p>Crie automações inteligentes com IA para seu negócio</p>
+  </div>
+  @if (erro(); as e) { <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span><button mat-icon-button (click)="erro.set(null)"><mat-icon>close</mat-icon></button></div> }
+
+  @if (token(); as t) {
+    <div class="token">
+      <h3><mat-icon>key</mat-icon> Webhook criado — guarde o token agora</h3>
+      <p>Ele não será exibido de novo. Envie <code>POST</code> com o header <code>X-EIP-Token</code>.</p>
+      <div class="linha"><code>{{ t.url }}</code><button mat-icon-button (click)="copiar(t.url)"><mat-icon>content_copy</mat-icon></button></div>
+      <div class="linha"><code>{{ t.token }}</code><button mat-icon-button (click)="copiar(t.token)"><mat-icon>content_copy</mat-icon></button></div>
+      <button mat-flat-button color="primary" (click)="concluir()">Concluir</button>
+    </div>
+  } @else {
+    <section class="ia">
+      <div class="ia-head"><mat-icon>auto_awesome</mat-icon><strong>Descreva a automação</strong></div>
+      <textarea rows="2" [ngModel]="prompt()" (ngModelChange)="prompt.set($event)"
+        placeholder="Ex.: toda segunda às 9h me avise das licenças que vencem em 15 dias"></textarea>
+      <div class="ia-acoes">
+        <button mat-flat-button color="primary" [disabled]="gerando() || prompt().trim().length < 5" (click)="gerar()"><mat-icon>bolt</mat-icon> {{ gerando() ? 'Gerando…' : 'Gerar com IA' }}</button>
+        @for (e of exemplos(); track e.id) { <button mat-stroked-button class="ex" [matTooltip]="e.prompt" (click)="usarExemplo(e)">{{ e.titulo }}</button> }
+      </div>
+      @if (gerando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+      @for (a of avisos(); track a) { <p class="nota"><mat-icon>info</mat-icon>{{ a }}</p> }
+    </section>
+
+    <div class="wizard">
+      <mat-tab-group [selectedIndex]="etapa()" (selectedIndexChange)="etapa.set($event)" animationDuration="0ms">
+        <mat-tab label="Configuração Básica">
+          <div class="card">
+            <h3><mat-icon>info</mat-icon> Informações da Regra</h3>
+            <div class="grid">
+              <mat-form-field appearance="outline"><mat-label>Nome da Regra</mat-label><mat-icon matPrefix>rule</mat-icon>
+                <input matInput [ngModel]="nome()" (ngModelChange)="nome.set($event)" required maxlength="120">
+                @if (!basicaValida()) { <mat-hint>Mínimo de 3 caracteres</mat-hint> }</mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Prioridade</mat-label><mat-icon matPrefix>priority_high</mat-icon>
+                <mat-select [ngModel]="prioridade()" (ngModelChange)="prioridade.set($event)">
+                  @for (p of catalogo()?.prioridades ?? []; track p) { <mat-option [value]="p">{{ prioridadeLabel[p] }}</mat-option> }</mat-select></mat-form-field>
+              <mat-form-field appearance="outline" class="span-2"><mat-label>Descrição</mat-label><mat-icon matPrefix>description</mat-icon>
+                <textarea matInput rows="2" [ngModel]="descricao()" (ngModelChange)="descricao.set($event)" maxlength="500"></textarea></mat-form-field>
+              <mat-form-field appearance="outline"><mat-label>Categoria</mat-label>
+                <mat-select [ngModel]="categoria()" (ngModelChange)="categoria.set($event)">
+                  @for (c of catalogo()?.categorias ?? []; track c) { <mat-option [value]="c">{{ categoriaLabel[c] }}</mat-option> }</mat-select></mat-form-field>
+              <mat-slide-toggle [ngModel]="ativa()" (ngModelChange)="ativa.set($event)">Ativar ao salvar</mat-slide-toggle>
+            </div>
+          </div>
+          <div class="card">
+            <h3><mat-icon>bolt</mat-icon> Gatilho</h3>
+            <mat-button-toggle-group [ngModel]="gatilho().tipo" (ngModelChange)="gatilhoPatch({ tipo: $event })">
+              @for (g of gatilhos; track g) { <mat-button-toggle [value]="g">{{ gatilhoLabel[g] }}</mat-button-toggle> }
+            </mat-button-toggle-group>
+            <div class="grid gt">
+              @switch (gatilho().tipo) {
+                @case ('AGENDAMENTO') {
+                  <mat-form-field appearance="outline"><mat-label>Frequência</mat-label>
+                    <mat-select [ngModel]="gatilho().frequencia" (ngModelChange)="gatilhoPatch({ frequencia: $event })">
+                      <mat-option value="DIARIA">Diária</mat-option><mat-option value="SEMANAL">Semanal</mat-option>
+                      <mat-option value="HORAS">A cada N horas</mat-option><mat-option value="MINUTOS">A cada N minutos</mat-option></mat-select></mat-form-field>
+                  @if (gatilho().frequencia === 'DIARIA' || gatilho().frequencia === 'SEMANAL') {
+                    <mat-form-field appearance="outline"><mat-label>Horário</mat-label><input matInput type="time" [ngModel]="gatilho().hora" (ngModelChange)="gatilhoPatch({ hora: $event })"></mat-form-field>
+                  }
+                  @if (gatilho().frequencia === 'SEMANAL') {
+                    <mat-form-field appearance="outline"><mat-label>Dia da semana</mat-label>
+                      <mat-select [ngModel]="gatilho().diaSemana" (ngModelChange)="gatilhoPatch({ diaSemana: $event })">
+                        @for (d of dias; track d; let i = $index) { <mat-option [value]="i + 1">{{ d }}</mat-option> }</mat-select></mat-form-field>
+                  }
+                  @if (gatilho().frequencia === 'HORAS' || gatilho().frequencia === 'MINUTOS') {
+                    <mat-form-field appearance="outline"><mat-label>Intervalo ({{ gatilho().frequencia === 'HORAS' ? 'horas, 1-24' : 'minutos, 15-720' }})</mat-label>
+                      <input matInput type="number" [ngModel]="gatilho().intervalo" (ngModelChange)="gatilhoPatch({ intervalo: $event })"></mat-form-field>
+                  }
+                }
+                @case ('WEBHOOK') { <p class="muted span-2">Um endereço e um token exclusivos serão gerados ao salvar. A condição é avaliada a cada chamada recebida.</p> }
+                @default {
+                  <mat-form-field appearance="outline"><mat-label>Verificar a cada (min, 5-1440)</mat-label>
+                    <input matInput type="number" [ngModel]="gatilho().intervalo" (ngModelChange)="gatilhoPatch({ intervalo: $event })"></mat-form-field>
+                  <p class="muted">{{ gatilho().tipo === 'EVENTO' ? 'Dispara uma única vez por caso novo (sem repetir alertas).' : 'Dispara a cada verificação enquanto houver casos.' }}</p>
+                }
+              }
+            </div>
+            <p class="resumo"><mat-icon>schedule</mat-icon>{{ descreverGatilho() }}</p>
+          </div>
+          <div class="nav"><span></span><button mat-flat-button color="primary" [disabled]="!basicaValida()" (click)="etapa.set(1)">Próximo <mat-icon>arrow_forward</mat-icon></button></div>
+        </mat-tab>
+
+        <mat-tab label="Condições" [disabled]="!basicaValida()">
+          <div class="card">
+            <h3><mat-icon>filter_alt</mat-icon> Quando</h3>
+            <div class="fatos">
+              @for (f of catalogo()?.fatos ?? []; track f.codigo) {
+                <button type="button" class="fato" [class.on]="fato() === f.codigo" (click)="escolherFato(f.codigo)">
+                  <b>{{ f.rotulo }}</b><span>{{ f.descricao }}</span></button>
+              }
+            </div>
+            @if (fatoAtual(); as f) {
+              <div class="grid gt">
+                @for (p of f.parametros; track p.chave) {
+                  <mat-form-field appearance="outline"><mat-label>{{ p.rotulo }} ({{ p.minimo }}-{{ p.maximo }})</mat-label>
+                    <input matInput type="number" [min]="p.minimo" [max]="p.maximo" [ngModel]="parametros()[p.chave]" (ngModelChange)="parametro(p.chave, $event)"></mat-form-field>
+                }
+              </div>
+              <p class="resumo"><mat-icon>code</mat-icon><code>{{ expressao() }}</code></p>
+              <button mat-stroked-button color="primary" [disabled]="simulando()" (click)="simular()"><mat-icon>science</mat-icon> Simular com meus dados</button>
+              @if (simulando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+              @if (simulacao(); as s) {
+                <div class="sim">
+                  <b>{{ s.length }} caso(s) hoje</b>
+                  @for (a of s.slice(0, 10); track a.chave) { <div class="sim-item">{{ a.rotulo }} <span class="muted">{{ a.detalhe }}</span></div> }
+                  @if (s.length === 0) { <span class="muted">Nenhum caso atende à condição neste momento.</span> }
+                </div>
+              }
+            }
+          </div>
+          <div class="nav"><button mat-button (click)="etapa.set(0)"><mat-icon>arrow_back</mat-icon> Voltar</button>
+            <button mat-flat-button color="primary" (click)="etapa.set(2)">Próximo <mat-icon>arrow_forward</mat-icon></button></div>
+        </mat-tab>
+
+        <mat-tab label="Ações" [disabled]="!basicaValida()">
+          <div class="card">
+            <h3><mat-icon>play_circle</mat-icon> Então</h3>
+            @for (a of acoes(); track $index; let i = $index) {
+              <div class="acao">
+                <div class="acao-head"><mat-icon>{{ a.tipo === 'NOTIFICAR' ? 'notifications' : a.tipo === 'EMAIL' ? 'mail' : 'webhook' }}</mat-icon>
+                  <b>{{ a.tipo === 'NOTIFICAR' ? 'Notificação no EIP' : a.tipo === 'EMAIL' ? 'Enviar e-mail' : 'Chamar webhook (HTTPS)' }}</b>
+                  <span class="flex"></span><button mat-icon-button (click)="removerAcao(i)" [disabled]="acoes().length === 1"><mat-icon>delete</mat-icon></button></div>
+                <div class="grid">
+                  <mat-form-field appearance="outline"><mat-label>Título</mat-label><input matInput [ngModel]="a.titulo ?? ''" (ngModelChange)="acaoPatch(i, { titulo: $event || null })" maxlength="120"></mat-form-field>
+                  @if (a.tipo === 'EMAIL') {
+                    <mat-form-field appearance="outline"><mat-label>Destinatários (separe por vírgula)</mat-label>
+                      <input matInput [ngModel]="a.destinatarios.join(', ')" (change)="emails(i, $any($event.target).value)"><mat-hint>{{ a.destinatarios.length }} válido(s), máx. 10</mat-hint></mat-form-field>
+                  }
+                  @if (a.tipo === 'WEBHOOK') {
+                    <mat-form-field appearance="outline"><mat-label>URL HTTPS</mat-label><input matInput [ngModel]="a.url ?? ''" (ngModelChange)="acaoPatch(i, { url: $event })" placeholder="https://"></mat-form-field>
+                  }
+                  <mat-form-field appearance="outline" class="span-2"><mat-label>Mensagem (os casos encontrados são anexados automaticamente)</mat-label>
+                    <textarea matInput rows="2" [ngModel]="a.mensagem ?? ''" (ngModelChange)="acaoPatch(i, { mensagem: $event || null })" maxlength="1000"></textarea></mat-form-field>
+                </div>
+              </div>
+            }
+            <div class="add">
+              <button mat-stroked-button (click)="adicionarAcao('NOTIFICAR')"><mat-icon>notifications</mat-icon> Notificação</button>
+              <button mat-stroked-button (click)="adicionarAcao('EMAIL')"><mat-icon>mail</mat-icon> E-mail</button>
+              <button mat-stroked-button (click)="adicionarAcao('WEBHOOK')"><mat-icon>webhook</mat-icon> Webhook</button>
+            </div>
+          </div>
+          <div class="nav"><button mat-button (click)="etapa.set(1)"><mat-icon>arrow_back</mat-icon> Voltar</button>
+            <button mat-flat-button color="primary" (click)="etapa.set(3)">Revisar <mat-icon>arrow_forward</mat-icon></button></div>
+        </mat-tab>
+
+        <mat-tab label="Revisão" [disabled]="!basicaValida()">
+          <div class="card rev">
+            <h3><mat-icon>fact_check</mat-icon> {{ nome() || 'Nova regra' }}</h3>
+            <p>{{ descricao() }}</p>
+            <div class="rev-grid">
+              <div><span>Categoria</span>{{ categoriaLabel[categoria()] }}</div>
+              <div><span>Prioridade</span>{{ prioridadeLabel[prioridade()] }}</div>
+              <div><span>Quando</span>{{ descreverGatilho() }}</div>
+              <div><span>Condição</span><code>{{ expressao() }}</code></div>
+              <div class="span-2"><span>Ações</span>
+                @for (a of acoes(); track $index) { <div>• {{ a.tipo === 'NOTIFICAR' ? 'Notificação no EIP' : a.tipo === 'EMAIL' ? 'E-mail para ' + a.destinatarios.join(', ') : 'Webhook ' + a.url }}</div> }</div>
+              <div><span>Status</span>{{ ativa() ? 'Ativa ao salvar' : 'Pausada' }}</div>
+            </div>
+          </div>
+          <div class="nav"><button mat-button (click)="etapa.set(2)"><mat-icon>arrow_back</mat-icon> Voltar</button>
+            <button mat-flat-button color="primary" [disabled]="salvando()" (click)="salvar()"><mat-icon>save</mat-icon> Salvar regra</button></div>
+        </mat-tab>
+      </mat-tab-group>
+    </div>
+  }
+</div>

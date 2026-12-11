@@ -11,9 +11,25 @@
           <p class="subtitle">Gestão comercial do seu SaaS</p>
         </div>
       </div>
-      <span class="env-chip">Ambiente administrativo</span>
+      <div class="header-acoes">
+        <span class="env-chip">Ambiente administrativo</span>
+        @if (podeEditar) {
+          <button mat-stroked-button class="hdr-btn" (click)="parametros()" matTooltip="Custos fixos, cloud, storage e impostos">
+            <mat-icon>tune</mat-icon> Parâmetros
+          </button>
+        }
+        <button mat-stroked-button class="hdr-btn" (click)="load(true)" [disabled]="isLoading" matTooltip="Recalcular agora">
+          <mat-icon>refresh</mat-icon> Atualizar
+        </button>
+      </div>
     </div>
+    @if (geradoEm) { <p class="gerado-em">Atualizado em {{ geradoEm | date:'dd/MM/yyyy HH:mm' }} · dados reais de todos os tenants</p> }
   </div>
+
+  @if (erro) {
+    <div class="cc-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+      <button mat-button color="primary" (click)="load(true)">Tentar novamente</button></div>
+  }
 
   <!-- KPI CARDS -->
   <div class="kpi-grid" *ngIf="metrics as m">
@@ -75,9 +91,10 @@
         <mat-card-title><mat-icon>bar_chart</mat-icon> MRR por plano</mat-card-title>
       </mat-card-header>
       <mat-card-content>
+        @if (!mrrBars.length && !isLoading) { <p class="vazio">Nenhuma assinatura ativa.</p> }
         <div class="mrr-bar-row" *ngFor="let b of mrrBars">
           <div class="mrr-bar-head">
-            <span class="mrr-plan">{{ b.plan }}</span>
+            <span class="mrr-plan">{{ b.plan }} <small>({{ b.empresas }})</small></span>
             <span class="mrr-value">{{ formatCurrency(b.mrr) }}</span>
           </div>
           <div class="mrr-track">
@@ -92,6 +109,9 @@
         <mat-card-title><mat-icon>notifications_active</mat-icon> Alertas</mat-card-title>
       </mat-card-header>
       <mat-card-content>
+        @if (!alerts.length && !isLoading) {
+          <div class="alert-item"><mat-icon style="color:#2e7d32">check_circle</mat-icon><span>Nenhum alerta no momento.</span></div>
+        }
         <div class="alert-item" *ngFor="let a of alerts">
           <mat-icon [style.color]="a.color">{{ a.icon }}</mat-icon>
           <span>{{ a.text }}</span>
@@ -105,7 +125,10 @@
     <div class="ai-icon"><mat-icon>auto_awesome</mat-icon></div>
     <div class="ai-text">
       <strong>IA analisa seu SaaS</strong>
-      <p>O MRR cresceu 12,4% neste mês. Três clientes Business ultrapassaram 80% da franquia de IA e são potenciais candidatos ao Pro.</p>
+      <p>{{ analise?.texto || (isLoading ? 'Analisando os indicadores…' : 'Sem dados suficientes para análise.') }}</p>
+      @if (analise) {
+        <small class="ai-origem">{{ analise.origem === 'IA' ? 'Gerado pelo Gemini (Vertex AI) a partir dos números acima' : 'Resumo automático (IA indisponível)' }}</small>
+      }
     </div>
   </mat-card>
 
@@ -117,7 +140,9 @@
       </mat-card-header>
       <mat-card-content>
         <div class="ns-value">{{ formatNumber(n.value) }}</div>
-        <span class="ns-trend">▲ {{ n.trendPercent }}%</span>
+        @if (n.trendPercent !== null) {
+          <span class="ns-trend" [class.ns-down]="n.trendPercent < 0">{{ n.trendPercent >= 0 ? '▲' : '▼' }} {{ n.trendPercent }}%</span>
+        }
         <div class="ns-label">{{ n.label }}</div>
         <div class="ns-desc">{{ n.description }}</div>
       </mat-card-content>
@@ -161,7 +186,7 @@
         <span class="ledger-value">{{ formatCurrency(f.arpa) }}</span>
       </div>
       <div class="ledger-row">
-        <span class="ledger-label">Receita bruta</span>
+        <span class="ledger-label">Receita bruta (faturas pagas, 30 dias)</span>
         <span class="ledger-value">{{ formatCurrency(f.grossRevenue) }}</span>
       </div>
 
@@ -196,6 +221,7 @@
       <div class="ledger-chips">
         <span class="ledger-chip">Clientes: {{ f.customers }}</span>
         <span class="ledger-chip">Break-even: {{ f.breakEvenCustomers }}</span>
+        @if (cotacao) { <span class="ledger-chip ledger-chip-info">{{ cotacao }}</span> }
       </div>
     </mat-card-content>
   </mat-card>
@@ -203,7 +229,7 @@
   <!-- Custo por empresa (unit economics) -->
   <mat-card class="info-card economics-card">
     <mat-card-header>
-      <mat-card-title><mat-icon>monitoring</mat-icon> Custo por empresa (unit economics)</mat-card-title>
+      <mat-card-title><mat-icon>speed</mat-icon> Custo por empresa (unit economics)</mat-card-title>
     </mat-card-header>
     <mat-card-content>
       <div class="table-wrapper">
@@ -245,7 +271,7 @@
 
           <ng-container matColumnDef="marginPercent">
             <th mat-header-cell *matHeaderCellDef>Margem %</th>
-            <td mat-cell *matCellDef="let row">{{ row.marginPercent }}%</td>
+            <td mat-cell *matCellDef="let row">{{ row.marginPercent === null ? '—' : row.marginPercent + '%' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="score">
@@ -321,7 +347,7 @@
 
           <ng-container matColumnDef="nextBilling">
             <th mat-header-cell *matHeaderCellDef>Próxima cobrança</th>
-            <td mat-cell *matCellDef="let t">{{ t.nextBilling | date:'dd/MM/yyyy' }}</td>
+            <td mat-cell *matCellDef="let t">{{ (t.nextBilling | date:'dd/MM/yyyy') || '—' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="usersCount">
@@ -336,13 +362,13 @@
                 <mat-icon>more_vert</mat-icon>
               </button>
               <mat-menu #rowMenu="matMenu">
-                <button mat-menu-item (click)="verAssinatura(t)">
+                <button mat-menu-item (click)="verAssinatura(t)" [disabled]="!temAssinatura(t)">
                   <mat-icon>receipt_long</mat-icon><span>Ver assinatura</span>
                 </button>
-                <button mat-menu-item (click)="alterarPlano(t)">
+                <button mat-menu-item (click)="alterarPlano(t)" [disabled]="!podeEditar || !temAssinatura(t)">
                   <mat-icon>swap_horiz</mat-icon><span>Alterar plano</span>
                 </button>
-                <button mat-menu-item (click)="toggleSuspensao(t)">
+                <button mat-menu-item (click)="toggleSuspensao(t)" [disabled]="!podeEditar || !temAssinatura(t)">
                   <mat-icon>{{ isSuspended(t) ? 'play_circle' : 'block' }}</mat-icon>
                   <span>{{ isSuspended(t) ? 'Reativar' : 'Suspender' }}</span>
                 </button>

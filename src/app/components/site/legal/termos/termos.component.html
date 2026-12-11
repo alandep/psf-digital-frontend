@@ -1,15 +1,28 @@
-<div class="legal">
-  <header class="legal-hero">
-    <div class="hero-inner">
-      <a class="back" routerLink="/site"><mat-icon>arrow_back</mat-icon> Início</a>
+<div class="eip-public">
+  <app-public-header></app-public-header>
+
+  <header class="eip-page-hero eip-page-hero--overlap">
+    <div class="eip-container">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Termos de Uso</span>
       <h1>{{ doc.title }}</h1>
-      <p class="meta">Versão {{ doc.version }} · Vigente desde {{ doc.effectiveAt | date:'dd/MM/yyyy' }}</p>
+      <div class="legal-meta">
+        <span><mat-icon>history_edu</mat-icon>Versão {{ doc.version }}</span>
+        <span><mat-icon>event</mat-icon>Vigente desde {{ doc.effectiveAt | date:'dd/MM/yyyy' }}</span>
+        <span><mat-icon>schedule</mat-icon>Leitura de cerca de {{ minutosLeitura }} min</span>
+      </div>
     </div>
   </header>
 
-  <article class="legal-body">
+  <div class="eip-container eip-overlap legal-layout">
+    <nav class="eip-card toc" aria-label="Índice do documento" *ngIf="indice.length">
+      <h3>Neste documento</h3>
+      <ol>
+        <li *ngFor="let s of indice"><a [attr.href]="'#' + s.id" (click)="irPara($event, s.id)">{{ s.titulo }}</a></li>
+      </ol>
+    </nav>
+    <article class="eip-card legal-body" #corpo>
     <p class="intro">Estes Termos disciplinam a contratação e utilização da plataforma
-      EIP — Export Integration Platform pela pessoa jurídica identificada no momento da
+      EIP — Export Intelligence Platform pela pessoa jurídica identificada no momento da
       contratação (CONTRATANTE) e pela empresa responsável pela disponibilização e
       operação da plataforma (CONTRATADA).</p>
 
@@ -165,9 +178,12 @@
     </section>
 
     <div class="legal-actions">
-      <button mat-stroked-button color="primary" (click)="voltar()">
-        <mat-icon>arrow_back</mat-icon> Voltar
-      </button>
+      <button type="button" class="eip-btn eip-btn--primary" (click)="voltar()"><mat-icon>arrow_back</mat-icon> Voltar</button>
+      <a class="eip-btn eip-btn--outline" routerLink="/legal/privacidade">Política de Privacidade</a>
+      <a class="eip-btn eip-btn--text" routerLink="/trust">Central de Confiança</a>
     </div>
   </article>
+  </div>
+
+  <app-public-footer></app-public-footer>
 </div>

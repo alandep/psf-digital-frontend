@@ -15,7 +15,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatStepperModule } from '@angular/material/stepper';
 import { firstValueFrom } from 'rxjs';
 
-import { ProductCatalogMockService } from '../../../../../services/productCatalogMockService';
+import { CatalogoHttpService } from '../../../../services/produtos/catalogo-http.service';
 import { Product } from '../../../../../types/productCatalog';
 
 interface CSVProduct {
@@ -29,6 +29,7 @@ interface BulkCreateResult {
   success: number;
   failed: number;
   results: Product[];
+  errors?: { linha: number; codigo: string; erros: string }[];
 }
 
 @Component({
@@ -407,7 +408,7 @@ export class ImportCsvDialogComponent {
   private readonly fb = inject(FormBuilder);
   public readonly dialogRef = inject(MatDialogRef<ImportCsvDialogComponent>);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly productService = inject(ProductCatalogMockService);
+  private readonly productService = inject(CatalogoHttpService);
 
   public selectedFile: File | null = null;
   public isProcessing = false;
@@ -443,7 +444,7 @@ export class ImportCsvDialogComponent {
 
   public onFileSelected(event: any): void {
     const file = event.target.files[0];
-    if (file && file.type === 'text/csv') {
+    if (file && (/\.csv$/i.test(file.name) || file.type === 'text/csv')) {
       this.selectedFile = file;
     } else {
       this.snackBar.open('Por favor, selecione um arquivo CSV válido', 'Fechar', { duration: 3000 });
@@ -543,9 +544,12 @@ export class ImportCsvDialogComponent {
             product.commodity_type = value.toUpperCase();
             break;
           case 'ncm':
-          case 'ncm_code':
-            product.ncm_code = value;
+          case 'ncm_code': {
+            const d = value.replace(/\D/g, '');
+            product.ncm_code = d.length === 8 ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}` : value;
+            product.hs_code = d.length === 8 ? d.slice(0, 6) : product.hs_code;
             break;
+          }
           case 'hs':
           case 'hs_code':
             product.hs_code = value;
@@ -606,12 +610,8 @@ export class ImportCsvDialogComponent {
       errors.push('Formato NCM inválido (deve ser 0000.00.00)');
     }
 
-    if (!productData.hs_code) {
-      errors.push('Código HS é obrigatório');
-    }
-
-    // Validar tipos conhecidos
-    const validCommodities = ['GRAO', 'CAFE', 'ACUCAR', 'ALGODAO', 'SOJA', 'MILHO'];
+    // Tipos aceitos pelo catálogo (o backend revalida tudo, inclusive a NCM na nomenclatura oficial)
+    const validCommodities = ['GRAO', 'FARELO', 'OLEO', 'FIBRA', 'ANIMAL', 'PROCESSADO'];
     if (productData.commodity_type && !validCommodities.includes(productData.commodity_type)) {
       errors.push(`Tipo de commodity inválido. Use: ${validCommodities.join(', ')}`);
     }
@@ -669,7 +669,7 @@ export class ImportCsvDialogComponent {
       this.isImporting = false;
 
     } catch (error) {
-      this.snackBar.open('Erro durante a importação', 'Fechar', { duration: 3000 });
+      this.snackBar.open((error as Error)?.message || 'Erro durante a importação', 'Fechar', { duration: 5000 });
       this.isImporting = false;
     }
   }
@@ -693,8 +693,8 @@ export class ImportCsvDialogComponent {
     
     if (result.failed > 0) {
       logEntries.push('');
-      logEntries.push('=== PRODUTOS IGNORADOS ===');
-      logEntries.push(`${result.failed} produtos não foram importados (códigos duplicados ou erros)`);
+      logEntries.push('=== PRODUTOS NÃO IMPORTADOS ===');
+      (result.errors ?? []).forEach((e) => logEntries.push(`❌ Item ${e.linha} (${e.codigo}): ${e.erros}`));
     }
     
     return logEntries.join('\n');

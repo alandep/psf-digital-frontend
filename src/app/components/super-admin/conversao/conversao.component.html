@@ -5,15 +5,37 @@
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
-        <mat-icon class="header-icon">conversion_path</mat-icon>
+        <mat-icon class="header-icon">filter_alt</mat-icon>
         <div class="title-content">
           <h1>Conversão por Canal</h1>
           <p class="subtitle">Aquisição e conversão de leads por canal de origem</p>
         </div>
       </div>
-      <span class="env-chip">Ambiente administrativo</span>
+      <div class="header-acoes">
+        <mat-form-field appearance="outline" class="hdr-field" subscriptSizing="dynamic">
+          <mat-label>Agrupar por</mat-label>
+          <mat-select [(ngModel)]="agrupamento" (ngModelChange)="load()">
+            <mat-option value="origem">Origem (utm)</mat-option>
+            <mat-option value="canal">Canal de entrada</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="hdr-field" subscriptSizing="dynamic">
+          <mat-label>Período</mat-label>
+          <mat-select [(ngModel)]="dias" (ngModelChange)="load()">
+            <mat-option [value]="30">Últimos 30 dias</mat-option>
+            <mat-option [value]="90">Últimos 90 dias</mat-option>
+            <mat-option [value]="365">Últimos 12 meses</mat-option>
+            <mat-option [value]="0">Todo o período</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
     </div>
   </div>
+
+  @if (erro) {
+    <div class="conv-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+      <button mat-button color="primary" (click)="load()">Tentar novamente</button></div>
+  }
 
   <!-- KPIs -->
   <div class="kpi-grid" *ngIf="kpis as k">
@@ -35,8 +57,15 @@
     </div>
   </div>
 
+  @if (analise) {
+    <mat-card class="ai-card">
+      <mat-icon>auto_awesome</mat-icon>
+      <div><strong>Análise da IA</strong><p>{{ analise }}</p>
+        <small>{{ origemAnalise === 'IA' ? 'Gerado pelo Gemini (Vertex AI) a partir dos números desta tela' : 'Resumo automático (IA indisponível)' }}</small></div>
+    </mat-card>
+  }
+
   <div class="cards-grid">
-    <!-- Tabela Aquisição -->
     <mat-card class="info-card">
       <mat-card-header>
         <mat-card-title><mat-icon>table_chart</mat-icon> Aquisição</mat-card-title>
@@ -45,7 +74,7 @@
         <div class="table-wrapper">
           <table mat-table [dataSource]="channels" class="sa-table">
             <ng-container matColumnDef="channel">
-              <th mat-header-cell *matHeaderCellDef>Canal</th>
+              <th mat-header-cell *matHeaderCellDef>{{ agrupamento === 'canal' ? 'Canal' : 'Origem' }}</th>
               <td mat-cell *matCellDef="let c">{{ c.channel }}</td>
             </ng-container>
             <ng-container matColumnDef="leads">
@@ -62,20 +91,21 @@
             </ng-container>
             <ng-container matColumnDef="conversionPercent">
               <th mat-header-cell *matHeaderCellDef>Conversão %</th>
-              <td mat-cell *matCellDef="let c">{{ c.conversionPercent }}%</td>
+              <td mat-cell *matCellDef="let c" [matTooltip]="'Trial → cliente: ' + c.trialConversion + '%'">{{ c.conversionPercent }}%</td>
             </ng-container>
-
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            <tr class="no-data-row" *matNoDataRow>
+              <td class="no-data-cell" [attr.colspan]="displayedColumns.length">{{ isLoading ? 'Carregando…' : 'Nenhum lead no período.' }}</td>
+            </tr>
           </table>
         </div>
       </mat-card-content>
     </mat-card>
 
-    <!-- Barras de conversão -->
     <mat-card class="info-card">
       <mat-card-header>
-        <mat-card-title><mat-icon>bar_chart</mat-icon> Conversão por canal</mat-card-title>
+        <mat-card-title><mat-icon>bar_chart</mat-icon> Conversão por {{ agrupamento === 'canal' ? 'canal' : 'origem' }}</mat-card-title>
       </mat-card-header>
       <mat-card-content>
         <div class="bar-row" *ngFor="let b of bars; trackBy: trackByBar">
@@ -87,6 +117,7 @@
             <div class="bar-fill" [style.width.%]="b.percentWidth"></div>
           </div>
         </div>
+        <p class="nota">Conversão = leads que viraram clientes (fatura paga) ÷ leads do período.</p>
       </mat-card-content>
     </mat-card>
   </div>

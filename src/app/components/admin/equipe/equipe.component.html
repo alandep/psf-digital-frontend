@@ -1,5 +1,4 @@
 <div class="equipe-container">
-
   <!-- Header Premium (identidade Portos) -->
   <div class="page-header">
     <div class="header-main">
@@ -12,24 +11,36 @@
       </div>
       <div class="header-actions">
         <span class="ilimitado-badge">
-          <mat-icon>all_inclusive</mat-icon> Usuários ilimitados — R$ 0,00 por usuário adicional
+          <mat-icon>{{ limite === null ? 'all_inclusive' : 'groups' }}</mat-icon> {{ franquia }}
         </span>
       </div>
     </div>
   </div>
 
   <div class="toolbar-row">
-    <button mat-raised-button color="primary" (click)="convidar()">
-      <mat-icon>person_add</mat-icon> + Convidar usuário — Sem custo adicional
-    </button>
+    @if (podeConvidar) {
+      <button mat-raised-button color="primary" (click)="convidar()" [disabled]="loading">
+        <mat-icon>person_add</mat-icon> Convidar usuário{{ limite === null ? ' — Sem custo adicional' : '' }}
+      </button>
+    }
+    <mat-form-field appearance="outline" class="busca-equipe" subscriptSizing="dynamic">
+      <mat-label>Buscar por nome, e-mail ou perfil</mat-label>
+      <input matInput [(ngModel)]="busca">
+      <mat-icon matSuffix>search</mat-icon>
+    </mat-form-field>
   </div>
 
   <mat-card class="info-card">
+    @if (loading) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
     <mat-card-content>
-      <table mat-table [dataSource]="members" class="equipe-table">
+      @if (erro) {
+        <div class="equipe-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+          <button mat-button color="primary" (click)="load()">Tentar novamente</button></div>
+      }
+      <table mat-table [dataSource]="filtrados" class="equipe-table">
         <ng-container matColumnDef="nome">
           <th mat-header-cell *matHeaderCellDef>Nome</th>
-          <td mat-cell *matCellDef="let m">{{ m.nome }}</td>
+          <td mat-cell *matCellDef="let m">{{ m.name }} @if (m.id === meuId) { <span class="voce">você</span> }</td>
         </ng-container>
         <ng-container matColumnDef="email">
           <th mat-header-cell *matHeaderCellDef>E-mail</th>
@@ -37,30 +48,46 @@
         </ng-container>
         <ng-container matColumnDef="perfil">
           <th mat-header-cell *matHeaderCellDef>Perfil</th>
-          <td mat-cell *matCellDef="let m">{{ m.perfil }}</td>
+          <td mat-cell *matCellDef="let m">
+            @if (podeEditar && m.id !== meuId) {
+              <mat-select class="perfil-select" [value]="valorPerfil(m.role)" (selectionChange)="alterarPerfil(m, $event.value)"
+                          [disabled]="salvando.has(m.id)" aria-label="Perfil">
+                @for (p of perfis; track p.valor) { <mat-option [value]="p.valor">{{ p.nome }}</mat-option> }
+              </mat-select>
+            } @else { {{ nomePerfil(m.role) }} }
+          </td>
         </ng-container>
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>Status</th>
           <td mat-cell *matCellDef="let m">
-            <span class="status-chip"
-                  [style.color]="statusColor(m.status).color"
-                  [style.background]="statusColor(m.status).bg">
-              {{ m.status }}
+            <span class="status-chip" [style.color]="statusView(m.status).color" [style.background]="statusView(m.status).bg">
+              {{ statusView(m.status).label }}
             </span>
           </td>
         </ng-container>
         <ng-container matColumnDef="actions">
           <th mat-header-cell *matHeaderCellDef></th>
           <td mat-cell *matCellDef="let m">
-            <button mat-icon-button color="warn" matTooltip="Remover usuário" (click)="remover(m)">
-              <mat-icon>person_remove</mat-icon>
-            </button>
+            @if (m.status === 'PENDENTE' && podeEditar) {
+              <button mat-icon-button color="primary" matTooltip="Reenviar convite" (click)="reenviar(m)">
+                <mat-icon>forward_to_inbox</mat-icon>
+              </button>
+            }
+            @if (podeRemover && m.id !== meuId) {
+              <button mat-icon-button color="warn" matTooltip="Remover usuário" (click)="remover(m)">
+                <mat-icon>person_remove</mat-icon>
+              </button>
+            }
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="cols"></tr>
         <tr mat-row *matRowDef="let row; columns: cols;"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="mat-cell sem-dados" [attr.colspan]="cols.length">
+            {{ loading ? 'Carregando…' : busca ? 'Nenhum usuário encontrado.' : 'Nenhum usuário na equipe.' }}
+          </td>
+        </tr>
       </table>
     </mat-card-content>
   </mat-card>
-
 </div>

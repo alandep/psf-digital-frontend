@@ -1,0 +1,6 @@
+// Integração real (/bff/supply-chain/fornecedores)
+.page-header .header-main .header-actions { display: flex; gap: 8px; align-items: center; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 32px 16px; color: #666; flex-wrap: wrap;
+  &.estado-erro { color: #c62828; } }
+.sub { font-size: 11px; color: #888; }
+td.vencida { color: #e65100; font-weight: 600; }

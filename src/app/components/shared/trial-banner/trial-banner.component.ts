@@ -101,6 +101,6 @@ export class TrialBannerComponent implements OnInit {
   }
 
   requestDemo(): void {
-    this.dialog.open(DemoDialogComponent, { width: '520px', data: { origem: 'TRIAL_BANNER' } });
+    this.dialog.open(DemoDialogComponent, { width: '640px', maxWidth: '95vw', panelClass: 'eip-dialog', backdropClass: 'eip-backdrop', data: { origem: 'TRIAL_BANNER' } });
   }
 }

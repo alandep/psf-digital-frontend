@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
+import { PublicHeaderComponent } from '../../public/public-header/public-header.component';
+import { PublicFooterComponent } from '../../public/public-footer/public-footer.component';
 
 interface TrustCard {
   icon: string;
@@ -14,7 +14,7 @@ interface TrustCard {
 @Component({
   selector: 'app-trust',
   standalone: true,
-  imports: [CommonModule, RouterModule, MatButtonModule, MatIconModule, MatCardModule],
+  imports: [CommonModule, RouterModule, MatIconModule, PublicHeaderComponent, PublicFooterComponent],
   templateUrl: './trust.component.html',
   styleUrls: ['./trust.component.scss'],
 })

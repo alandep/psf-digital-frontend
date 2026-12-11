@@ -4,7 +4,7 @@
 export type BillingPlanCode = 'START' | 'BUSINESS' | 'PRO' | 'ENTERPRISE';
 export type BillingIntervalCode = 'MONTHLY' | 'ANNUAL';
 export type PaymentMethodCode = 'CREDIT_CARD' | 'PIX' | 'BOLETO';
-export type DemoOrigin = 'SITE' | 'PRECOS_ENTERPRISE' | 'TRIAL_BANNER' | 'CHECKOUT';
+export type DemoOrigin = 'SITE' | 'PRECOS_ENTERPRISE' | 'TRIAL_BANNER' | 'CHECKOUT' | 'CONTATO';
 
 /** Limites do plano. `null` = ilimitado. */
 export interface ApiPlanLimits {

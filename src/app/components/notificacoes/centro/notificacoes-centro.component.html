@@ -1,163 +1,118 @@
-<!-- Main Container -->
+@if (carregando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
 <div class="notificacoes-container">
-
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header Premium -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
-        <mat-icon class="header-icon">notifications_active</mat-icon>
+        <mat-icon class="header-icon">notifications</mat-icon>
         <div class="title-content">
           <h1>Central de Notificações</h1>
           <p class="subtitle">Gerencie todas as suas notificações em um único lugar</p>
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button (click)="markAllAsRead()">
+        <button mat-raised-button *appHasPermission="'notificacoes/centro:edit'" [disabled]="!kpis()?.naoLidas" (click)="marcarTodas()">
           <mat-icon>done_all</mat-icon> Marcar Todas como Lidas
         </button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard Cards -->
-  <div class="kpi-dashboard" *ngIf="metrics">
-    <mat-card class="kpi-card kpi-unread">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>mark_email_unread</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.naoLidas }}</div>
-          <div class="kpi-label">Não Lidas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-critical">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>error</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.criticasNaoLidas }}</div>
-          <div class="kpi-label">Críticas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-today">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>today</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.hoje }}</div>
-          <div class="kpi-label">Hoje</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-week">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>date_range</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.estaSemana }}</div>
-          <div class="kpi-label">Esta Semana</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+  <div class="kpi-dashboard">
+    <mat-card class="kpi-card kpi-unread"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>mark_email_unread</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.naoLidas ?? '—' }}</div><div class="kpi-label">Não Lidas</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-critical"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>error</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.criticas ?? '—' }}</div><div class="kpi-label" matTooltip="Críticas não lidas">Críticas</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-today"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>today</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.hoje ?? '—' }}</div><div class="kpi-label">Hoje</div></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-week"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>date_range</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ kpis()?.semana ?? '—' }}</div><div class="kpi-label">Esta Semana</div></div>
+    </mat-card-content></mat-card>
   </div>
 
-  <!-- Filters Section -->
   <mat-card class="filters-card">
     <mat-card-content>
       <div class="filter-section">
-        <form [formGroup]="filterForm" class="search-row">
+        <div class="search-row">
           <mat-form-field appearance="outline" class="search-field">
             <mat-label>Buscar notificações</mat-label>
-            <input matInput formControlName="searchText" placeholder="Título, mensagem, remetente...">
+            <input matInput [formControl]="busca" placeholder="Título, mensagem, origem..." maxlength="120">
             <mat-icon matSuffix>search</mat-icon>
           </mat-form-field>
-        </form>
-
+        </div>
         <div class="chips-row">
           <span class="filter-label">Canal:</span>
           <mat-chip-set class="chip-group">
-            <mat-chip *ngFor="let ch of channels"
-              [highlighted]="isChannelSelected(ch.value)"
-              (click)="toggleChannel(ch.value)">
-              <mat-icon matChipAvatar>{{ ch.icon }}</mat-icon>
-              {{ ch.label }}
-            </mat-chip>
+            @for (c of canais; track c) {
+              <mat-chip [highlighted]="canal() === c" (click)="alternarCanal(c)">
+                <mat-icon matChipAvatar>{{ canalIcone[c] }}</mat-icon>{{ canalLabel[c] }}
+              </mat-chip>
+            }
           </mat-chip-set>
         </div>
-
         <div class="chips-row">
           <span class="filter-label">Prioridade:</span>
           <mat-chip-set class="chip-group">
-            <mat-chip *ngFor="let p of priorities"
-              [highlighted]="isPrioritySelected(p.value)"
-              (click)="togglePriority(p.value)">
-              {{ p.label }}
-            </mat-chip>
+            @for (p of prioridades; track p) {
+              <mat-chip [highlighted]="prioridade() === p" (click)="alternarPrioridade(p)">{{ prioridadeLabel[p] }}</mat-chip>
+            }
           </mat-chip-set>
         </div>
-
         <div class="toggle-row">
           <span class="filter-label">Status:</span>
-          <mat-button-toggle-group [value]="readStatus" (change)="setReadStatus($event.value)">
-            <mat-button-toggle value="all">Todas</mat-button-toggle>
-            <mat-button-toggle value="unread">Não lidas</mat-button-toggle>
-            <mat-button-toggle value="read">Lidas</mat-button-toggle>
+          <mat-button-toggle-group [value]="status()" (change)="definirStatus($event.value)">
+            <mat-button-toggle value="TODAS">Todas</mat-button-toggle>
+            <mat-button-toggle value="NAO_LIDAS">Não lidas</mat-button-toggle>
+            <mat-button-toggle value="LIDAS">Lidas</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
       </div>
     </mat-card-content>
   </mat-card>
 
-  <!-- Notifications List -->
   <mat-card class="list-card">
     <mat-card-content>
       <div class="notification-list">
-        <div *ngFor="let n of notifications" class="notification-item" [class.unread]="!n.isRead">
-          <div class="notification-row">
-            <div class="notification-icon-wrapper" [ngClass]="getPriorityClass(n.priority)">
-              <mat-icon>{{ getChannelIcon(n.channel) }}</mat-icon>
-            </div>
-            <div class="notification-content">
-              <div class="notification-header-row">
-                <span class="notification-title" [class.unread-title]="!n.isRead">{{ n.title }}</span>
-                <span class="notification-time">{{ getTimeAgo(n.createdAt) }}</span>
+        @if (erro(); as e) {
+          <div class="empty-state"><mat-icon>error_outline</mat-icon><p>{{ e }}</p><button mat-button (click)="carregar()">Tentar novamente</button></div>
+        }
+        @for (n of itens(); track n.id) {
+          <div class="notification-item" [class.unread]="!n.lida" (click)="abrir(n)" [style.cursor]="n.link ? 'pointer' : 'default'">
+            <div class="notification-row">
+              <div class="notification-icon-wrapper" [class]="classe(n.prioridade)"><mat-icon>{{ canalIcone[n.canal] ?? 'computer' }}</mat-icon></div>
+              <div class="notification-content">
+                <div class="notification-header-row">
+                  <span class="notification-title" [class.unread-title]="!n.lida">{{ n.titulo }}</span>
+                  <span class="notification-time" [matTooltip]="n.criadaEm">{{ tempo(n.criadaEm) }}</span>
+                </div>
+                @if (n.mensagem) { <p class="notification-message">{{ n.mensagem }}</p> }
+                <div class="notification-meta">
+                  <span class="notification-sender">{{ n.origem }}</span>
+                  <span class="priority-badge" [class]="classe(n.prioridade)">{{ prioridadeLabel[n.prioridade] }}</span>
+                  <span class="category-badge">{{ categoriaLabel[n.categoria] ?? n.categoria }}</span>
+                </div>
               </div>
-              <p class="notification-message">{{ n.message }}</p>
-              <div class="notification-meta">
-                <span class="notification-sender">{{ n.sender }}</span>
-                <span class="priority-badge" [ngClass]="getPriorityClass(n.priority)">
-                  {{ getPriorityLabel(n.priority) }}
-                </span>
-                <span class="category-badge">{{ n.category }}</span>
+              <div class="notification-actions" *appHasPermission="'notificacoes/centro:edit'">
+                @if (!n.lida) {
+                  <button mat-icon-button matTooltip="Marcar como lida" (click)="marcar(n, true); $event.stopPropagation()"><mat-icon>check_circle_outline</mat-icon></button>
+                } @else {
+                  <button mat-icon-button matTooltip="Marcar como não lida" (click)="marcar(n, false); $event.stopPropagation()"><mat-icon class="read-indicator">check_circle</mat-icon></button>
+                }
               </div>
-            </div>
-            <div class="notification-actions">
-              <button mat-icon-button matTooltip="Marcar como lida" *ngIf="!n.isRead" (click)="markAsRead(n); $event.stopPropagation()">
-                <mat-icon>check_circle_outline</mat-icon>
-              </button>
-              <mat-icon *ngIf="n.isRead" class="read-indicator">check_circle</mat-icon>
             </div>
           </div>
-        </div>
-
-        <div *ngIf="notifications.length === 0 && !isLoading" class="empty-state">
-          <mat-icon>notifications_off</mat-icon>
-          <p>Nenhuma notificação encontrada</p>
-        </div>
+        }
+        @if (!carregando() && !erro() && itens().length === 0) {
+          <div class="empty-state"><mat-icon>notifications_off</mat-icon>
+            <p>Nenhuma notificação encontrada. As regras de Automação e os alertas do sistema aparecem aqui.</p></div>
+        }
       </div>
     </mat-card-content>
   </mat-card>
-
 </div>

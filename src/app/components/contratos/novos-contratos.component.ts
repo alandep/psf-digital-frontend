@@ -21,8 +21,11 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
-import { ContractsMockService } from '../../../services/contractsMockService';
+import { ContratosHttpService } from '../../services/contratos/contratos-http.service';
+import { saveBlob } from '../../shared/utils/file-download';
+import { HasPermissionDirective } from '../../directives/has-permission.directive';
 import { ContractEditDialogComponent } from './contract-edit-dialog/contract-edit-dialog.component';
+import { PT_BR_DATE_PROVIDERS } from '../../shared/date/pt-br-date-adapter';
 import {
   ConfirmarAcaoDialogComponent,
   ConfirmDialogData
@@ -30,11 +33,17 @@ import {
 import { 
   Contract, 
   ContractFilters, 
-  ContractFilterOptions,
   CONTRACT_STATUS_LABELS,
-  INCOTERM_LABELS,
-  CURRENCY_LABELS
 } from '../../../types/contracts';
+
+/** Opções dos Filtros Avançados (status/moedas/incoterms/exportadores do backend; países dos contratos reais). */
+interface OpcoesFiltro {
+  statuses: { value: string; label: string }[];
+  currencies: string[];
+  incoterms: { value: string; label: string }[];
+  countries: { code: string; name: string }[];
+  exporters: { id: string; name: string }[];
+}
 
 @Component({
   selector: 'app-novos-contratos',
@@ -52,7 +61,6 @@ import {
     MatInputModule,
     MatSelectModule,
     MatDatepickerModule,
-    MatNativeDateModule,
     MatChipsModule,
     MatProgressSpinnerModule,
     MatDialogModule,
@@ -61,19 +69,21 @@ import {
     MatExpansionModule,
     MatBadgeModule,
     MatMenuModule,
-    MatDividerModule
+    MatDividerModule,
+    HasPermissionDirective
   ],
+  providers: [...PT_BR_DATE_PROVIDERS],
   templateUrl: './novos-contratos.component.html',
   styleUrls: ['./novos-contratos.component.scss']
 })
 export class NovosContratosComponent implements OnInit {
-  private readonly contractsService = inject(ContractsMockService);
+  private readonly contractsService = inject(ContratosHttpService);
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
   public contracts: Contract[] = [];
-  public filterOptions: ContractFilterOptions | null = null;
+  public filterOptions: OpcoesFiltro | null = null;
   public isLoading = false;
   
   // KPIs
@@ -84,8 +94,6 @@ export class NovosContratosComponent implements OnInit {
 
   public filtroForm: FormGroup;
   public readonly statusLabels = CONTRACT_STATUS_LABELS;
-  public readonly incotermLabels = INCOTERM_LABELS;
-  public readonly currencyLabels = CURRENCY_LABELS;
 
   constructor() {
     this.filtroForm = this.fb.group({
@@ -108,8 +116,15 @@ export class NovosContratosComponent implements OnInit {
     
     // Carregar opções de filtro
     this.contractsService.getFilterOptions().subscribe({
-      next: (options) => {
-        this.filterOptions = options;
+      next: (o) => {
+        this.filterOptions = {
+          statuses: o.statuses,
+          currencies: o.currencies,
+          incoterms: o.incoterms,
+          exporters: o.exporters,
+          countries: this.filterOptions?.countries ?? []
+        };
+        this.atualizarPaises();
       },
       error: () => {
         // Falha silenciosa ao carregar opções de filtro
@@ -127,6 +142,7 @@ export class NovosContratosComponent implements OnInit {
       next: (contracts) => {
         this.contracts = contracts;
         this.calculateKPIs();
+        this.atualizarPaises();
         this.isLoading = false;
       },
       error: () => {
@@ -228,7 +244,7 @@ export class NovosContratosComponent implements OnInit {
       width: '440px',
       data: {
         title: 'Excluir Contrato',
-        message: `Tem certeza que deseja excluir o contrato ${contract.contract_number}? Esta ação não pode ser desfeita.`,
+        message: `Excluir o rascunho ${contract.contract_number}? Contratos ativos devem ser cancelados.`,
         icon: 'delete',
         iconColor: '#f44336',
         confirmText: 'Excluir',
@@ -246,59 +262,37 @@ export class NovosContratosComponent implements OnInit {
           this.snackBar.open('Contrato excluído com sucesso!', 'Fechar', { duration: 3000 });
           this.loadContracts();
         },
-        error: () => {
-          this.snackBar.open('Erro ao excluir contrato', 'Fechar', { duration: 3000 });
+        error: (e: Error) => {
+          this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
         }
       });
     });
   }
 
-  public generateDocuments(contract: Contract): void {
-    this.snackBar.open('Gerando documentos...', '', { duration: 2000 });
-    
-    this.contractsService.generateDocuments(contract.contract_id!).subscribe({
-      next: (result) => {
-        if (result.success) {
-          this.snackBar.open('Documentos gerados com sucesso!', 'Fechar', { duration: 5000 });
-        }
-      },
-      error: () => {
-        this.snackBar.open('Erro ao gerar documentos', 'Fechar', { duration: 3000 });
-      }
+  /** PDF do contrato gerado no backend a partir do template e das variáveis do contrato. */
+  public baixarPdf(contract: Contract): void {
+    this.contractsService.baixarPdf(contract.contract_id!).subscribe({
+      next: (blob) => saveBlob(blob, `contrato-${contract.contract_number}.pdf`),
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
     });
   }
 
-  public sendToReceita(contract: Contract): void {
-    this.snackBar.open('Enviando para Receita Federal...', '', { duration: 3000 });
-    
-    this.contractsService.sendToReceita(contract.contract_id!).subscribe({
-      next: (result) => {
-        if (result.success) {
-          this.snackBar.open(`Enviado com sucesso! Protocolo: ${result.protocol}`, 'Fechar', { duration: 8000 });
-        }
-      },
-      error: () => {
-        this.snackBar.open('Erro ao enviar para Receita Federal', 'Fechar', { duration: 3000 });
-      }
-    });
+  /** Países presentes nos contratos carregados (para o filtro de destino). */
+  private atualizarPaises(): void {
+    if (!this.filterOptions) return;
+    const nomes = [...new Set(this.contracts.map((c) => c.country_destination).filter(Boolean))].sort();
+    this.filterOptions.countries = nomes.map((n) => ({ code: n, name: n }));
   }
 
   public formatCurrency(value: number, currency: string): string {
-    const symbolMap: Record<string, string> = {
-      'USD': 'USD',
-      'EUR': 'EUR', 
-      'BRL': 'BRL',
-      'CNY': 'CNY'
-    };
-    
     return new Intl.NumberFormat('pt-BR', {
       style: 'currency',
-      currency: symbolMap[currency] || 'USD',
+      currency: /^[A-Z]{3}$/.test(currency || '') ? currency : 'USD',
       minimumFractionDigits: 2
     }).format(value || 0);
   }
 
-  public formatDate(date: string | Date | undefined): string {
+  public formatDate(date: string | Date | null | undefined): string {
     if (!date) return 'N/A';
     return new Date(date).toLocaleDateString('pt-BR');
   }
@@ -308,11 +302,11 @@ export class NovosContratosComponent implements OnInit {
   }
 
   public getIncotermLabel(incoterm: string): string {
-    return this.incotermLabels[incoterm as keyof typeof this.incotermLabels] || incoterm;
+    return incoterm;
   }
 
   public getCurrencyLabel(currency: string): string {
-    return this.currencyLabels[currency as keyof typeof this.currencyLabels] || currency;
+    return currency;
   }
 
   public getStatusColor(status: string): string {

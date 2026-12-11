@@ -341,3 +341,11 @@ $dark: #004d40;
     grid-template-columns: 1fr !important;
   }
 }
+
+// --- Integração real ---
+.page-error { display: flex; align-items: center; gap: 8px; background: #ffebee; color: #b71c1c; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; span { flex: 1; } }
+.vazio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px; color: #757575; text-align: center;
+  mat-icon { font-size: 56px; width: 56px; height: 56px; color: #bdbdbd; } }
+.widget-real { padding: 14px; min-height: 170px; }
+.section-title .edit { margin-left: auto; }
+.section-title { display: flex; align-items: center; gap: 8px; }

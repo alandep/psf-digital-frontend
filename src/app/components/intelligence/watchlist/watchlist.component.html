@@ -36,15 +36,21 @@
             </mat-select>
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="label-field">
+          <app-ref-autocomplete *ngIf="opcoesTipo as ops" class="label-field" [label]="typeLabels[newType]" placeholder="Buscar"
+            [options]="ops" [(ngModel)]="newLabel"></app-ref-autocomplete>
+          <mat-form-field appearance="outline" class="label-field" *ngIf="!opcoesTipo && newType === 'NCM'">
+            <mat-label>NCM</mat-label>
+            <input matInput [(ngModel)]="newLabel" appMask="ncm" placeholder="0000.00.00" (keydown.enter)="add()">
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="label-field" *ngIf="!opcoesTipo && newType !== 'NCM'">
             <mat-label>O que deseja acompanhar</mat-label>
-            <input matInput [(ngModel)]="newLabel"
-                   placeholder="Ex.: China, Carne bovina, Porto de Santos"
+            <input matInput [(ngModel)]="newLabel" maxlength="120"
+                   placeholder="Ex.: Carne bovina, Habilitações MAPA, Santos → Xangai"
                    (keydown.enter)="add()">
           </mat-form-field>
 
           <button mat-raised-button color="primary" (click)="add()"
-                  [disabled]="!newLabel.trim()">
+                  [disabled]="!(newLabel || '').trim()">
             <mat-icon>add</mat-icon> Adicionar
           </button>
         </div>

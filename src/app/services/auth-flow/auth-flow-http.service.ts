@@ -19,9 +19,7 @@ interface AuthBffResponse {
   resendAvailableInSeconds?: number;
 }
 
-// HTTP gateway hitting the backend BFF /bff/auth/** endpoints. Maps responses
-// into the same AuthChallenge shape the components expect from the mock and
-// tracks challengeId/lastCpf between steps, just like the mock does.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 @Injectable({ providedIn: 'root' })
 export class AuthFlowHttpService implements IAuthFlowService {
   private readonly http = inject(HttpClient);

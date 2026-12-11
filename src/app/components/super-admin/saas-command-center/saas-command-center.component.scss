@@ -398,3 +398,13 @@
     font-size: 0.78rem;
   }
 }
+
+.header-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hdr-btn { color: #fff !important; border-color: rgba(255,255,255,.6) !important; }
+.gerado-em { margin: 8px 0 0; font-size: 12px; opacity: .85; }
+.cc-erro { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #ffebee; color: #c62828; }
+.vazio { color: #757575; font-size: 13px; }
+.ai-origem { display: block; margin-top: 6px; font-size: 11px; color: #7e57c2; }
+.ns-trend.ns-down { color: #c62828; background: #ffebee; }
+.ledger-chip-info { background: #eceff1 !important; color: #455a64 !important; }
+

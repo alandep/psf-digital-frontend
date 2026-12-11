@@ -4,7 +4,7 @@ import { HedgeHttpService } from './hedge-http.service';
 
 export const HEDGE_SERVICE = new InjectionToken<IHedgeService>('HedgeService');
 
-// Hedge usa sempre o backend real (BFF); não há mais adaptador mock.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export const hedgeServiceProvider: Provider = {
   provide: HEDGE_SERVICE,
   useClass: HedgeHttpService

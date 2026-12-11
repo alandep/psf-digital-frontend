@@ -235,3 +235,8 @@
   .perfil-form { grid-template-columns: 1fr; }
   .screen-row { align-items: flex-start; }
 }
+
+.erro-servidor, .aviso-leitura { display: flex; align-items: center; gap: 8px; margin: 8px 24px 0; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
+.erro-servidor { background: #ffebee; color: #c62828; }
+.aviso-leitura { background: #e3f2fd; color: #1565c0; }
+

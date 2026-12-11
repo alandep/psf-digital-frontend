@@ -9,15 +9,7 @@ import {
   OptionsFilters
 } from '../../../types/dashboard';
 
-// HTTP gateway for the Dashboard Principal. Only used when
-// environment.realApis.dashboard === true; otherwise the DashboardMockAdapter
-// is provided. This adapter hits the REAL BFF
-// (GET /bff/dashboards/principal and GET /bff/dashboards/principal/filtros).
-// Session cookies and the X-XSRF-TOKEN CSRF header are attached automatically
-// by the credentialsInterceptor and csrfInterceptor, so no extra wiring is
-// needed. There is intentionally NO fallback to the mock here: real backend
-// errors are surfaced to the screen so the operator sees genuine failures
-// (Req 8.4).
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 
 // --- Backend contract shapes (BFF) ---
 // Shape devolvido por GET /bff/dashboards/principal. Os KPIs usam camelCase e
@@ -114,11 +106,7 @@ export class DashboardHttpService implements IDashboardService {
     };
   }
 
-  // Mapeia o OptionsFiltersView para OptionsFilters. O backend manda
-  // {id,label} para produtos/clientes, mas o tipo do front usa string[]:
-  // usamos o label (fallback para id). Idealmente o filtro por produto/cliente
-  // usaria o id (UUID) para a query; mantemos string[] por compatibilidade com
-  // o contrato atual da tela/mock.
+  // Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
   private toOptionsFilters(view: OptionsFiltersView): OptionsFilters {
     return {
       paises: view.paises,

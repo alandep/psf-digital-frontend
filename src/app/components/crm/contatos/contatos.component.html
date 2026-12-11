@@ -1,10 +1,7 @@
-@if (isLoading) {
+@if (carregando() || exportando()) {
   <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
 }
-
 <div class="contatos-container">
-
-  <!-- Page Header -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,109 +12,115 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-icon-button *appHasPermission="'clientes/contatos:export'" [matMenuTriggerFor]="exportMenu" matTooltip="Exportar">
+        <button mat-raised-button *appHasPermission="'clientes/contatos:create'" (click)="novo()">
+          <mat-icon>person_add</mat-icon> Novo Contato
+        </button>
+        <button mat-icon-button *appHasPermission="'clientes/contatos:export'" [matMenuTriggerFor]="exportMenu"
+                matTooltip="Exportar" [disabled]="exportando()">
           <mat-icon>download</mat-icon>
         </button>
         <mat-menu #exportMenu="matMenu">
-          <button mat-menu-item (click)="exportPDF()">
-            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
-          </button>
-          <button mat-menu-item (click)="exportCSV()">
-            <mat-icon>grid_on</mat-icon> Exportar CSV
-          </button>
+          <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> Exportar PDF</button>
+          <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> Exportar CSV</button>
         </mat-menu>
       </div>
     </div>
   </div>
 
-  <!-- Filters -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filtros" class="filters-form">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Nome, email, cargo, cliente...">
+            <input matInput formControlName="q" placeholder="Nome, e-mail, telefone, cargo, cliente..." maxlength="120">
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Status</mat-label>
             <mat-select formControlName="status">
               <mat-option value="">Todos</mat-option>
-              <mat-option value="ACTIVE">Ativo</mat-option>
-              <mat-option value="INACTIVE">Inativo</mat-option>
+              <mat-option value="ATIVO">Ativo</mat-option>
+              <mat-option value="INATIVO">Inativo</mat-option>
             </mat-select>
           </mat-form-field>
-
           <div class="filter-actions">
-            <button mat-button (click)="clearFilters()" class="clear-filters-btn">
-              <mat-icon>clear_all</mat-icon> Limpar
-            </button>
+            <button mat-button type="button" (click)="limpar()" class="clear-filters-btn"><mat-icon>clear_all</mat-icon> Limpar</button>
           </div>
         </div>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Table -->
   <mat-card class="results-card">
     <mat-card-content>
-      <div class="results-header">
-        <h3>{{ dataSource.data.length }} contatos encontrados</h3>
-      </div>
-
-      <div class="table-wrapper">
+      <div class="results-header"><h3>{{ total() }} contatos encontrados</h3></div>
+      @if (erro(); as e) {
+        <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+          <button mat-button (click)="carregar()">Tentar novamente</button></div>
+      } @else if (!carregando() && total() === 0) {
+        <div class="estado"><mat-icon>contacts</mat-icon>
+          <span>Nenhum contato encontrado. Cadastre contatos ou ajuste os filtros.</span></div>
+      }
+      <div class="table-wrapper" [hidden]="total() === 0">
         <table mat-table [dataSource]="dataSource" matSort class="contacts-table">
-
-          <ng-container matColumnDef="name">
+          <ng-container matColumnDef="nome">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Nome</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="contact-name">{{ row.name }}</span>
+            <td mat-cell *matCellDef="let c">
+              <span class="contact-name">{{ c.nome }}</span>
+              @if (c.principal) { <mat-icon class="principal" matTooltip="Contato principal">star</mat-icon> }
+              @if (c.departamento) { <div class="sub">{{ c.departamento }}</div> }
             </td>
           </ng-container>
-
           <ng-container matColumnDef="email">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Email</th>
-            <td mat-cell *matCellDef="let row">{{ row.email }}</td>
+            <td mat-cell *matCellDef="let c">@if (c.email) { <a [href]="'mailto:' + c.email">{{ c.email }}</a> } @else { — }</td>
           </ng-container>
-
-          <ng-container matColumnDef="phone">
+          <ng-container matColumnDef="telefone">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Telefone</th>
-            <td mat-cell *matCellDef="let row">{{ row.phone }}</td>
+            <td mat-cell *matCellDef="let c">{{ c.telefone || '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="role">
+          <ng-container matColumnDef="cargo">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Cargo</th>
-            <td mat-cell *matCellDef="let row">{{ row.role }}</td>
+            <td mat-cell *matCellDef="let c">{{ c.cargo || '—' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="customerName">
+          <ng-container matColumnDef="clienteNome">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Cliente</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="customer-link">{{ row.customerName }}</span>
+            <td mat-cell *matCellDef="let c">
+              <a class="customer-link" href="" (click)="$event.preventDefault(); verCliente(c)">{{ c.clienteNome }}</a>
             </td>
           </ng-container>
-
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="status-chip" [ngClass]="getStatusClass(row.status)">
-                {{ getStatusLabel(row.status) }}
+            <td mat-cell *matCellDef="let c">
+              <span class="status-chip" [class.status-active]="c.status === 'ATIVO'" [class.status-inactive]="c.status !== 'ATIVO'">
+                {{ c.status === 'ATIVO' ? 'Ativo' : 'Inativo' }}
               </span>
             </td>
           </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          <ng-container matColumnDef="acoes">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let c" class="acoes">
+              @if (c.origem === 'CLIENTE') {
+                <button mat-icon-button *appHasPermission="'clientes/contatos:create'" (click)="completar(c)"
+                        matTooltip="Contato do cadastro do cliente. Completar como contato (cargo, departamento...)">
+                  <mat-icon>playlist_add</mat-icon>
+                </button>
+              } @else {
+                <button mat-icon-button *appHasPermission="'clientes/contatos:edit'" (click)="editar(c)" matTooltip="Editar">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button *appHasPermission="'clientes/contatos:delete'" (click)="remover(c)" matTooltip="Excluir">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let c; columns: colunas;" (dblclick)="editar(c)"></tr>
         </table>
       </div>
-
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]"
-                     [pageSize]="10"
-                     showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
-
 </div>

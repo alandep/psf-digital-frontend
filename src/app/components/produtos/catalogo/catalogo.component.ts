@@ -25,7 +25,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 
-import { ProductCatalogMockService } from '../../../../services/productCatalogMockService';
+import { CatalogoHttpService } from '../../../services/produtos/catalogo-http.service';
 import { ImportCsvDialogComponent } from './import-csv-dialog/import-csv-dialog.component';
 import { AiCreateDialogComponent } from './ai-create-dialog/ai-create-dialog.component';
 import {
@@ -80,14 +80,13 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
     HasPermissionDirective,
     MatTooltipModule,
     MatDividerModule,
-    MatDatepickerModule,
-    MatNativeDateModule
+    MatDatepickerModule
   ],
   templateUrl: './catalogo.component.html',
   styleUrls: ['./catalogo.component.scss']
 })
 export class CatalogoComponent implements OnInit {
-  private readonly productService = inject(ProductCatalogMockService);
+  private readonly productService = inject(CatalogoHttpService);
   private readonly fb = inject(FormBuilder);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -142,6 +141,20 @@ export class CatalogoComponent implements OnInit {
 
     // Carregar produtos
     this.loadProducts();
+    this.loadStatistics();
+  }
+
+  /** KPIs do catálogo inteiro (independem dos filtros da lista). */
+  private loadStatistics(): void {
+    this.productService.getCatalogStatistics().subscribe({
+      next: (s) => {
+        this.totalProducts = s.total_products;
+        this.activeProducts = s.active_products;
+        this.aiGeneratedProducts = s.ai_generated_products;
+        this.uniqueCommodities = Object.keys(s.products_by_commodity ?? {}).length;
+      },
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 4000 })
+    });
   }
 
   private loadProducts(additionalFilters?: Partial<ProductFilters>): void {
@@ -154,21 +167,13 @@ export class CatalogoComponent implements OnInit {
     this.productService.getProducts(filters).subscribe({
       next: (products: Product[]) => {
         this.products = products;
-        this.calculateKPIs();
         this.isLoading = false;
       },
-      error: () => {
+      error: (e: Error) => {
         this.isLoading = false;
-        this.snackBar.open('Erro ao carregar produtos', 'Fechar', { duration: 3000 });
+        this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
       }
     });
-  }
-
-  private calculateKPIs(): void {
-    this.totalProducts = this.products.length;
-    this.activeProducts = this.products.filter(p => p.active).length;
-    this.aiGeneratedProducts = this.products.filter(p => p.ai_config?.ai_generated).length;
-    this.uniqueCommodities = new Set(this.products.map(p => p.commodity_type)).size;
   }
 
   public applyFilters(): void {
@@ -233,27 +238,31 @@ export class CatalogoComponent implements OnInit {
         result['density'] = netWeight / volume;
       }
 
-      // O formulário é plano; o serviço mock aceita os dados como Product parcial.
+      // O formulário é plano; o backend normaliza para o documento Product e valida (422 por campo).
       const formData = result as unknown as Product;
+      const recarregar = () => {
+        this.loadProducts();
+        this.loadStatistics();
+      };
 
       if (editingId) {
         this.productService.updateProduct(editingId, formData).subscribe({
           next: () => {
             this.snackBar.open('Produto atualizado com sucesso!', 'Fechar', { duration: 3000 });
-            this.loadProducts();
+            recarregar();
           },
-          error: () => {
-            this.snackBar.open('Erro ao atualizar produto', 'Fechar', { duration: 3000 });
+          error: (e: Error & { errors?: { field?: string; message: string }[] }) => {
+            this.snackBar.open(this.mensagemCampos(e), 'Fechar', { duration: 7000 });
           }
         });
       } else {
         this.productService.createProduct(formData).subscribe({
           next: () => {
             this.snackBar.open('Produto criado com sucesso!', 'Fechar', { duration: 3000 });
-            this.loadProducts();
+            recarregar();
           },
-          error: () => {
-            this.snackBar.open('Erro ao criar produto', 'Fechar', { duration: 3000 });
+          error: (e: Error & { errors?: { field?: string; message: string }[] }) => {
+            this.snackBar.open(this.mensagemCampos(e), 'Fechar', { duration: 7000 });
           }
         });
       }
@@ -281,14 +290,20 @@ export class CatalogoComponent implements OnInit {
         }).subscribe({
           next: (response) => {
             this.isLoading = false;
-            this.snackBar.open(`Produto criado com IA! Confiança: ${response.confidence_score}%`, 'Fechar', {
-              duration: 5000
-            });
-            this.loadProducts();
+            // Humano no circuito: a IA devolve um rascunho; o usuário revisa no formulário e só então salva.
+            const avisos = (response.validation_result?.warnings ?? []).map((w) => w.message);
+            const origem = (response as unknown as { origem?: string }).origem === 'IA' ? 'Gemini' : 'regras locais';
+            this.snackBar.open(
+              `Rascunho sugerido (${origem}, confiança ${response.confidence_score}%). Revise e informe: ` +
+                (response.requires_user_confirmation ?? []).join(', ') + (avisos.length ? ' · ' + avisos.join(' · ') : ''),
+              'Fechar',
+              { duration: 9000 }
+            );
+            this.openProductFormDialog(response.product as Product, false, null);
           },
-          error: () => {
+          error: (e: Error) => {
             this.isLoading = false;
-            this.snackBar.open('Erro ao criar produto com IA', 'Fechar', { duration: 3000 });
+            this.snackBar.open(e.message, 'Fechar', { duration: 5000 });
           }
         });
       }
@@ -316,12 +331,17 @@ export class CatalogoComponent implements OnInit {
 
   public enrichWithAI(product: Product): void {
     this.productService.enrichProductWithAI(product.product_id).subscribe({
-      next: () => {
-        this.snackBar.open(`${product.name} enriquecido com IA!`, 'Fechar', { duration: 3000 });
+      next: (p) => {
+        const ok = p.ai_config?.ai_enrichment_status === 'COMPLETED';
+        this.snackBar.open(
+          ok ? `Sugestões da IA salvas em ${product.name}. Veja a aba IA do produto.` : 'A IA não conseguiu gerar sugestões agora.',
+          'Fechar',
+          { duration: 4000 }
+        );
         this.loadProducts();
       },
-      error: () => {
-        this.snackBar.open('Erro ao enriquecer produto', 'Fechar', { duration: 3000 });
+      error: (e: Error) => {
+        this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
       }
     });
   }
@@ -352,8 +372,8 @@ export class CatalogoComponent implements OnInit {
           data
         });
       },
-      error: () => {
-        this.snackBar.open('Erro ao validar produto', 'Fechar', { duration: 3000 });
+      error: (e: Error) => {
+        this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
       }
     });
   }
@@ -361,13 +381,16 @@ export class CatalogoComponent implements OnInit {
   public toggleActive(product: Product): void {
     const newStatus = !product.active;
     
-    this.productService.updateProduct(product.product_id, { active: newStatus }).subscribe({
+    this.productService
+      .updateProduct(product.product_id, { active: newStatus, status: newStatus ? 'ACTIVE' : 'INACTIVE', version: product.version })
+      .subscribe({
       next: () => {
         this.snackBar.open(`Produto ${newStatus ? 'ativado' : 'desativado'} com sucesso!`, 'Fechar', { duration: 3000 });
         this.loadProducts();
+        this.loadStatistics();
       },
-      error: () => {
-        this.snackBar.open('Erro ao alterar status do produto', 'Fechar', { duration: 3000 });
+      error: (e: Error) => {
+        this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
       }
     });
   }
@@ -375,7 +398,7 @@ export class CatalogoComponent implements OnInit {
   public deleteProduct(product: Product): void {
     const data: ConfirmDialogData = {
       title: 'Excluir Produto',
-      message: `Tem certeza que deseja excluir o produto "${product.name}"? Esta ação não pode ser desfeita.`,
+      message: `Excluir o produto "${product.name}"? Se ele já foi usado em exportações ou lotes, será apenas inativado para preservar o histórico.`,
       icon: 'delete',
       iconColor: '#f44336',
       confirmText: 'Excluir',
@@ -391,12 +414,17 @@ export class CatalogoComponent implements OnInit {
     dialogRef.afterClosed().subscribe((confirmed: boolean) => {
       if (confirmed === true) {
         this.productService.deleteProduct(product.product_id).subscribe({
-          next: () => {
-            this.snackBar.open('Produto excluído com sucesso!', 'Fechar', { duration: 3000 });
+          next: (r) => {
+            this.snackBar.open(
+              r.resultado === 'INATIVADO' ? 'Produto em uso: foi inativado (histórico preservado).' : 'Produto excluído.',
+              'Fechar',
+              { duration: 4000 }
+            );
             this.loadProducts();
+            this.loadStatistics();
           },
-          error: () => {
-            this.snackBar.open('Erro ao excluir produto', 'Fechar', { duration: 3000 });
+          error: (e: Error) => {
+            this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
           }
         });
       }
@@ -416,12 +444,17 @@ export class CatalogoComponent implements OnInit {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.loadProducts();
-        this.snackBar.open('Produtos importados com sucesso!', 'Fechar', { duration: 4000 });
+        this.loadStatistics();
       }
     });
   }
 
   // ========== HELPER METHODS ==========
+
+  private mensagemCampos(e: Error & { errors?: { field?: string; message: string }[] }): string {
+    const l = e.errors ?? [];
+    return l.length ? l.map((i) => (i.field ? `${i.field}: ` : '') + i.message).join(' · ') : e.message;
+  }
 
   public getCommodityTypeLabel(type: string): string {
     return COMMODITY_TYPE_LABELS[type as keyof typeof COMMODITY_TYPE_LABELS] || type;
@@ -446,7 +479,7 @@ export class CatalogoComponent implements OnInit {
   public formatCurrency(value: number, currency: string): string {
     return new Intl.NumberFormat('pt-BR', { 
       style: 'currency', 
-      currency: currency === 'BRL' ? 'BRL' : 'USD',
+      currency: /^[A-Z]{3}$/.test(currency) ? currency : 'USD',
       minimumFractionDigits: 2
     }).format(value || 0);
   }

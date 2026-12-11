@@ -1,299 +1,142 @@
-import { Component, OnInit, OnDestroy, inject, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-
-import { MatCardModule } from '@angular/material/card';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatTabsModule } from '@angular/material/tabs';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatTableModule } from '@angular/material/table';
+import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatBadgeModule } from '@angular/material/badge';
 
-import { DueDiligenceMockService } from '../../../../services/dueDiligenceMockService';
-import { ExportService } from '../../../../services/exportService';
-import { Screening, ScreeningStatus, DueDiligenceMetrics } from '../../../../types/due-diligence';
+import { DueDiligenceHttpService, baixarBlob, mensagemErroCompliance } from '../../../services/compliance/due-diligence-http.service';
+import { HasPermissionDirective } from '../../../directives/has-permission.directive';
 import { NovaScreeningDialogComponent } from '../dialogs/nova-screening-dialog.component';
 import { ResolucaoDialogComponent } from '../dialogs/resolucao-dialog.component';
-import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import {
+  AbaScreening, NivelRisco, RISCO_LABEL, STATUS_SCREENING_LABEL, Screening, ScreeningFiltro, ScreeningKpis,
+  StatusEfetivoScreening, TIPO_SCREENING_LABEL, TipoScreening,
+} from '../../../../types/due-diligence';
 
+const ABAS: AbaScreening[] = ['PENDENTE', 'CONCLUIDO', 'SINALIZADO', 'EXPIRADO'];
+
+/** Due Diligence — Screening KYC/AML (Requisitos 6 a 9) sobre o BFF real. Sem mocks. */
 @Component({
   selector: 'app-due-diligence',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatTabsModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatBadgeModule,
-    MatDialogModule,
-    HasPermissionDirective
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatDialogModule, MatFormFieldModule,
+    MatIconModule, MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule,
+    MatTableModule, MatTabsModule, MatTooltipModule, HasPermissionDirective],
   templateUrl: './due-diligence.component.html',
-  styleUrls: ['./due-diligence.component.scss']
+  styleUrls: ['./due-diligence.component.scss'],
 })
-export class DueDiligenceComponent implements OnInit, OnDestroy {
+export class DueDiligenceComponent implements OnInit {
+  private readonly svc = inject(DueDiligenceHttpService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private dueDiligenceService = inject(DueDiligenceMockService);
-  private exportService = inject(ExportService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
+  readonly tipos = (Object.keys(TIPO_SCREENING_LABEL) as TipoScreening[]).map((v) => ({ value: v, label: TIPO_SCREENING_LABEL[v] }));
+  readonly riscos = (Object.keys(RISCO_LABEL) as NivelRisco[]).map((v) => ({ value: v, label: RISCO_LABEL[v] }));
+  readonly colunas = ['entidade', 'tipo', 'screening', 'status', 'risco', 'analista', 'criado', 'sla', 'acoes'];
+  readonly kpis = signal<ScreeningKpis | null>(null);
+  readonly itens = signal<Screening[]>([]);
+  readonly total = signal(0);
+  readonly page = signal(0);
+  readonly size = signal(20);
+  readonly aba = signal(0);
+  readonly carregando = signal(false);
+  readonly erro = signal<string | null>(null);
 
-  private destroy$ = new Subject<void>();
-
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-  @ViewChild(MatSort) sort!: MatSort;
-
-  screenings: Screening[] = [];
-  dataSource = new MatTableDataSource<Screening>([]);
-  metrics: DueDiligenceMetrics | null = null;
-
-  isLoading = false;
-  selectedTabIndex = 0;
-
-  filterForm!: FormGroup;
-
-  displayedColumns: string[] = [
-    'entityName', 'entityType', 'screeningType', 'status', 'riskLevel',
-    'assignedAnalyst', 'createdAt', 'slaDeadline', 'actions'
-  ];
+  readonly filtros = new FormGroup({
+    q: new FormControl('', { nonNullable: true }),
+    tipoScreening: new FormControl<TipoScreening | ''>('', { nonNullable: true }),
+    risco: new FormControl<NivelRisco | ''>('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadScreenings();
-    this.loadMetrics();
-    this.setupFilterListeners();
+    this.filtros.valueChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.page.set(0);
+      this.recarregar();
+    });
+    this.recarregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  private filtro(): ScreeningFiltro {
+    return { ...this.filtros.getRawValue(), aba: ABAS[this.aba()] };
   }
 
-  ngAfterViewInit(): void {
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+  recarregar(): void {
+    this.svc.kpis(this.filtro()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (k) => this.kpis.set(k), error: (e) => this.erro.set(mensagemErroCompliance(e, 'Due Diligence')),
+    });
+    this.carregarLista();
   }
 
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      screeningType: [''],
-      status: [''],
-      riskLevel: ['']
+  carregarLista(): void {
+    this.carregando.set(true);
+    this.svc.listar(this.filtro(), this.page(), this.size()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => { this.itens.set(p.items); this.total.set(p.total); this.carregando.set(false); this.erro.set(null); },
+      error: (e) => { this.carregando.set(false); this.erro.set(mensagemErroCompliance(e, 'Due Diligence')); },
     });
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
+  trocarAba(i: number): void {
+    this.aba.set(i);
+    this.page.set(0);
+    this.carregarLista();
   }
 
-  loadScreenings(): void {
-    this.isLoading = true;
-    this.dueDiligenceService.getScreenings()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.screenings = data;
-          this.filterByTab(this.selectedTabIndex);
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar screenings', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
+  paginar(e: PageEvent): void {
+    this.page.set(e.pageIndex);
+    this.size.set(e.pageSize);
+    this.carregarLista();
+  }
+
+  nova(): void {
+    this.dialog.open(NovaScreeningDialogComponent, { width: '760px', maxWidth: '96vw', autoFocus: false })
+      .afterClosed().subscribe((d) => {
+        if (d) {
+          this.snack.open(`Screening criado: ${STATUS_SCREENING_LABEL[d.screening.status as StatusEfetivoScreening]}.`, 'OK', { duration: 3500 });
+          this.recarregar();
         }
       });
   }
 
-  loadMetrics(): void {
-    this.dueDiligenceService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
+  abrir(s: Screening): void {
+    this.dialog.open(ResolucaoDialogComponent, { width: '820px', maxWidth: '96vw', maxHeight: '94vh', autoFocus: false, data: { id: s.id } })
+      .afterClosed().subscribe((alterou) => { if (alterou) this.recarregar(); });
   }
 
-  applyFilters(): void {
-    const filters = this.filterForm.value;
-    this.dueDiligenceService.getScreenings(filters)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(data => {
-        this.screenings = data;
-        this.filterByTab(this.selectedTabIndex);
-      });
-  }
-
-  onTabChange(index: number): void {
-    this.selectedTabIndex = index;
-    this.filterByTab(index);
-  }
-
-  private filterByTab(tabIndex: number): void {
-    let filtered: Screening[];
-    switch (tabIndex) {
-      case 0: // Pendentes
-        filtered = this.screenings.filter(s => s.status === 'PENDING' || s.status === 'IN_PROGRESS');
-        break;
-      case 1: // Concluídos
-        filtered = this.screenings.filter(s => s.status === 'COMPLETED');
-        break;
-      case 2: // Sinalizados
-        filtered = this.screenings.filter(s => s.status === 'FLAGGED');
-        break;
-      case 3: // Expirados
-        filtered = this.screenings.filter(s => s.status === 'EXPIRED');
-        break;
-      default:
-        filtered = this.screenings;
-    }
-    this.dataSource.data = filtered;
-  }
-
-  createScreening(): void {
-    const dialogRef = this.dialog.open(NovaScreeningDialogComponent, {
-      width: '90vw',
-      maxWidth: '700px',
-      height: '80vh',
-      maxHeight: '600px',
-      disableClose: false,
-      panelClass: 'novo-usuario-panel'
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.isLoading = true;
-        this.dueDiligenceService.createScreening(result)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: () => {
-              this.snackBar.open('Screening criada com sucesso!', 'OK', { duration: 3000 });
-              this.loadScreenings();
-              this.loadMetrics();
-              this.isLoading = false;
-            },
-            error: () => {
-              this.snackBar.open('Erro ao criar screening', 'Fechar', { duration: 5000 });
-              this.isLoading = false;
-            }
-          });
-      }
+  exportar(): void {
+    this.svc.csv(this.filtro()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (b) => baixarBlob(b, 'due-diligence.csv'),
+      error: (e) => this.erro.set(mensagemErroCompliance(e, 'Due Diligence')),
     });
   }
 
-  openResolution(screening: Screening): void {
-    const dialogRef = this.dialog.open(ResolucaoDialogComponent, {
-      width: '90vw',
-      maxWidth: '600px',
-      height: '70vh',
-      maxHeight: '500px',
-      disableClose: false,
-      panelClass: 'novo-usuario-panel',
-      data: { screening }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.isLoading = true;
-        this.dueDiligenceService.submitResolution(screening.id, result.resolution, result.justification)
-          .pipe(takeUntil(this.destroy$))
-          .subscribe({
-            next: () => {
-              this.snackBar.open('Resolução registrada com sucesso!', 'OK', { duration: 3000 });
-              this.loadScreenings();
-              this.loadMetrics();
-              this.isLoading = false;
-            },
-            error: () => {
-              this.snackBar.open('Erro ao registrar resolução', 'Fechar', { duration: 5000 });
-              this.isLoading = false;
-            }
-          });
-      }
-    });
+  sla(s: Screening): string {
+    if (s.status === 'CONCLUIDO' || s.diasRestantesSla === null || s.diasRestantesSla === undefined) return '—';
+    if (s.diasRestantesSla < 0) return 'Expirado';
+    return s.diasRestantesSla === 1 ? '1 dia restante' : `${s.diasRestantesSla} dias restantes`;
   }
 
-  exportCSV(): void {
-    const columns = [
-      { key: 'entityName', label: 'Entidade' },
-      { key: 'entityType', label: 'Tipo' },
-      { key: 'screeningType', label: 'Tipo Screening' },
-      { key: 'status', label: 'Status' },
-      { key: 'riskLevel', label: 'Nível Risco' },
-      { key: 'assignedAnalyst', label: 'Analista' },
-      { key: 'country', label: 'País' }
-    ];
-    this.exportService.exportToCSV(this.screenings, columns, 'due-diligence-screenings');
+  tipoLabel(t: TipoScreening | null): string { return t ? TIPO_SCREENING_LABEL[t] : '—'; }
+  statusLabel(s: StatusEfetivoScreening): string { return STATUS_SCREENING_LABEL[s]; }
+  riscoLabel(r: NivelRisco | null): string { return r ? RISCO_LABEL[r] : '—'; }
+  classeStatus(s: StatusEfetivoScreening): string {
+    return ({ PENDENTE: 'status-pending', EM_ANALISE: 'status-in-progress', CONCLUIDO: 'status-completed', SINALIZADO: 'status-flagged', EXPIRADO: 'status-expired' })[s];
   }
-
-  // Helper methods
-  getScreeningTypeLabel(type: string): string {
-    const map: Record<string, string> = { 'KYC': 'KYC', 'AML': 'AML', 'SANCTIONS': 'Sanções', 'PEP': 'PEP' };
-    return map[type] || type;
-  }
-
-  getScreeningTypeClass(type: string): string {
-    return `type-${type.toLowerCase()}`;
-  }
-
-  getStatusLabel(status: string): string {
-    const map: Record<string, string> = {
-      'PENDING': 'Pendente', 'IN_PROGRESS': 'Em Análise', 'COMPLETED': 'Concluído',
-      'FLAGGED': 'Sinalizado', 'EXPIRED': 'Expirado'
-    };
-    return map[status] || status;
-  }
-
-  getStatusClass(status: string): string {
-    return `status-${status.toLowerCase().replace('_', '-')}`;
-  }
-
-  getRiskLabel(risk: string): string {
-    const map: Record<string, string> = { 'LOW': 'Baixo', 'MEDIUM': 'Médio', 'HIGH': 'Alto', 'CRITICAL': 'Crítico' };
-    return map[risk] || risk;
-  }
-
-  getRiskClass(risk: string): string {
-    return `risk-${risk.toLowerCase()}`;
-  }
-
-  getSlaStatus(screening: Screening): string {
-    const remaining = this.dueDiligenceService.calculateBusinessDaysRemaining(screening.slaDeadline);
-    if (remaining <= 0) return 'Expirado';
-    return `${remaining} dias restantes`;
-  }
-
-  isSlaExpired(screening: Screening): boolean {
-    return this.dueDiligenceService.calculateBusinessDaysRemaining(screening.slaDeadline) <= 0;
-  }
-
-  formatDate(date: Date): string {
-    return new Date(date).toLocaleDateString('pt-BR');
+  classeRisco(r: NivelRisco | null): string {
+    return r ? ({ BAIXO: 'risk-low', MEDIO: 'risk-medium', ALTO: 'risk-high', CRITICO: 'risk-critical' })[r] : '';
   }
 }

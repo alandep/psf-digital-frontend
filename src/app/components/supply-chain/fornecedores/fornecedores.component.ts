@@ -1,97 +1,87 @@
-import { Component, OnInit, OnDestroy, inject, ViewChild, AfterViewInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-import { MatCardModule } from '@angular/material/card';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { SupplierMockService } from '../../../../services/supplierMockService';
-import { ExportService } from '../../../../services/exportService';
-import { Supplier, SupplierMetrics, SupplierCategory, QualificationStatus } from '../../../../types/supplier';
+import {
+  CATEGORIA_FORNECEDOR_LABEL, CategoriaFornecedor, Fornecedor, FornecedoresHttpService, FornecedoresKpis,
+  STATUS_FORNECEDOR_LABEL, StatusFornecedor,
+} from '../../../services/supply-chain/fornecedores-http.service';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
+import { HasPermissionDirective } from '../../../directives/has-permission.directive';
 import { NovoFornecedorDialogComponent } from '../dialogs/novo-fornecedor-dialog.component';
 import { SupplierDetailDialogComponent } from './supplier-detail-dialog/supplier-detail-dialog.component';
-import { HasPermissionDirective } from '../../../directives/has-permission.directive';
 
+const CAT_CLASSE: Record<CategoriaFornecedor, string> = {
+  MATERIA_PRIMA: 'cat-raw-material', EMBALAGEM: 'cat-packaging', LOGISTICA: 'cat-logistics', EQUIPAMENTOS: 'cat-equipment',
+  SERVICOS: 'cat-services', INSUMOS_AGRICOLAS: 'cat-raw-material', OUTRO: 'cat-equipment',
+};
+const ST_CLASSE: Record<StatusFornecedor, string> = {
+  QUALIFICADO: 'status-qualified', PENDENTE: 'status-pending', CONDICIONAL: 'status-conditional',
+  REPROVADO: 'status-disqualified', BLOQUEADO: 'status-disqualified',
+};
+
+/** Gestão de Fornecedores integrada a /bff/supply-chain/fornecedores. Sem mock. */
 @Component({
   selector: 'app-fornecedores',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatChipsModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    MatDialogModule,
-    MatMenuModule,
-    HasPermissionDirective
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatDialogModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatMenuModule, MatPaginatorModule, MatProgressBarModule, MatSelectModule, MatSnackBarModule, MatSortModule,
+    MatTableModule, MatTooltipModule, HasPermissionDirective],
   templateUrl: './fornecedores.component.html',
-  styleUrls: ['./fornecedores.component.scss']
+  styleUrls: ['./fornecedores.component.scss', './fornecedores.integracao.scss'],
 })
-export class FornecedoresComponent implements OnInit, OnDestroy, AfterViewInit {
-
-  private service = inject(SupplierMockService);
-  private exportService = inject(ExportService);
-  private formBuilder = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private dialog = inject(MatDialog);
-
-  private destroy$ = new Subject<void>();
+export class FornecedoresComponent implements OnInit, AfterViewInit {
+  private readonly api = inject(FornecedoresHttpService);
+  private readonly fb = inject(FormBuilder);
+  private readonly snack = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
-  suppliers: Supplier[] = [];
-  dataSource = new MatTableDataSource<Supplier>([]);
-  metrics: SupplierMetrics | null = null;
-  isLoading = false;
-
-  filterForm!: FormGroup;
-
-  displayedColumns: string[] = [
-    'companyName', 'country', 'category', 'riskScore', 'qualificationStatus',
-    'lastAuditDate', 'activeContracts'
-  ];
-
-  categories: SupplierCategory[] = [];
-  statuses: QualificationStatus[] = [];
-  countries: string[] = [];
+  readonly dataSource = new MatTableDataSource<Fornecedor>([]);
+  readonly kpis = signal<FornecedoresKpis | null>(null);
+  readonly carregando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly total = signal(0);
+  readonly catLabel: Record<string, string | undefined> = CATEGORIA_FORNECEDOR_LABEL;
+  readonly stLabel: Record<string, string | undefined> = STATUS_FORNECEDOR_LABEL;
+  readonly categorias = Object.keys(CATEGORIA_FORNECEDOR_LABEL) as CategoriaFornecedor[];
+  readonly statuses = Object.keys(STATUS_FORNECEDOR_LABEL) as StatusFornecedor[];
+  readonly colunas = ['razaoSocial', 'pais', 'categoria', 'scoreRisco', 'status', 'performanceEntrega', 'ultimaAuditoria', 'contratosAtivos'];
+  readonly filtros = this.fb.nonNullable.group({ q: '', categoria: '', status: '' });
 
   ngOnInit(): void {
-    this.initForms();
-    this.loadDropdownData();
-    this.loadSuppliers();
-    this.loadMetrics();
-    this.setupFilterListeners();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+    this.dataSource.sortingDataAccessor = (f, col) => {
+      switch (col) {
+        case 'scoreRisco': return f.scoreRisco;
+        case 'performanceEntrega': return f.performanceEntrega ?? -1;
+        case 'contratosAtivos': return f.contratosAtivos;
+        case 'ultimaAuditoria': return f.ultimaAuditoria ?? '';
+        default: return String((f as unknown as Record<string, unknown>)[col] ?? '').toLowerCase();
+      }
+    };
+    this.filtros.valueChanges.pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregar());
+    this.carregar();
   }
 
   ngAfterViewInit(): void {
@@ -99,185 +89,55 @@ export class FornecedoresComponent implements OnInit, OnDestroy, AfterViewInit {
     this.dataSource.sort = this.sort;
   }
 
-  private initForms(): void {
-    this.filterForm = this.formBuilder.group({
-      searchText: [''],
-      category: [''],
-      qualificationStatus: ['']
+  carregar(): void {
+    const f = this.filtros.getRawValue();
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.kpis(f).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (k) => this.kpis.set(k), error: () => this.kpis.set(null) });
+    this.api.listar(f).pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => { this.dataSource.data = l; this.total.set(l.length); },
+      error: (e: Error) => { this.dataSource.data = []; this.total.set(0); this.erro.set(e.message); },
     });
   }
 
-  private loadDropdownData(): void {
-    this.categories = this.service.getCategories();
-    this.statuses = this.service.getStatuses();
-    this.countries = this.service.getCountries();
-  }
+  limpar(): void { this.filtros.reset(); }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
-  }
+  novo(): void { this.editar(); }
 
-  loadSuppliers(): void {
-    this.isLoading = true;
-    this.service.getSuppliers()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (data) => {
-          this.suppliers = data;
-          this.dataSource.data = data;
-          this.isLoading = false;
-        },
-        error: () => {
-          this.snackBar.open('Erro ao carregar fornecedores', 'Fechar', { duration: 3000 });
-          this.isLoading = false;
-        }
+  private editar(f?: Fornecedor): void {
+    this.dialog.open(NovoFornecedorDialogComponent, { width: '760px', maxHeight: '90vh', data: { fornecedor: f } })
+      .afterClosed().subscribe((r) => {
+        if (r) { this.snack.open(f ? 'Fornecedor atualizado.' : 'Fornecedor cadastrado.', 'OK', { duration: 3000 }); this.carregar(); }
       });
   }
 
-  loadMetrics(): void {
-    this.service.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-  }
-
-  applyFilters(): void {
-    const filters = this.filterForm.value;
-    let filtered = [...this.suppliers];
-
-    if (filters.searchText) {
-      const search = filters.searchText.toLowerCase();
-      filtered = filtered.filter(s =>
-        s.companyName.toLowerCase().includes(search) ||
-        s.contactName.toLowerCase().includes(search) ||
-        s.country.toLowerCase().includes(search)
-      );
-    }
-    if (filters.category) {
-      filtered = filtered.filter(s => s.category === filters.category);
-    }
-    if (filters.qualificationStatus) {
-      filtered = filtered.filter(s => s.qualificationStatus === filters.qualificationStatus);
-    }
-
-    this.dataSource.data = filtered;
-  }
-
-  clearFilters(): void {
-    this.filterForm.reset({ searchText: '', category: '', qualificationStatus: '' });
-  }
-
-  selectSupplier(supplier: Supplier): void {
-    this.dialog.open(SupplierDetailDialogComponent, {
-      width: '880px',
-      maxWidth: '95vw',
-      maxHeight: '92vh',
-      panelClass: 'supplier-detail-panel',
-      data: { supplier }
-    });
-  }
-
-  openNewSupplierDialog(): void {
-    const dialogRef = this.dialog.open(NovoFornecedorDialogComponent, {
-      width: '700px',
-      maxHeight: '90vh',
-      panelClass: 'novo-usuario-panel'
-    });
-
-    dialogRef.afterClosed()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(result => {
-        if (result) {
-          this.service.createSupplier(result)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(newSupplier => {
-              this.suppliers.push(newSupplier);
-              this.dataSource.data = [...this.suppliers];
-              this.loadMetrics();
-              this.snackBar.open('Fornecedor criado com sucesso!', 'OK', { duration: 3000 });
-            });
-        }
+  detalhar(f: Fornecedor): void {
+    this.dialog.open(SupplierDetailDialogComponent, { width: '900px', maxHeight: '90vh', data: { id: f.id } })
+      .afterClosed().subscribe((r) => {
+        if (!r) return;
+        if (r.acao === 'editar') this.editar(r.detalhe?.fornecedor ?? f);
+        else if (r.acao === 'remover') this.remover(f);
+        else this.carregar();
       });
   }
 
-  exportPDF(): void {
-    const columns = [
-      { key: 'companyName', label: 'Empresa' },
-      { key: 'country', label: 'País' },
-      { key: 'category', label: 'Categoria' },
-      { key: 'riskScore', label: 'Score Risco' },
-      { key: 'qualificationStatus', label: 'Status' },
-      { key: 'activeContracts', label: 'Contratos' }
-    ];
-    this.exportService.exportToPDF('Gestão de Fornecedores', this.dataSource.data, columns, 'fornecedores');
+  private remover(f: Fornecedor): void {
+    if (!confirm(`Excluir o fornecedor "${f.razaoSocial}" e o histórico de avaliações?`)) return;
+    this.api.remover(f.id).subscribe({
+      next: () => { this.snack.open('Fornecedor excluído.', 'OK', { duration: 3000 }); this.carregar(); },
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  exportCSV(): void {
-    const columns = [
-      { key: 'companyName', label: 'Empresa' },
-      { key: 'taxId', label: 'CNPJ/Tax ID' },
-      { key: 'country', label: 'País' },
-      { key: 'category', label: 'Categoria' },
-      { key: 'contactName', label: 'Contato' },
-      { key: 'email', label: 'Email' },
-      { key: 'riskScore', label: 'Score Risco' },
-      { key: 'qualificationStatus', label: 'Status' },
-      { key: 'activeContracts', label: 'Contratos Ativos' }
-    ];
-    this.exportService.exportToCSV(this.dataSource.data, columns, 'fornecedores');
+  exportar(tipo: 'csv' | 'pdf'): void {
+    this.exportando.set(true);
+    this.api.relatorio(tipo, this.filtros.getRawValue()).pipe(finalize(() => this.exportando.set(false))).subscribe({
+      next: (b) => baixarBlob(b, `fornecedores.${tipo}`),
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  // ================================
-  // HELPERS
-  // ================================
-
-  getCategoryLabel(category: SupplierCategory): string {
-    const map: Record<SupplierCategory, string> = {
-      'RAW_MATERIAL': 'Matéria-Prima',
-      'PACKAGING': 'Embalagem',
-      'LOGISTICS': 'Logística',
-      'SERVICES': 'Serviços',
-      'EQUIPMENT': 'Equipamentos'
-    };
-    return map[category] || category;
-  }
-
-  getCategoryClass(category: SupplierCategory): string {
-    return `cat-${category.toLowerCase().replace('_', '-')}`;
-  }
-
-  getStatusLabel(status: QualificationStatus): string {
-    const map: Record<QualificationStatus, string> = {
-      'QUALIFIED': 'Qualificado',
-      'PENDING': 'Pendente',
-      'CONDITIONAL': 'Condicional',
-      'DISQUALIFIED': 'Desqualificado'
-    };
-    return map[status] || status;
-  }
-
-  getStatusClass(status: QualificationStatus): string {
-    const map: Record<QualificationStatus, string> = {
-      'QUALIFIED': 'status-qualified',
-      'PENDING': 'status-pending',
-      'CONDITIONAL': 'status-conditional',
-      'DISQUALIFIED': 'status-disqualified'
-    };
-    return map[status] || '';
-  }
-
-  getScoreColor(score: number): string {
-    if (score >= 70) return 'score-high';
-    if (score >= 40) return 'score-medium';
-    return 'score-low';
-  }
-
-  formatDate(date: Date): string {
-    return new Date(date).toLocaleDateString('pt-BR');
-  }
+  catClasse(c: CategoriaFornecedor): string { return CAT_CLASSE[c] ?? ''; }
+  stClasse(s: StatusFornecedor): string { return ST_CLASSE[s] ?? ''; }
+  scoreClasse(v: number): string { return v >= 60 ? 'score-high' : v >= 35 ? 'score-medium' : 'score-low'; }
 }

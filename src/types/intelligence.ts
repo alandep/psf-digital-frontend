@@ -14,6 +14,7 @@ export interface IntelligenceItem {
   sourceName: string;
   country?: string;
   sector?: string;
+  commodity?: string;
   impactLevel: ImpactLevel;
   aiGenerated: boolean;
   publishedAt: Date;

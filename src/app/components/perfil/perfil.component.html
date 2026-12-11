@@ -1,4 +1,6 @@
 <div class="perfil-container">
+  @if (carregando || salvando || enviandoFoto) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+
   <!-- Page Header -->
   <div class="page-header">
     <div class="header-content">
@@ -13,11 +15,9 @@
             <mat-icon>photo_camera</mat-icon>
           </button>
         </div>
-        <input #fileInput type="file" hidden
-               accept="image/png,image/jpeg,image/webp,image/gif"
-               (change)="onFileSelected($event)">
+        <input #fileInput type="file" hidden accept="image/png,image/jpeg,image/webp" (change)="onFileSelected($event)">
         <div class="avatar-upload-actions">
-          <button mat-button type="button" class="avatar-action-btn" (click)="fileInput.click()">
+          <button mat-button type="button" class="avatar-action-btn" (click)="fileInput.click()" [disabled]="enviandoFoto">
             <mat-icon>upload</mat-icon>
             Alterar foto
           </button>
@@ -35,6 +35,10 @@
   </div>
 
   <div class="profile-content">
+    @if (erro) {
+      <div class="perfil-erro"><mat-icon>error_outline</mat-icon> {{ erro }}
+        <button mat-button color="primary" (click)="carregar()">Tentar novamente</button></div>
+    }
     <form [formGroup]="profileForm">
       <!-- Personal Information Card -->
       <mat-card class="profile-card">
@@ -47,26 +51,26 @@
           <div class="form-grid">
             <mat-form-field appearance="outline">
               <mat-label>Nome</mat-label>
-              <input matInput formControlName="name" placeholder="Seu nome completo">
+              <input matInput formControlName="nome" placeholder="Seu nome completo" maxlength="160" required>
               <mat-icon matPrefix>badge</mat-icon>
+              <mat-error>{{ msg('nome', 'Informe seu nome completo') }}</mat-error>
             </mat-form-field>
-
             <mat-form-field appearance="outline">
               <mat-label>Email</mat-label>
               <input matInput formControlName="email">
               <mat-icon matPrefix>email</mat-icon>
+              <mat-hint>O e-mail de acesso é alterado pelo administrador</mat-hint>
             </mat-form-field>
-
             <mat-form-field appearance="outline">
               <mat-label>Cargo</mat-label>
-              <input matInput formControlName="role">
+              <input matInput formControlName="cargo" placeholder="Ex.: Gerente de Exportação" maxlength="120">
               <mat-icon matPrefix>work</mat-icon>
             </mat-form-field>
-
             <mat-form-field appearance="outline">
               <mat-label>Empresa</mat-label>
-              <input matInput formControlName="company">
+              <input matInput formControlName="empresa">
               <mat-icon matPrefix>business</mat-icon>
+              @if (perfil?.perfilAcesso) { <mat-hint>Perfil de acesso: {{ perfil?.perfilAcesso }}</mat-hint> }
             </mat-form-field>
           </div>
         </mat-card-content>
@@ -83,13 +87,13 @@
           <div class="form-grid">
             <mat-form-field appearance="outline">
               <mat-label>Telefone</mat-label>
-              <input matInput formControlName="phone" placeholder="+55 11 99999-0000">
+              <input matInput formControlName="telefone" appMask="telefone" placeholder="(00) 00000-0000">
               <mat-icon matPrefix>phone</mat-icon>
+              <mat-error>{{ msg('telefone', 'Telefone inválido') }}</mat-error>
             </mat-form-field>
-
             <mat-form-field appearance="outline">
               <mat-label>Departamento</mat-label>
-              <input matInput formControlName="department" placeholder="Seu departamento">
+              <input matInput formControlName="departamento" placeholder="Seu departamento" maxlength="120">
               <mat-icon matPrefix>apartment</mat-icon>
             </mat-form-field>
           </div>
@@ -110,37 +114,20 @@
                 <mat-icon>dark_mode</mat-icon>
                 <span>Modo Escuro</span>
               </div>
-              <mat-slide-toggle 
-                [checked]="darkMode" 
-                (change)="toggleDarkMode()"
-                color="primary">
-              </mat-slide-toggle>
+              <mat-slide-toggle [checked]="darkMode" (change)="toggleDarkMode()" color="primary"></mat-slide-toggle>
             </div>
-
             <mat-divider></mat-divider>
-
             <div class="preference-item">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Idioma</mat-label>
-                <mat-select [(value)]="selectedLanguage">
-                  <mat-option *ngFor="let lang of languages" [value]="lang.value">
-                    {{ lang.label }}
-                  </mat-option>
-                </mat-select>
-                <mat-icon matPrefix>language</mat-icon>
-              </mat-form-field>
+              <div class="preference-label">
+                <mat-icon>language</mat-icon>
+                <span>Idioma: Português (Brasil)</span>
+              </div>
             </div>
-
             <div class="preference-item">
-              <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Fuso Horário</mat-label>
-                <mat-select [(value)]="selectedTimezone">
-                  <mat-option *ngFor="let tz of timezones" [value]="tz.value">
-                    {{ tz.label }}
-                  </mat-option>
-                </mat-select>
-                <mat-icon matPrefix>schedule</mat-icon>
-              </mat-form-field>
+              <div class="preference-label">
+                <mat-icon>schedule</mat-icon>
+                <span>Fuso horário: {{ fusoNavegador }} (datas exibidas no fuso deste navegador)</span>
+              </div>
             </div>
           </div>
         </mat-card-content>
@@ -157,44 +144,38 @@
           <div class="security-grid">
             <div class="security-item">
               <div class="security-label">
-                <mat-icon [class.mfa-active]="userData.mfaEnabled">verified_user</mat-icon>
+                <mat-icon [class.mfa-active]="perfil?.mfaAtivo">verified_user</mat-icon>
                 <div class="security-text">
                   <span class="security-title">Autenticação Multi-Fator (MFA)</span>
-                  <span class="security-status" [class.active]="userData.mfaEnabled">
-                    {{ userData.mfaEnabled ? 'Ativado' : 'Desativado' }}
+                  <span class="security-status" [class.active]="perfil?.mfaAtivo">
+                    {{ perfil?.mfaAtivo ? 'Ativado' : 'Desativado — ative no próximo login' }}
                   </span>
                 </div>
               </div>
             </div>
-
             <mat-divider></mat-divider>
-
             <div class="security-item">
               <div class="security-label">
                 <mat-icon>login</mat-icon>
                 <div class="security-text">
                   <span class="security-title">Último Login</span>
-                  <span class="security-value">{{ userData.lastLogin }}</span>
+                  <span class="security-value">{{ (perfil?.ultimoLogin | date:'dd/MM/yyyy HH:mm') || '—' }}</span>
                 </div>
               </div>
             </div>
-
             <mat-divider></mat-divider>
-
             <div class="security-item">
               <div class="security-label">
                 <mat-icon>event</mat-icon>
                 <div class="security-text">
                   <span class="security-title">Conta Criada</span>
-                  <span class="security-value">{{ userData.accountCreated }}</span>
+                  <span class="security-value">{{ (perfil?.criadoEm | date:'dd/MM/yyyy') || '—' }}</span>
                 </div>
               </div>
             </div>
-
             <mat-divider></mat-divider>
-
             <div class="security-item">
-              <button mat-raised-button color="warn" (click)="changePassword()">
+              <button mat-raised-button color="warn" type="button" (click)="changePassword()">
                 <mat-icon>lock</mat-icon>
                 Alterar Senha
               </button>
@@ -204,9 +185,12 @@
       </mat-card>
     </form>
 
+    @if (erros.length) { <div class="perfil-erro"><mat-icon>error_outline</mat-icon> {{ erros.join(' • ') }}</div> }
+
     <!-- Save Button -->
     <div class="actions-footer">
-      <button mat-raised-button color="primary" class="save-btn" (click)="saveProfile()">
+      <button mat-raised-button color="primary" class="save-btn" (click)="saveProfile()"
+              [disabled]="salvando || carregando || profileForm.pristine || profileForm.invalid">
         <mat-icon>save</mat-icon>
         Salvar Alterações
       </button>

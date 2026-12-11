@@ -1,215 +1,126 @@
-import { Component, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
-
-// Angular Material
-import { MatCardModule } from '@angular/material/card';
+import { AfterViewInit, ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CurrencyPipe } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { debounceTime, finalize } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule, MatTableDataSource } from '@angular/material/table';
-import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
-import { MatSortModule, MatSort } from '@angular/material/sort';
+import { MatCardModule } from '@angular/material/card';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-// Services and Types
-import { RelatorioRentabilidadeMockService } from '../../../../services/relatorioRentabilidadeMockService';
-import { ExportService } from '../../../../services/exportService';
-import { RentabilidadeReport, RentabilidadeMetrics, MarginByProduct, MarginByClient } from '../../../../types/relatorio-rentabilidade';
+import {
+  FiltroRentabilidade, OperacaoRentabilidade, RelatoriosOperacionaisHttpService, ResumoRentabilidade,
+} from '../../../services/relatorios/relatorios-operacionais-http.service';
+import { RelatorioExportacoesHttpService } from '../../../services/relatorios/relatorio-exportacoes-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
 import { HasPermissionDirective } from '../../../directives/has-permission.directive';
+import { toIsoDate } from '../../../shared/date/date-utils';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
 
+/** Relatório de Rentabilidade integrado a /bff/relatorios/rentabilidade. Sem mock. */
 @Component({
   selector: 'app-relatorios-rentabilidade',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
-    MatSortModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatSnackBarModule,
-    MatProgressBarModule,
-    MatTooltipModule,
-    HasPermissionDirective
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [...PT_BR_DATE_PROVIDERS],
+  imports: [CurrencyPipe, ReactiveFormsModule, MatButtonModule, MatCardModule, MatDatepickerModule, MatFormFieldModule, MatIconModule,
+    MatInputModule, MatPaginatorModule, MatProgressBarModule, MatSnackBarModule, MatSortModule, MatTableModule, MatTooltipModule,
+    HasPermissionDirective, RefAutocompleteComponent],
   templateUrl: './relatorios-rentabilidade.component.html',
-  styleUrls: ['./relatorios-rentabilidade.component.scss']
+  styleUrls: ['./relatorios-rentabilidade.component.scss', '../relatorios.integracao.scss'],
 })
-export class RelatoriosRentabilidadeComponent implements OnInit, OnDestroy {
+export class RelatoriosRentabilidadeComponent implements OnInit, AfterViewInit {
+  private readonly api = inject(RelatoriosOperacionaisHttpService);
+  private readonly opcoesApi = inject(RelatorioExportacoesHttpService);
+  private readonly snack = inject(MatSnackBar);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private rentabilidadeService = inject(RelatorioRentabilidadeMockService);
-  private fb = inject(FormBuilder);
-  private snackBar = inject(MatSnackBar);
-  private exportService = inject(ExportService);
-  private destroy$ = new Subject<void>();
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild(MatSort) sort!: MatSort;
 
-  @ViewChild('rentabilidadePaginator') rentabilidadePaginator!: MatPaginator;
-  @ViewChild('rentabilidadeSort') rentabilidadeSort!: MatSort;
-
-  dataSource = new MatTableDataSource<RentabilidadeReport>([]);
-  metrics: RentabilidadeMetrics = {
-    totalRevenue: 0, totalCost: 0, avgMargin: 0, bestProduct: '',
-    bestClient: '', worstMarginOp: '', operationsAboveTarget: 0, operationsBelowTarget: 0
-  };
-  productMargins: MarginByProduct[] = [];
-  clientMargins: MarginByClient[] = [];
-  filterForm!: FormGroup;
-  isLoading = false;
-
-  displayedColumns: string[] = [
-    'operation', 'client', 'product', 'country', 'volume', 'revenue',
-    'totalCost', 'grossMargin', 'marginPercent', 'logisticsCost', 'financialCost', 'incoterm'
+  readonly dataSource = new MatTableDataSource<OperacaoRentabilidade>([]);
+  readonly resumo = signal<ResumoRentabilidade | null>(null);
+  readonly paises = signal<RefOption[]>([]);
+  readonly produtos = signal<RefOption[]>([]);
+  readonly clientes = signal<RefOption[]>([]);
+  readonly carregando = signal(false);
+  readonly exportando = signal(false);
+  readonly erro = signal<string | null>(null);
+  readonly total = signal(0);
+  readonly colunas = ['referencia', 'cliente', 'produto', 'pais', 'receita', 'custo', 'lucro', 'margemPct', 'acimaMeta'];
+  readonly blocos = [
+    { tipo: 'produto', titulo: 'Margem por Produto', sub: 'Margem percentual por produto exportado', icone: 'inventory_2' },
+    { tipo: 'cliente', titulo: 'Margem por Cliente', sub: 'Margem percentual por cliente', icone: 'groups' },
   ];
+  readonly filtros = new FormGroup({
+    q: new FormControl('', { nonNullable: true }),
+    dataInicio: new FormControl<Date | null>(null),
+    dataFim: new FormControl<Date | null>(null),
+    pais: new FormControl('', { nonNullable: true }),
+    produtoId: new FormControl('', { nonNullable: true }),
+    clienteId: new FormControl('', { nonNullable: true }),
+  });
 
   ngOnInit(): void {
-    this.initForm();
-    this.loadData();
-    this.setupFilterListeners();
+    this.opcoesApi.opcoes().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (o) => { this.paises.set(o.paises); this.produtos.set(o.produtos); this.clientes.set(o.clientes); }, error: () => undefined,
+    });
+    this.filtros.valueChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregar());
+    this.carregar();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+    this.dataSource.sort = this.sort;
   }
 
-  private initForm(): void {
-    this.filterForm = this.fb.group({
-      searchText: [''],
-      product: [''],
-      client: ['']
+  private filtro(): FiltroRentabilidade {
+    const v = this.filtros.getRawValue();
+    return { ...v, dataInicio: toIsoDate(v.dataInicio), dataFim: toIsoDate(v.dataFim) };
+  }
+
+  carregar(): void {
+    const f = this.filtro();
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.rentResumo(f).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (r) => this.resumo.set(r), error: () => this.resumo.set(null) });
+    this.api.rentOperacoes(f).pipe(finalize(() => this.carregando.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (l) => { this.dataSource.data = l; this.total.set(l.length); },
+      error: (e: Error) => { this.dataSource.data = []; this.total.set(0); this.erro.set(e.message); },
     });
   }
 
-  private setupFilterListeners(): void {
-    this.filterForm.valueChanges
-      .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(300),
-        distinctUntilChanged()
-      )
-      .subscribe(() => this.applyFilters());
+  limpar(): void { this.filtros.reset({ q: '', dataInicio: null, dataFim: null, pais: '', produtoId: '', clienteId: '' }); }
+
+  exportar(tipo: 'pdf' | 'xlsx'): void {
+    this.exportando.set(true);
+    this.api.arquivo('rentabilidade', tipo, { ...this.filtro() }).pipe(finalize(() => this.exportando.set(false))).subscribe({
+      next: (b) => baixarBlob(b, `relatorio-rentabilidade.${tipo}`),
+      error: (e: Error) => this.snack.open(e.message, 'Fechar', { duration: 5000 }),
+    });
   }
 
-  private loadData(): void {
-    this.isLoading = true;
+  abrir(o: OperacaoRentabilidade): void { this.router.navigate(['/home-logged/exportacao/detalhes', o.id]); }
 
-    this.rentabilidadeService.getMetrics()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => this.metrics = metrics);
-
-    this.rentabilidadeService.getMarginByProduct()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(products => this.productMargins = products);
-
-    this.rentabilidadeService.getMarginByClient()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(clients => this.clientMargins = clients);
-
-    this.rentabilidadeService.getReports()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(reports => {
-        this.dataSource.data = reports;
-        setTimeout(() => {
-          this.dataSource.paginator = this.rentabilidadePaginator;
-          this.dataSource.sort = this.rentabilidadeSort;
-        });
-        this.isLoading = false;
-      });
+  classe(m: number | null): string {
+    const meta = this.resumo()?.metaMargem ?? 15;
+    return m === null ? '' : m >= meta ? 'margin-good' : m >= meta / 2 ? 'margin-warning' : 'margin-danger';
   }
 
-  applyFilters(): void {
-    const { searchText, product, client } = this.filterForm.value;
-
-    this.dataSource.filterPredicate = (data: RentabilidadeReport, filter: string) => {
-      const filterObj = JSON.parse(filter);
-      let match = true;
-
-      if (filterObj.searchText) {
-        const search = filterObj.searchText.toLowerCase();
-        match = match && (
-          data.operation.toLowerCase().includes(search) ||
-          data.client.toLowerCase().includes(search) ||
-          data.product.toLowerCase().includes(search) ||
-          data.country.toLowerCase().includes(search)
-        );
-      }
-      if (filterObj.product) {
-        match = match && data.product === filterObj.product;
-      }
-      if (filterObj.client) {
-        match = match && data.client === filterObj.client;
-      }
-
-      return match;
-    };
-
-    this.dataSource.filter = JSON.stringify({ searchText, product, client });
-  }
-
-  clearFilters(): void {
-    this.filterForm.reset({ searchText: '', product: '', client: '' });
-  }
-
-  exportPDF(): void {
-    const columns = [
-      { key: 'operation', label: 'Operação' },
-      { key: 'client', label: 'Cliente' },
-      { key: 'product', label: 'Produto' },
-      { key: 'country', label: 'País' },
-      { key: 'volume', label: 'Volume' },
-      { key: 'revenue', label: 'Receita' },
-      { key: 'totalCost', label: 'Custo Total' },
-      { key: 'grossMargin', label: 'Margem Bruta' },
-      { key: 'marginPercent', label: 'Margem (%)' },
-      { key: 'logisticsCost', label: 'Custo Logístico' },
-      { key: 'financialCost', label: 'Custo Financeiro' },
-      { key: 'incoterm', label: 'Incoterm' }
-    ];
-    this.exportService.exportToPDF('Relatório de Rentabilidade', this.dataSource.filteredData, columns, 'relatorio-rentabilidade');
-    this.snackBar.open('Relatório PDF gerado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  exportExcel(): void {
-    const columns = [
-      { key: 'operation', label: 'Operação' },
-      { key: 'client', label: 'Cliente' },
-      { key: 'product', label: 'Produto' },
-      { key: 'country', label: 'País' },
-      { key: 'volume', label: 'Volume' },
-      { key: 'revenue', label: 'Receita' },
-      { key: 'totalCost', label: 'Custo Total' },
-      { key: 'grossMargin', label: 'Margem Bruta' },
-      { key: 'marginPercent', label: 'Margem (%)' },
-      { key: 'logisticsCost', label: 'Custo Logístico' },
-      { key: 'financialCost', label: 'Custo Financeiro' },
-      { key: 'incoterm', label: 'Incoterm' }
-    ];
-    this.exportService.exportToCSV(this.dataSource.filteredData, columns, 'relatorio-rentabilidade');
-    this.snackBar.open('Arquivo CSV exportado com sucesso!', 'OK', { duration: 3000 });
-  }
-
-  getMaxProductMargin(): number {
-    return Math.max(...this.productMargins.map(p => p.marginPercent));
-  }
-
-  getMaxClientMargin(): number {
-    return Math.max(...this.clientMargins.map(c => c.marginPercent));
-  }
-
-  getMarginColorClass(marginPercent: number): string {
-    if (marginPercent >= 25) return 'margin-good';
-    if (marginPercent >= 15) return 'margin-warning';
-    return 'margin-danger';
+  largura(m: number | null): number {
+    const max = Math.max(1, ...[...(this.resumo()?.porProduto ?? []), ...(this.resumo()?.porCliente ?? [])].map((g) => Math.abs(g.margemPct ?? 0)));
+    return m === null ? 0 : Math.max(1, (Math.abs(m) / max) * 100);
   }
 }

@@ -1,94 +1,98 @@
-<div class="nova-tela-container">
-  <!-- Header -->
-  <div class="page-header">
-    <h1>
-      <mat-icon>add_box</mat-icon>
-      Nova Tela
-    </h1>
-    <div class="header-actions">
-      <button *appHasPermission="'construtor/nova-tela:create'" mat-raised-button color="primary" (click)="saveScreen()" [disabled]="!screenForm.valid || addedWidgets.length === 0">
-        <mat-icon>save</mat-icon>
-        Salvar Tela
-      </button>
+<div class="nova-tela">
+  @if (salvando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  <div class="hero">
+    <div>
+      <h1><mat-icon>auto_awesome_mosaic</mat-icon> Construtor de Telas</h1>
+      <p>Descreva a tela que você precisa e a IA monta o formulário com máscaras, calendários e combos do EIP</p>
+    </div>
+    <div class="hero-acoes">
+      <button mat-stroked-button class="claro" [disabled]="salvando()" (click)="salvar('RASCUNHO')"><mat-icon>save</mat-icon> Salvar rascunho</button>
+      <button mat-raised-button *appHasPermission="'construtor/nova-tela:create'" [disabled]="salvando()" (click)="salvar('PUBLICADA')"><mat-icon>publish</mat-icon> Publicar</button>
     </div>
   </div>
+  @if (erro(); as e) { <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span></div> }
 
-  <div class="builder-layout">
-    <!-- Form Section -->
-    <mat-card class="config-card">
-      <mat-card-content>
-        <h3>Configuração da Tela</h3>
-        <form [formGroup]="screenForm">
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Nome da Tela</mat-label>
-            <input matInput formControlName="name" placeholder="Ex: Dashboard de Vendas">
-          </mat-form-field>
+  <div class="layout">
+    <aside class="painel">
+      <section class="bloco ia">
+        <h3><mat-icon>auto_awesome</mat-icon> Console de IA</h3>
+        <textarea class="prompt" rows="4" [ngModel]="prompt()" (ngModelChange)="prompt.set($event)"
+          placeholder="Ex.: tela para registrar amostras enviadas a clientes, com cliente, produto, data de envio, transportadora, rastreio e status"></textarea>
+        <button mat-flat-button color="primary" [disabled]="gerando() || prompt().trim().length < 5" (click)="gerar()"><mat-icon>bolt</mat-icon> {{ gerando() ? 'Gerando…' : 'Gerar com IA' }}</button>
+        @if (gerando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+        @for (a of avisos(); track a) { <p class="nota"><mat-icon>info</mat-icon>{{ a }}</p> }
+        <span class="lbl">Exemplos didáticos</span>
+        @for (e of exemplos(); track e.id) {
+          <button mat-stroked-button class="exemplo" [matTooltip]="e.descricao" (click)="usarExemplo(e)"><mat-icon>{{ e.icone }}</mat-icon> {{ e.nome }}</button>
+        }
+      </section>
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Descrição</mat-label>
-            <textarea matInput formControlName="description" rows="2" placeholder="Descrição opcional..."></textarea>
-          </mat-form-field>
+      <section class="bloco">
+        <h3><mat-icon>settings</mat-icon> Tela</h3>
+        <mat-form-field appearance="outline" class="full"><mat-label>Nome da tela</mat-label>
+          <input matInput [ngModel]="nome()" (ngModelChange)="nome.set($event)" maxlength="80" required></mat-form-field>
+        <mat-form-field appearance="outline" class="full"><mat-label>Descrição</mat-label>
+          <textarea matInput rows="2" [ngModel]="descricao()" (ngModelChange)="descricao.set($event)" maxlength="300"></textarea></mat-form-field>
+        <mat-form-field appearance="outline" class="full"><mat-label>Ícone (Material)</mat-label>
+          <input matInput [ngModel]="icone()" (ngModelChange)="icone.set($event)" maxlength="40"><mat-icon matIconSuffix>{{ icone() }}</mat-icon></mat-form-field>
+      </section>
+    </aside>
 
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Layout</mat-label>
-            <mat-select formControlName="layout">
-              <mat-option *ngFor="let l of layouts" [value]="l.value">{{ l.label }}</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </form>
-      </mat-card-content>
-    </mat-card>
-
-    <!-- Widget Catalog -->
-    <mat-card class="catalog-card">
-      <mat-card-content>
-        <h3>Catálogo de Widgets</h3>
-        <p class="catalog-hint">Clique para adicionar widgets à tela</p>
-        <div class="widgets-catalog">
-          <div *ngFor="let widget of widgetCatalog"
-               class="widget-item"
-               (click)="addWidget(widget)"
-               matTooltip="{{ widget.description }}">
-            <mat-icon>{{ widget.icon }}</mat-icon>
-            <span>{{ widget.name }}</span>
-          </div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <!-- Preview / Added Widgets -->
-    <mat-card class="preview-card">
-      <mat-card-content>
-        <h3>Widgets Adicionados ({{ addedWidgets.length }})</h3>
-        <div class="added-widgets" *ngIf="addedWidgets.length > 0; else emptyState">
-          <div *ngFor="let widget of addedWidgets; let i = index" class="added-widget-item">
-            <div class="widget-info">
-              <mat-icon>{{ getWidgetIcon(widget.type) }}</mat-icon>
-              <div>
-                <strong>{{ widget.title }}</strong>
-                <span class="widget-type-label">{{ widget.type }}</span>
-              </div>
+    <main class="area">
+      <mat-tab-group animationDuration="0ms">
+        <mat-tab label="Campos ({{ campos().length }})">
+          <div class="tab">
+            <p class="muted">Arraste para ordenar. Marque <mat-icon inline>view_column</mat-icon> nos campos que aparecem na listagem (até 8).</p>
+            <div cdkDropList (cdkDropListDropped)="soltar($event)" class="lista-campos">
+              @for (c of campos(); track c.chave; let i = $index) {
+                <div class="campo" cdkDrag>
+                  <div class="campo-head">
+                    <mat-icon cdkDragHandle class="handle">drag_indicator</mat-icon>
+                    <b>{{ c.rotulo }}</b>@if (c.obrigatorio) { <span class="req">*</span> }
+                    <span class="pill">{{ tipoLabel(c.tipo) }}@if (c.fonte) { · {{ fonteLabel(c.fonte) }} }</span>
+                    <span class="flex"></span>
+                    <button mat-icon-button [class.on]="colunas().includes(c.chave)" matTooltip="Exibir na listagem" (click)="alternarColuna(c.chave)"><mat-icon>view_column</mat-icon></button>
+                    <button mat-icon-button matTooltip="Configurar" (click)="editando.set(editando() === i ? null : i)"><mat-icon>tune</mat-icon></button>
+                    <button mat-icon-button matTooltip="Remover" (click)="remover(i)"><mat-icon>delete</mat-icon></button>
+                  </div>
+                  @if (editando() === i) {
+                    <div class="campo-cfg">
+                      <mat-form-field appearance="outline"><mat-label>Rótulo</mat-label>
+                        <input matInput [ngModel]="c.rotulo" (ngModelChange)="atualizar(i, { rotulo: $event })" maxlength="60"></mat-form-field>
+                      <mat-form-field appearance="outline"><mat-label>Tipo</mat-label>
+                        <mat-select [ngModel]="c.tipo" (ngModelChange)="atualizar(i, { tipo: $event })">
+                          @for (t of tipos; track t.value) { <mat-option [value]="t.value">{{ t.label }}</mat-option> }</mat-select></mat-form-field>
+                      @if (c.tipo === 'REFERENCIA') {
+                        <mat-form-field appearance="outline"><mat-label>Cadastro do EIP</mat-label>
+                          <mat-select [ngModel]="c.fonte" (ngModelChange)="atualizar(i, { fonte: $event })">
+                            @for (f of fontes; track f.value) { <mat-option [value]="f.value">{{ f.label }}</mat-option> }</mat-select></mat-form-field>
+                      }
+                      @if (c.tipo === 'SELECAO') {
+                        <mat-form-field appearance="outline" class="span-2"><mat-label>Opções (uma por linha)</mat-label>
+                          <textarea matInput rows="4" [ngModel]="opcoesTexto(c)" (ngModelChange)="definirOpcoes(i, $event)"></textarea></mat-form-field>
+                      }
+                      <mat-form-field appearance="outline"><mat-label>Seção</mat-label>
+                        <input matInput [ngModel]="c.secao ?? ''" (ngModelChange)="atualizar(i, { secao: $event || null })" maxlength="40"></mat-form-field>
+                      <mat-form-field appearance="outline"><mat-label>Ajuda</mat-label>
+                        <input matInput [ngModel]="c.ajuda ?? ''" (ngModelChange)="atualizar(i, { ajuda: $event || null })" maxlength="160"></mat-form-field>
+                      <mat-checkbox [ngModel]="c.obrigatorio" (ngModelChange)="atualizar(i, { obrigatorio: $event })">Obrigatório</mat-checkbox>
+                      <mat-checkbox [ngModel]="c.largura === 2" (ngModelChange)="atualizar(i, { largura: $event ? 2 : 1 })">Largura total</mat-checkbox>
+                    </div>
+                  }
+                </div>
+              } @empty { <p class="muted">Gere com IA, escolha um exemplo ou adicione campos.</p> }
             </div>
-            <div class="widget-actions">
-              <button mat-icon-button (click)="moveWidget(i, 'up')" [disabled]="i === 0" matTooltip="Mover para cima">
-                <mat-icon>arrow_upward</mat-icon>
-              </button>
-              <button mat-icon-button (click)="moveWidget(i, 'down')" [disabled]="i === addedWidgets.length - 1" matTooltip="Mover para baixo">
-                <mat-icon>arrow_downward</mat-icon>
-              </button>
-              <button mat-icon-button color="warn" (click)="removeWidget(i)" matTooltip="Remover">
-                <mat-icon>delete</mat-icon>
-              </button>
-            </div>
+            <button mat-stroked-button color="primary" (click)="adicionarCampo()"><mat-icon>add</mat-icon> Adicionar campo</button>
           </div>
-        </div>
-        <ng-template #emptyState>
-          <div class="empty-state">
-            <mat-icon>widgets</mat-icon>
-            <p>Nenhum widget adicionado ainda.<br>Selecione widgets do catálogo.</p>
+        </mat-tab>
+        <mat-tab label="Pré-visualização">
+          <div class="tab preview">
+            <h2><mat-icon>{{ icone() }}</mat-icon> {{ nome() || 'Nova tela' }}</h2>
+            @if (descricao()) { <p class="muted">{{ descricao() }}</p> }
+            <app-formulario-dinamico [definicao]="definicao()"></app-formulario-dinamico>
           </div>
-        </ng-template>
-      </mat-card-content>
-    </mat-card>
+        </mat-tab>
+      </mat-tab-group>
+    </main>
   </div>
 </div>

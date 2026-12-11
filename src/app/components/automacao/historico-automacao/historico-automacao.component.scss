@@ -370,3 +370,12 @@ $danger: #f44336;
     min-width: 100%;
   }
 }
+
+// ===== Integração real (/bff/automacao/execucoes) =====
+.status-badge.status-sem_alvos { background: #eceff1; color: #546e7a; }
+.page-header .header-actions { display: flex; gap: 8px; }
+.nowrap { white-space: nowrap; }
+.estado {
+  display: flex; align-items: center; gap: 12px; padding: 32px 16px; color: #666; justify-content: center; flex-wrap: wrap;
+  &.estado-erro { color: $danger; }
+}

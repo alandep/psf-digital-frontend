@@ -1,9 +1,18 @@
-// === STATUS TYPES ===
-export type LoteStatus = 'DISPONÍVEL' | 'BLOQUEADO' | 'QUARENTENA' | 'EM_TRÂNSITO' | 'RESERVADO' | 'ESGOTADO';
+// === STATUS TYPES (valores do backend, sem acento; rótulos em LOTE_STATUS_LABELS) ===
+export type LoteStatus = 'DISPONIVEL' | 'BLOQUEADO' | 'QUARENTENA' | 'EM_TRANSITO' | 'RESERVADO' | 'ESGOTADO';
+
+export const LOTE_STATUS_LABELS: Record<LoteStatus, string> = {
+  DISPONIVEL: 'Disponível',
+  BLOQUEADO: 'Bloqueado',
+  QUARENTENA: 'Quarentena',
+  EM_TRANSITO: 'Em trânsito',
+  RESERVADO: 'Reservado',
+  ESGOTADO: 'Esgotado'
+};
 
 export type MovementType = 'ENTRY' | 'BLOCK' | 'UNBLOCK' | 'RESERVE' | 'EXPORT' | 'TRANSFER' | 'STATUS_CHANGE';
 
-// === MAIN LOT INTERFACE ===
+// === MAIN LOT INTERFACE (GET /bff/lotes) ===
 export interface Lote {
   id: string;
   loteNumber: string;
@@ -17,16 +26,25 @@ export interface Lote {
   reservedQuantity: number;
   exportedQuantity: number;
   availableQuantity: number;
-  expiryDate: Date;
-  physicalLocation: PhysicalLocation;
+  unit: string;
+  expiryDate: string | null;
+  physicalLocation: PhysicalLocation | null;
   aiScore: number;
-  createdAt: Date;
-  updatedAt: Date;
-  destinationCountry: string;
+  createdAt: string;
+  updatedAt: string;
+  destinationCountry: string | null;
+  farmName: string | null;
+  farmPlot: string | null;
+  producerName: string | null;
+  productionDate: string | null;
+  clientName: string | null;
+  exportId: string | null;
+  exportReference: string | null;
+  version: number;
 }
 
 export interface PhysicalLocation {
-  warehouseId: string;
+  warehouseId: string | null;
   section: string;
   row: string;
   position: string;
@@ -35,18 +53,33 @@ export interface PhysicalLocation {
 export interface QualityInspection {
   id: string;
   loteId: string;
-  humidity: number;
-  impurity: number;
-  protein: number;
-  pH: number;
-  weight: number;
-  temperature: number;
-  color: string;
-  odor: string;
+  humidity: number | null;
+  impurity: number | null;
+  protein: number | null;
+  pH: number | null;
+  weight: number | null;
+  temperature: number | null;
+  color: string | null;
+  odor: string | null;
   pestPresence: boolean;
-  labResults: string;
-  inspectedBy: string;
-  inspectedAt: Date;
+  labResults: string | null;
+  inspectedBy: string | null;
+  inspectedAt: string;
+}
+
+export interface QualityInspectionInput {
+  humidity: number | null;
+  impurity: number | null;
+  protein: number | null;
+  pH: number | null;
+  weight: number | null;
+  temperature: number | null;
+  color: string | null;
+  odor: string | null;
+  pestPresence: boolean;
+  labResults: string | null;
+  inspectedBy: string | null;
+  inspectedAt: string | null;
 }
 
 export interface StockMovement {
@@ -56,10 +89,10 @@ export interface StockMovement {
   fromStatus: LoteStatus | null;
   toStatus: LoteStatus;
   quantity: number;
-  userId: string;
-  userName: string;
-  timestamp: Date;
-  notes: string;
+  userId: string | null;
+  userName: string | null;
+  timestamp: string;
+  notes: string | null;
 }
 
 export interface AILotScore {
@@ -68,7 +101,7 @@ export interface AILotScore {
   exportSuggestions: ExportSuggestion[];
   anomalyAlerts: AnomalyAlert[];
   expiryPrediction: ExpiryPrediction | null;
-  calculatedAt: Date;
+  calculatedAt: string;
 }
 
 export interface ExportSuggestion {
@@ -80,7 +113,7 @@ export interface ExportSuggestion {
 export interface AnomalyAlert {
   severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
   description: string;
-  detectedAt: Date;
+  detectedAt: string;
 }
 
 export interface ExpiryPrediction {
@@ -108,24 +141,34 @@ export interface KPIMetrics {
   avgAIScore: number;
 }
 
-export interface LoteCreatePayload {
+/** Corpo de POST/PUT /bff/lotes (LotesService.Entrada). */
+export interface LoteEntrada {
   productId: string;
-  productName: string;
   harvest: string;
   warehouseId: string;
-  warehouseName: string;
   quantity: number;
-  expiryDate: Date;
-  physicalLocation: PhysicalLocation;
-  destinationCountry: string;
+  unit: string;
+  expiryDate: string | null;
+  physicalLocation: PhysicalLocation | null;
+  destinationCountry: string | null;
+  farmName: string | null;
+  farmPlot: string | null;
+  producerName: string | null;
+  productionDate: string | null;
 }
 
-export interface LoteUpdatePayload {
-  productName?: string;
-  harvest?: string;
-  warehouseId?: string;
-  warehouseName?: string;
-  expiryDate?: Date;
-  physicalLocation?: PhysicalLocation;
-  destinationCountry?: string;
+export interface Armazem {
+  id: string;
+  nome: string;
+  cidade: string | null;
+  uf: string | null;
+  capacidadeT: number | null;
+  ativo: boolean;
+}
+
+/** GET /bff/lotes/referencias */
+export interface LotesReferencias {
+  produtos: { id: string; nome: string }[];
+  armazens: Armazem[];
+  safras: string[];
 }

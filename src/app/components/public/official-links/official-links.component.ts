@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { PublicHeaderComponent } from '../public-header/public-header.component';
 import { PublicFooterComponent } from '../public-footer/public-footer.component';
@@ -14,7 +15,7 @@ interface OfficialLink {
   selector: 'app-official-links',
   standalone: true,
   imports: [
-    CommonModule, MatIconModule,
+    CommonModule, RouterModule, MatIconModule,
     PublicHeaderComponent, PublicFooterComponent,
   ],
   templateUrl: './official-links.component.html',
@@ -36,4 +37,9 @@ export class OfficialLinksComponent {
   ];
 
   trackByUrl(_: number, item: OfficialLink): string { return item.url; }
+
+  /** Domínio exibido no card (a URL completa fica no link). */
+  dominio(url: string): string {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+  }
 }

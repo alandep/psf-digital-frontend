@@ -15,7 +15,7 @@ public final class AccessProfile {
     private final UUID organizationId;
     private String name;
     private String description;
-    private final String color;
+    private String color;
     private final boolean isSystem;
     private String permissions;
     private final long version;
@@ -52,6 +52,10 @@ public final class AccessProfile {
     }
 
     /** Replaces the permissions JSON payload. */
+    public void recolorir(String color) {
+        this.color = color;
+    }
+
     public void alterarPermissoes(String permissions) {
         this.permissions = permissions;
     }

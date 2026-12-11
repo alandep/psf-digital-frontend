@@ -22,7 +22,10 @@ class ArchitectureTests {
     private static final List<String> GUARDED_MODULES = List.of("customs", "reference", "integration", "compliance");
 
     private static final List<String> COMPLIANCE_GUARDED_MODULES =
-            List.of("customs", "export", "reference", "integration", "document");
+            List.of("customs", "export", "reference", "integration", "document", "finance");
+
+    private static final List<String> BI_GUARDED_MODULES =
+            List.of("export", "logistics", "finance", "integration", "compliance");
 
     /**
      * Domain purity: module domain code must not know about the Spring framework.
@@ -88,15 +91,15 @@ class ArchitectureTests {
             .because("logistics must depend on other modules only through their api named interfaces");
 
     /**
-     * Module boundary: {@code compliance} may reach customs, export, reference, integration and
-     * document only through their published {@code api} ports (named interfaces), never through
+     * Module boundary: {@code compliance} may reach customs, export, reference, integration,
+     * document and finance only through their published {@code api} ports (named interfaces), never through
      * internal classes (Requirement 28.8).
      */
     @ArchTest
     static final ArchRule complianceUsesOtherModulesOnlyThroughApiPorts = noClasses()
             .that().resideInAPackage("com.eip.modules.compliance..")
             .should().dependOnClassesThat(DescribedPredicate.describe(
-                    "reside in an internal (non-api) package of customs, export, reference, integration or document",
+                    "reside in an internal (non-api) package of customs, export, reference, integration, document or finance",
                     (JavaClass target) -> {
                         String pkg = target.getPackageName();
                         boolean guarded = false;
@@ -110,4 +113,28 @@ class ArchitectureTests {
                         return guarded && !pkg.matches("com\\.eip\\.modules\\.[a-z]+\\.api(\\..*)?");
                     }))
             .because("compliance must depend on other modules only through their api named interfaces");
+
+    /**
+     * Module boundary: {@code bi} may reach export, logistics, finance, integration and
+     * compliance only through their published {@code api} ports (named interfaces), never
+     * through internal classes (Requirement 27.6, 27.7).
+     */
+    @ArchTest
+    static final ArchRule biUsesOtherModulesOnlyThroughApiPorts = noClasses()
+            .that().resideInAPackage("com.eip.modules.bi..")
+            .should().dependOnClassesThat(DescribedPredicate.describe(
+                    "reside in an internal (non-api) package of export, logistics, finance, integration or compliance",
+                    (JavaClass target) -> {
+                        String pkg = target.getPackageName();
+                        boolean guarded = false;
+                        for (String module : BI_GUARDED_MODULES) {
+                            String base = "com.eip.modules." + module;
+                            if (pkg.equals(base) || pkg.startsWith(base + ".")) {
+                                guarded = true;
+                                break;
+                            }
+                        }
+                        return guarded && !pkg.matches("com\\.eip\\.modules\\.[a-z]+\\.api(\\..*)?");
+                    }))
+            .because("bi must depend on other modules only through their api named interfaces");
 }

@@ -9,7 +9,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
-import { TrialDashboardMockService } from '../../../../services/trialDashboardMockService';
+import { forkJoin } from 'rxjs';
+import { ONBOARDING_SERVICE } from '../../../services/onboarding/onboarding-service.token';
 import {
   TrialDashboard,
   TrialSetupStep,
@@ -27,48 +28,46 @@ import {
   styleUrls: ['./trial-inicio.component.scss'],
 })
 export class TrialInicioComponent implements OnInit {
-  private trialService = inject(TrialDashboardMockService);
+  private onboarding = inject(ONBOARDING_SERVICE);
   private snackBar = inject(MatSnackBar);
-
   dashboard: TrialDashboard | null = null;
-  shortcuts: DiscoveryShortcut[] = [];
+  /** Atalhos para as áreas principais do EIP (rotas reais do menu). */
+  readonly shortcuts: DiscoveryShortcut[] = [
+    { icon: 'auto_awesome', label: 'AI Hub', route: 'ai-hub' },
+    { icon: 'flight_takeoff', label: 'Exportações', route: 'exportacoes/gerenciar' },
+    { icon: 'description', label: 'DU-E', route: 'documentos/due' },
+    { icon: 'verified_user', label: 'Licenças', route: 'compliance/licencas' },
+    { icon: 'local_shipping', label: 'Logística', route: 'logistica/embarque' },
+  ];
   isLoading = false;
-
   ngOnInit(): void {
-    this.shortcuts = this.trialService.getDiscoveryShortcuts();
     this.load();
   }
-
+  /** Avaliação e checklist reais do Tenant (GET /bff/onboarding/trial e /status). */
   load(): void {
     this.isLoading = true;
-    this.trialService.getDashboard().subscribe((d) => {
-      this.dashboard = d;
-      this.isLoading = false;
+    forkJoin({ trial: this.onboarding.getTrialState(), progresso: this.onboarding.getOnboardingProgress() }).subscribe({
+      next: ({ trial, progresso }) => {
+        const steps = (progresso.steps ?? []).map((s) => ({ key: s.key, label: s.label, done: s.done }));
+        this.dashboard = {
+          planName: trial.planName,
+          daysRemaining: trial.daysRemaining,
+          setupPercent: progresso.percent,
+          steps,
+          hasData: steps.some((s) => s.done && /export/i.test(s.key)),
+          sampleDataLoaded: false,
+        };
+        this.isLoading = false;
+      },
+      error: (e: { message?: string }) => {
+        this.isLoading = false;
+        this.snackBar.open(e?.message || 'Não foi possível carregar sua avaliação.', 'Fechar', { duration: 5000 });
+      },
     });
   }
-
-  loadSampleData(): void {
-    this.isLoading = true;
-    this.trialService.loadSampleData().subscribe((d) => {
-      this.dashboard = d;
-      this.isLoading = false;
-      this.snackBar.open('Dados de exemplo carregados (mock)', 'Fechar', { duration: 3000 });
-    });
-  }
-
-  removeSampleData(): void {
-    this.isLoading = true;
-    this.trialService.removeSampleData().subscribe((d) => {
-      this.dashboard = d;
-      this.isLoading = false;
-      this.snackBar.open('Dados de exemplo removidos (mock)', 'Fechar', { duration: 3000 });
-    });
-  }
-
   trackByStepKey(_index: number, step: TrialSetupStep): string {
     return step.key;
   }
-
   trackByShortcutLabel(_index: number, shortcut: DiscoveryShortcut): string {
     return shortcut.label;
   }

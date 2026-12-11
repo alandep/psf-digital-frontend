@@ -1,7 +1,8 @@
-import { AfterViewInit, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,168 +16,154 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import {
+  CANAIS_LEAD, LeadStatus, LeadsKpis, STATUS_LEAD, SaasLead, SaasLeadsHttpService, rotuloCanal, rotuloOrigem
+} from '../../../services/super-admin/saas-leads-http.service';
+import { baixarBlob } from '../../../services/compliance/due-diligence-http.service';
+import { LeadDialogComponent } from './lead-dialog.component';
+import { MotivoPerdaDialogComponent } from './motivo-perda-dialog.component';
+import { AuthProfileService } from '../../../../services/authProfileService';
 
-import { LeadsMockService } from '../../../../services/leadsMockService';
-import { Lead, LeadSource, LeadStatus } from '../../../../types/lead';
-
-interface ChipView { label: string; color: string; bg: string; }
-
-interface LeadKpis {
-  total: number;
-  novos: number;
-  trial: number;
-  clientes: number;
-  perdidos: number;
-}
-
-const SOURCE_LABELS: Record<LeadSource, string> = {
-  HOME: 'Home', DEMO: 'Demonstração', PRICING: 'Preços',
-  INTELLIGENCE: 'Intelligence', EVENT: 'Evento', REFERRAL: 'Indicação',
-};
-
-const STATUS_LABELS: Record<LeadStatus, string> = {
-  NEW: 'Novo', CONTACTED: 'Contatado', QUALIFIED: 'Qualificado',
-  TRIAL: 'Em trial', CUSTOMER: 'Cliente', LOST: 'Perdido',
-};
-
+/** Leads (CRM do SaaS) sobre /bff/super-admin/leads: demonstrações do site, cadastros e inclusão manual. Sem mock. */
 @Component({
   selector: 'app-leads',
   standalone: true,
-  imports: [
-    CommonModule, FormsModule, MatCardModule, MatButtonModule, MatIconModule,
-    MatTableModule, MatPaginatorModule, MatSortModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatMenuModule, MatTooltipModule,
-    MatSnackBarModule, MatProgressBarModule,
-  ],
+  imports: [CommonModule, FormsModule, MatCardModule, MatButtonModule, MatIconModule, MatTableModule, MatPaginatorModule, MatSortModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatMenuModule, MatTooltipModule, MatSnackBarModule, MatProgressBarModule,
+    MatDialogModule],
   templateUrl: './leads.component.html',
   styleUrls: ['./leads.component.scss'],
 })
 export class LeadsComponent implements OnInit, AfterViewInit {
-  private leadsService = inject(LeadsMockService);
+  private http = inject(SaasLeadsHttpService);
+  private auth = inject(AuthProfileService);
   private snackBar = inject(MatSnackBar);
-
+  private dialog = inject(MatDialog);
+  private destroyRef = inject(DestroyRef);
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
   isLoading = false;
-  kpis: LeadKpis | null = null;
-
-  displayedColumns = [
-    'name', 'companyName', 'email', 'phone', 'source', 'origin', 'status', 'createdAt',
-  ];
-  dataSource = new MatTableDataSource<Lead>([]);
-
+  erro: string | null = null;
+  kpis: { total: number; novos: number; trial: number; clientes: number; perdidos: number } | null = null;
+  displayedColumns = ['name', 'companyName', 'email', 'phone', 'source', 'origin', 'status', 'createdAt', 'actions'];
+  dataSource = new MatTableDataSource<SaasLead>([]);
   searchTerm = '';
-  statusFilter: LeadStatus | 'ALL' = 'ALL';
-  sourceFilter: LeadSource | 'ALL' = 'ALL';
+  statusFilter = 'ALL';
+  canalFilter = 'ALL';
+  sourceFilter = 'ALL';
+  origens: string[] = [];
+  readonly statusOptions = STATUS_LEAD;
+  readonly canais = CANAIS_LEAD;
+  readonly rotuloOrigem = rotuloOrigem;
+  readonly rotuloCanal = rotuloCanal;
+  readonly buscar$ = new Subject<string>();
 
-  statusOptions: { value: LeadStatus | 'ALL'; label: string }[] = [
-    { value: 'ALL', label: 'Todos os status' },
-    { value: 'NEW', label: 'Novo' },
-    { value: 'CONTACTED', label: 'Contatado' },
-    { value: 'QUALIFIED', label: 'Qualificado' },
-    { value: 'TRIAL', label: 'Em trial' },
-    { value: 'CUSTOMER', label: 'Cliente' },
-    { value: 'LOST', label: 'Perdido' },
-  ];
-
-  sourceOptions: { value: LeadSource | 'ALL'; label: string }[] = [
-    { value: 'ALL', label: 'Todas as origens' },
-    { value: 'HOME', label: 'Home' },
-    { value: 'DEMO', label: 'Demonstração' },
-    { value: 'PRICING', label: 'Preços' },
-    { value: 'INTELLIGENCE', label: 'Intelligence' },
-    { value: 'EVENT', label: 'Evento' },
-    { value: 'REFERRAL', label: 'Indicação' },
-  ];
-
-  statusChangeOptions: LeadStatus[] = ['NEW', 'CONTACTED', 'QUALIFIED', 'TRIAL', 'CUSTOMER', 'LOST'];
+  get podeCriar(): boolean { return this.auth.can('super-admin/leads', 'create'); }
+  get podeEditar(): boolean { return this.auth.can('super-admin/leads', 'edit'); }
 
   ngOnInit(): void {
+    this.buscar$.pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.carregarLista());
     this.load();
   }
 
   ngAfterViewInit(): void {
     this.dataSource.paginator = this.paginator;
     this.dataSource.sort = this.sort;
-    this.dataSource.filterPredicate = (l: Lead, filter: string) => {
-      const f = JSON.parse(filter) as { term: string; status: string; source: string };
-      const term = f.term.trim().toLowerCase();
-      const matchTerm =
-        !term ||
-        l.name.toLowerCase().includes(term) ||
-        l.companyName.toLowerCase().includes(term) ||
-        l.email.toLowerCase().includes(term);
-      const matchStatus = f.status === 'ALL' || l.status === f.status;
-      const matchSource = f.source === 'ALL' || l.source === f.source;
-      return matchTerm && matchStatus && matchSource;
+    this.dataSource.sortingDataAccessor = (l, col) => {
+      switch (col) {
+        case 'name': return l.nome.toLowerCase();
+        case 'companyName': return (l.empresa ?? '').toLowerCase();
+        case 'createdAt': return l.criadoEm;
+        default: return '';
+      }
     };
-    this.applyFilter();
   }
 
   load(): void {
+    this.http.kpis().subscribe({ next: (k) => this.aplicarKpis(k), error: (e: Error) => (this.erro = e.message) });
+    this.carregarLista();
+  }
+
+  sincronizar(): void {
     this.isLoading = true;
-    this.leadsService.getLeads().subscribe((leads) => {
-      this.dataSource.data = leads;
-      this.buildKpis(leads);
-      this.applyFilter();
-      this.isLoading = false;
+    this.http.sincronizar().subscribe({
+      next: (k) => { this.aplicarKpis(k); this.carregarLista(); this.snackBar.open('Leads sincronizados com demonstrações e cadastros', 'Fechar', { duration: 3000 }); },
+      error: (e: Error) => { this.isLoading = false; this.snackBar.open(e.message, 'Fechar', { duration: 5000 }); }
     });
   }
 
-  private buildKpis(leads: Lead[]): void {
-    this.kpis = {
-      total: leads.length,
-      novos: leads.filter((l) => l.status === 'NEW').length,
-      trial: leads.filter((l) => l.status === 'TRIAL').length,
-      clientes: leads.filter((l) => l.status === 'CUSTOMER').length,
-      perdidos: leads.filter((l) => l.status === 'LOST').length,
+  private aplicarKpis(k: LeadsKpis): void {
+    this.kpis = { total: k.total, novos: k.novos, trial: k.emTrial, clientes: k.clientes, perdidos: k.perdidos };
+  }
+
+  private filtro(): Record<string, string | null> {
+    return {
+      q: this.searchTerm.trim() || null, status: this.statusFilter === 'ALL' ? null : this.statusFilter,
+      canal: this.canalFilter === 'ALL' ? null : this.canalFilter, origem: this.sourceFilter === 'ALL' ? null : this.sourceFilter
     };
   }
 
-  applyFilter(): void {
-    this.dataSource.filter = JSON.stringify({
-      term: this.searchTerm,
-      status: this.statusFilter,
-      source: this.sourceFilter,
-    });
-    if (this.dataSource.paginator) {
-      this.dataSource.paginator.firstPage();
-    }
-  }
-
-  trackById(_: number, row: Lead): string {
-    return row.id;
-  }
-
-  sourceLabel(source: LeadSource): string {
-    return SOURCE_LABELS[source];
-  }
-
-  statusLabel(status: LeadStatus): string {
-    return STATUS_LABELS[status];
-  }
-
-  statusView(status: LeadStatus): ChipView {
-    switch (status) {
-      case 'NEW': return { label: STATUS_LABELS.NEW, color: '#1565c0', bg: '#e3f2fd' };
-      case 'CONTACTED': return { label: STATUS_LABELS.CONTACTED, color: '#5e35b1', bg: '#ede7f6' };
-      case 'QUALIFIED': return { label: STATUS_LABELS.QUALIFIED, color: '#00796b', bg: '#e0f2f1' };
-      case 'TRIAL': return { label: STATUS_LABELS.TRIAL, color: '#ef6c00', bg: '#fff3e0' };
-      case 'CUSTOMER': return { label: STATUS_LABELS.CUSTOMER, color: '#2e7d32', bg: '#e8f5e9' };
-      case 'LOST': return { label: STATUS_LABELS.LOST, color: '#c62828', bg: '#ffebee' };
-      default: return { label: status, color: '#616161', bg: '#f5f5f5' };
-    }
-  }
-
-  changeStatus(row: Lead, status: LeadStatus): void {
+  carregarLista(): void {
     this.isLoading = true;
-    this.leadsService.updateStatus(row.id, status).subscribe((leads) => {
-      this.dataSource.data = leads;
-      this.buildKpis(leads);
-      this.applyFilter();
-      this.isLoading = false;
-      this.snackBar.open(`Status de ${row.name} atualizado para "${STATUS_LABELS[status]}" (mock)`, 'Fechar', { duration: 3000 });
+    this.erro = null;
+    this.http.listar(this.filtro()).subscribe({
+      next: (l) => {
+        this.dataSource.data = l;
+        if (this.sourceFilter === 'ALL') { this.origens = Array.from(new Set(l.map((x) => x.origem))).sort(); }
+        this.paginator?.firstPage();
+        this.isLoading = false;
+      },
+      error: (e: Error) => { this.erro = e.message; this.isLoading = false; }
+    });
+  }
+
+  statusView(status: string): { label: string; color: string; bg: string } {
+    const s = STATUS_LEAD.find((x) => x.valor === status);
+    return s ? { label: s.rotulo, color: s.color, bg: s.bg } : { label: status, color: '#616161', bg: '#f5f5f5' };
+  }
+
+  formatPhone(t: string | null): string {
+    const d = (t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if (d.length === 11) { return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; }
+    if (d.length === 10) { return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; }
+    return t || '—';
+  }
+
+  changeStatus(l: SaasLead, s: LeadStatus): void {
+    if (s === l.status) { return; }
+    if (s === 'LOST') {
+      this.dialog.open(MotivoPerdaDialogComponent, { width: '440px', data: l.nome }).afterClosed().subscribe((m: string | undefined) => {
+        if (m) { this.enviarStatus(l, s, m); }
+      });
+      return;
+    }
+    this.enviarStatus(l, s, null);
+  }
+
+  private enviarStatus(l: SaasLead, s: LeadStatus, motivo: string | null): void {
+    this.http.status(l.id, s, motivo).subscribe({
+      next: (n) => {
+        this.dataSource.data = this.dataSource.data.map((x) => (x.id === n.id ? n : x));
+        this.snackBar.open(`${l.nome}: ${this.statusView(s).label}`, 'Fechar', { duration: 2500 });
+        this.http.kpis().subscribe((k) => this.aplicarKpis(k));
+      },
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
+    });
+  }
+
+  abrir(l: SaasLead | null): void {
+    this.dialog.open(LeadDialogComponent, { width: '700px', maxWidth: '95vw', autoFocus: false, data: { lead: l, origens: this.origens } })
+      .afterClosed().subscribe((r) => {
+        if (r) { this.snackBar.open('Lead salvo', 'Fechar', { duration: 3000 }); this.load(); }
+      });
+  }
+
+  exportar(tipo: 'csv' | 'xlsx'): void {
+    this.http.relatorio(tipo, this.filtro()).subscribe({
+      next: (b) => baixarBlob(b, `leads.${tipo}`),
+      error: (e: Error) => this.snackBar.open(e.message, 'Fechar', { duration: 5000 })
     });
   }
 }

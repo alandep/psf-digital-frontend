@@ -1,8 +1,28 @@
-<div class="signup-page">
+<div class="signup-page eip-public">
+  <aside class="signup-aside" aria-hidden="false">
+    <div class="aside-grid" aria-hidden="true"></div>
+    <a class="aside-brand" routerLink="/home">
+      <img src="icon-192.png" alt="" width="44" height="44" />
+      <span><strong>EIP</strong><small>Export Intelligence Platform</small></span>
+    </a>
+    <div class="aside-copy">
+      <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>14 dias grátis</span>
+      <h1>Comece a exportar<br><span class="eip-gradient-text">com inteligência.</span></h1>
+      <p>Crie sua conta em poucos minutos e leve sua primeira exportação para o EIP.</p>
+      <ul>
+        <li><mat-icon>check_circle</mat-icon>Sem cartão de crédito</li>
+        <li><mat-icon>check_circle</mat-icon>Usuários ilimitados em todos os planos</li>
+        <li><mat-icon>check_circle</mat-icon>IA para preencher documentos por OCR</li>
+        <li><mat-icon>check_circle</mat-icon>Dados isolados por empresa (CNPJ)</li>
+      </ul>
+    </div>
+    <div class="aside-foot"><mat-icon>lock</mat-icon>Seus dados ficam sob o domínio da sua empresa, conforme a LGPD.</div>
+  </aside>
+
   <div class="signup-card">
     <!-- Header brand -->
     <div class="brand-row">
-      <a class="brand" routerLink="/home">EIP <span>— Export Intelligence Platform</span></a>
+      <a class="brand" routerLink="/home"><img src="icon-192.png" alt="" width="32" height="32" /><span><strong>EIP</strong><small>Export Intelligence Platform</small></span></a>
       <span class="login-link">Já possui conta? <a routerLink="/login">Entrar</a></span>
     </div>
 
@@ -83,7 +103,7 @@
       </form>
 
       <div class="actions">
-        <button mat-flat-button color="primary" (click)="nextFromAccount()">Continuar</button>
+        <button type="button" class="eip-btn eip-btn--primary" (click)="nextFromAccount()">Continuar</button>
       </div>
     </section>
 
@@ -123,13 +143,13 @@
         <div>
           <p class="taken-title">Esta empresa já possui uma organização no EIP.</p>
           <p class="taken-sub">Se você trabalha nesta empresa, solicite acesso ao administrador responsável.</p>
-          <button mat-stroked-button color="primary" (click)="requestAccess()">Solicitar acesso</button>
+          <button type="button" class="eip-btn eip-btn--outline" (click)="requestAccess()">Solicitar acesso</button>
         </div>
       </div>
 
       <div class="actions">
-        <button mat-button (click)="back()">Voltar</button>
-        <button mat-flat-button color="primary" (click)="verifyAndContinue()" [disabled]="cnpjChecking">
+        <button type="button" class="eip-btn eip-btn--text" (click)="back()">Voltar</button>
+        <button type="button" class="eip-btn eip-btn--primary" (click)="verifyAndContinue()" [disabled]="cnpjChecking">
           <mat-spinner *ngIf="cnpjChecking" diameter="18" class="btn-spinner"></mat-spinner>
           <span *ngIf="!cnpjChecking">Verificar CNPJ e continuar</span>
           <span *ngIf="cnpjChecking">Verificando…</span>
@@ -150,8 +170,8 @@
       </div>
 
       <div class="actions">
-        <button mat-button (click)="back()">Voltar</button>
-        <button mat-flat-button color="primary" (click)="nextFromGoals()">Continuar</button>
+        <button type="button" class="eip-btn eip-btn--text" (click)="back()">Voltar</button>
+        <button type="button" class="eip-btn eip-btn--primary" (click)="nextFromGoals()">Continuar</button>
       </div>
     </section>
 
@@ -167,8 +187,8 @@
       </div>
 
       <div class="actions">
-        <button mat-button (click)="back()" [disabled]="submitting">Voltar</button>
-        <button mat-flat-button color="primary" (click)="finish()" [disabled]="submitting">
+        <button type="button" class="eip-btn eip-btn--text" (click)="back()" [disabled]="submitting">Voltar</button>
+        <button type="button" class="eip-btn eip-btn--primary" (click)="finish()" [disabled]="submitting">
           <mat-spinner *ngIf="submitting" diameter="18" class="btn-spinner"></mat-spinner>
           <span *ngIf="!submitting">Começar período de experiência</span>
           <span *ngIf="submitting">Criando…</span>

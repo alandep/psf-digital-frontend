@@ -77,25 +77,10 @@
           </div>
         </div>
         <div class="empty-actions">
-          <button mat-raised-button color="primary" routerLink="/home-logged/exportacoes/pedidos">
+          <button mat-raised-button color="primary" routerLink="/home-logged/exportacao/novo">
             <mat-icon>add</mat-icon> Criar exportação
           </button>
-          <button mat-stroked-button color="primary" (click)="loadSampleData()">
-            <mat-icon>dataset</mat-icon> Carregar dados de exemplo
-          </button>
-        </div>
-      </mat-card-content>
-    </mat-card>
 
-    <!-- Aviso: visualizando dados de exemplo -->
-    <mat-card class="info-card sample-note" *ngIf="d.hasData && d.sampleDataLoaded">
-      <mat-card-content>
-        <div class="sample-content">
-          <mat-icon>info</mat-icon>
-          <span>Você está visualizando dados de exemplo.</span>
-          <button mat-stroked-button (click)="removeSampleData()">
-            <mat-icon>delete_outline</mat-icon> Remover dados de exemplo
-          </button>
         </div>
       </mat-card-content>
     </mat-card>

@@ -95,12 +95,16 @@
       </div>
       <div class="ai-search-chips">
         <mat-chip-set>
-          <mat-chip (click)="applySearchChip('Lotes para China')">Lotes para China</mat-chip>
-          <mat-chip (click)="applySearchChip('Fazenda Santa Maria')">Fazenda Santa Maria</mat-chip>
-          <mat-chip (click)="applySearchChip('Container MSCU')">Container MSCU...</mat-chip>
-          <mat-chip (click)="applySearchChip('Embarcado MSC Aurora')">MSC Aurora</mat-chip>
-          <mat-chip (click)="applySearchChip('Café Arábica')">Café Arábica</mat-chip>
+          <mat-chip (click)="applySearchChip('Lotes em trânsito')">Lotes em trânsito</mat-chip>
+          <mat-chip (click)="applySearchChip('Lotes no armazém sem exportação')">No armazém</mat-chip>
+          <mat-chip (click)="applySearchChip('Lotes entregues')">Entregues</mat-chip>
+          <mat-chip *ngFor="let c of countries.slice(0, 2)" (click)="applySearchChip('Lotes para ' + c)">Para {{ c }}</mat-chip>
+          <mat-chip *ngFor="let f of farms.slice(0, 1)" (click)="applySearchChip('Fazenda ' + f)">{{ f }}</mat-chip>
         </mat-chip-set>
+      </div>
+      <div class="form-info" *ngIf="interpretacaoIa">
+        <mat-icon>auto_awesome</mat-icon>
+        <span>{{ interpretacaoIa }} <small>({{ origemIa === 'IA' ? 'interpretado pelo Gemini' : 'busca local por termos' }})</small></span>
       </div>
     </mat-card-content>
   </mat-card>

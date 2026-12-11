@@ -35,7 +35,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 
 import { EXPORTACAO_SERVICE } from '../../../services/exportacao/exportacao-service.token';
-import { IExportacaoService } from '../../../services/exportacao/exportacao-service.interface';
+import { IExportacaoService, PainelExportacoes } from '../../../services/exportacao/exportacao-service.interface';
 import { ExportService } from '../../../../services/exportService';
 import { 
   Exportacao, 
@@ -53,8 +53,6 @@ interface StatusTrackingData {
   exportacao: Exportacao;
   timeline: TimelineEvent[];
   alerts: StatusAlert[];
-  predictions: StatusPrediction[];
-  siscomexSync: SiscomexSyncStatus;
 }
 
 interface TimelineEvent {
@@ -80,20 +78,7 @@ interface StatusAlert {
   exportId: string;
 }
 
-interface StatusPrediction {
-  category: string;
-  confidence: number;
-  prediction: string;
-  impact: 'low' | 'medium' | 'high';
-  recommendation: string;
-}
 
-interface SiscomexSyncStatus {
-  lastSync: Date;
-  status: 'synced' | 'pending' | 'error';
-  nextSync: Date;
-  errorMessage?: string;
-}
 
 @Component({
   selector: 'app-acompanhar-status',
@@ -144,7 +129,7 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
   // Dados principais
   exportacoes: Exportacao[] = [];
   trackingData: StatusTrackingData[] = [];
-  dashboardData!: ExportacaoDashboard;
+  dashboardData!: PainelExportacoes;
   alerts: StatusAlert[] = [];
   
   // Controles de filtro
@@ -207,7 +192,6 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.loadData();
     this.setupRealTimeUpdates();
-    this.generateMockTrackingData();
   }
 
   ngOnDestroy(): void {
@@ -246,11 +230,11 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
         next: (exportacoes) => {
           this.exportacoes = exportacoes;
           this.dataSource.data = exportacoes;
+          this.buildTrackingData();
           this.setupTableConfiguration();
           this.loading = false;
         },
         error: (error) => {
-          console.error('Erro ao carregar exportações:', error);
           this.showMessage('Erro ao carregar dados', 'error');
           this.loading = false;
         }
@@ -264,12 +248,9 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
           this.dashboardData = dashboard;
         },
         error: (error) => {
-          console.error('Erro ao carregar dashboard:', error);
         }
       });
 
-    // Carrega alertas
-    this.loadAlerts();
   }
 
   private setupTableConfiguration(): void {
@@ -291,143 +272,72 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
     }
   }
 
-  private generateMockTrackingData(): void {
+  /** Linha do tempo e alertas derivados apenas dos dados reais da exportação (datas e status). */
+  private buildTrackingData(): void {
     this.trackingData = this.exportacoes.map(exp => ({
       exportacao: exp,
-      timeline: this.generateTimeline(exp),
-      alerts: this.generateAlerts(exp),
-      predictions: this.generatePredictions(exp),
-      siscomexSync: this.generateSiscomexSync()
+      timeline: this.buildTimeline(exp),
+      alerts: this.buildAlerts(exp)
     }));
+    this.loadAlerts();
   }
 
-  private generateTimeline(exportacao: Exportacao): TimelineEvent[] {
-    const events: TimelineEvent[] = [
-      {
-        id: '1',
-        date: new Date(exportacao.created_at!),
-        title: 'Pedido Criado',
-        description: 'Exportação iniciada no sistema',
-        status: 'completed',
-        icon: 'add_circle',
-        details: 'Dados iniciais cadastrados com sucesso'
-      },
-      {
-        id: '2', 
-        date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-        title: 'Documentação Enviada',
-        description: 'Documentos enviados para análise',
-        status: exportacao.export_status === 'Draft' ? 'pending' : 'completed',
-        icon: 'description',
-        documents: ['Fatura Comercial', 'Packing List', 'Certificado de Origem']
-      },
-      {
-        id: '3',
-        date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
-        title: 'Análise Siscomex',
-        description: 'Processamento no sistema oficial',  
-        status: ['Processing', 'Approved'].includes(exportacao.export_status) ? 'current' : 
-                exportacao.export_status === 'Draft' ? 'pending' : 'completed',
-        icon: 'verified_user',
-        estimatedCompletion: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-      }
+  private buildTimeline(exp: Exportacao): TimelineEvent[] {
+    const st = exp.export_status;
+    const ordem = ['Draft', 'Processing', 'Approved', 'Shipped', 'Completed'];
+    const idx = ordem.indexOf(st);
+    const situacao = (etapa: number): TimelineEvent['status'] => {
+      if (st === 'Blocked') return etapa <= 1 ? 'blocked' : 'pending';
+      if (st === 'Cancelled') return 'pending';
+      if (idx > etapa) return 'completed';
+      return idx === etapa ? 'current' : 'pending';
+    };
+    const data = (v?: Date | string): Date | undefined => (v ? new Date(v) : undefined);
+    const criado = new Date(exp.created_at);
+    const atualizado = data(exp.updated_at) ?? criado;
+    const eventos: TimelineEvent[] = [
+      { id: 'criado', date: criado, title: 'Exportação criada', description: 'Cadastro inicial no EIP', status: 'completed', icon: 'add_circle' },
+      { id: 'processamento', date: atualizado, title: 'Em processamento', description: 'Documentação e registro da exportação', status: situacao(1), icon: 'description' },
+      { id: 'aprovado', date: atualizado, title: 'Aprovada', description: 'Liberada para embarque', status: situacao(2), icon: 'verified_user' }
     ];
-
-    if (['Approved', 'Processing', 'Shipped', 'Completed'].includes(exportacao.export_status)) {
-      events.push({
-        id: '4',
-        date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000),
-        title: 'Embarque Programado', 
-        description: 'Carregamento no porto de origem',
-        status: exportacao.export_status === 'Approved' ? 'pending' : 
-                exportacao.export_status === 'Processing' ? 'current' : 'completed',
-        icon: 'local_shipping',
-        estimatedCompletion: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000)
-      });
-    }
-
-    if (['Shipped', 'Completed'].includes(exportacao.export_status)) {
-      events.push({
-        id: '5',
-        date: exportacao.eta ? new Date(exportacao.eta) : new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
-        title: 'Entrega Prevista',
-        description: 'Chegada ao destino final',
-        status: exportacao.export_status === 'Completed' ? 'completed' : 
-                exportacao.export_status === 'Shipped' ? 'current' : 'pending',
-        icon: 'flag',
-        details: `Porto: ${exportacao.port_destination}`
-      });
-    }
-
-    return events;
+    const etd = data(exp.etd);
+    eventos.push({
+      id: 'embarque', date: etd ?? atualizado, title: 'Embarque',
+      description: etd ? `ETD ${etd.toLocaleDateString('pt-BR')} · ${exp.port_origin ?? ''}` : 'ETD não informado',
+      status: situacao(3), icon: 'local_shipping', estimatedCompletion: etd
+    });
+    const eta = data(exp.eta);
+    const atrasada = !!eta && eta.getTime() < Date.now() && st !== 'Completed' && st !== 'Cancelled';
+    eventos.push({
+      id: 'entrega', date: eta ?? atualizado, title: 'Entrega no destino',
+      description: eta ? `ETA ${eta.toLocaleDateString('pt-BR')} · ${exp.port_destination ?? ''}` : 'ETA não informado',
+      status: atrasada ? 'delayed' : situacao(4), icon: 'flag', estimatedCompletion: eta
+    });
+    return eventos;
   }
 
-  private generateAlerts(exportacao: Exportacao): StatusAlert[] {
+  private buildAlerts(exp: Exportacao): StatusAlert[] {
     const alerts: StatusAlert[] = [];
-
-    // Alertas baseados no status
-    if (exportacao.export_status === 'Blocked') {
-      alerts.push({
-        id: `alert_${exportacao.export_id}_1`,
-        type: 'critical',
-        title: 'Exportação Bloqueada',
-        message: 'Documentação requires correção urgente',
-        timestamp: new Date(),
-        actionRequired: true,
-        suggestedAction: 'Verificar documentos pendentes',
-        exportId: exportacao.export_id
-      });
+    const quando = new Date(exp.updated_at ?? exp.created_at);
+    if (exp.export_status === 'Blocked') {
+      alerts.push({ id: `bloq_${exp.export_id}`, type: 'critical', title: 'Exportação bloqueada', message: 'A exportação está bloqueada e precisa de ação.', timestamp: quando, actionRequired: true, suggestedAction: 'Abrir os detalhes e resolver as pendências', exportId: exp.export_id });
     }
-
-    // Alertas de prazo
-    if (exportacao.eta) {
-      const daysToDelivery = Math.ceil((new Date(exportacao.eta).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-      if (daysToDelivery <= 3 && exportacao.export_status !== 'Shipped') {
-        alerts.push({
-          id: `alert_${exportacao.export_id}_2`,
-          type: 'warning',
-          title: 'Prazo de Entrega Apertado',
-          message: `Apenas ${daysToDelivery} dias para entrega`,
-          timestamp: new Date(),
-          actionRequired: true,
-          suggestedAction: 'Acelerar processo de embarque',
-          exportId: exportacao.export_id
-        });
+    const fim = ['Completed', 'Cancelled'].includes(exp.export_status);
+    if (exp.eta && !fim) {
+      const dias = Math.ceil((new Date(exp.eta).getTime() - Date.now()) / 86400000);
+      if (dias < 0) {
+        alerts.push({ id: `atraso_${exp.export_id}`, type: 'critical', title: 'ETA vencido', message: `ETA ultrapassado há ${-dias} dia(s).`, timestamp: quando, actionRequired: true, suggestedAction: 'Atualizar o ETA ou concluir a exportação', exportId: exp.export_id });
+      } else if (dias <= 3 && exp.export_status !== 'Shipped') {
+        alerts.push({ id: `prazo_${exp.export_id}`, type: 'warning', title: 'Prazo de entrega apertado', message: `Faltam ${dias} dia(s) para o ETA e a carga não embarcou.`, timestamp: quando, actionRequired: true, suggestedAction: 'Priorizar o embarque', exportId: exp.export_id });
       }
     }
-
+    if (exp.etd && ['Draft', 'Processing', 'Approved'].includes(exp.export_status) && new Date(exp.etd).getTime() < Date.now()) {
+      alerts.push({ id: `etd_${exp.export_id}`, type: 'warning', title: 'ETD vencido sem embarque', message: 'A data prevista de embarque já passou.', timestamp: quando, actionRequired: true, suggestedAction: 'Confirmar o embarque ou reprogramar o ETD', exportId: exp.export_id });
+    }
     return alerts;
   }
 
-  private generatePredictions(exportacao: Exportacao): StatusPrediction[] {
-    return [
-      {
-        category: 'Prazo de Entrega',
-        confidence: 0.85,
-        prediction: 'Entrega dentro do prazo',
-        impact: 'low',
-        recommendation: 'Continuar monitoramento normal'
-      },
-      {
-        category: 'Documentação',
-        confidence: 0.92,
-        prediction: 'Aprovação em 24h',
-        impact: 'medium', 
-        recommendation: 'Preparar documentos de embarque'
-      }
-    ];
-  }
-
-  private generateSiscomexSync(): SiscomexSyncStatus {
-    return {
-      lastSync: new Date(Date.now() - 15 * 60 * 1000), // 15 minutos atrás
-      status: 'synced',
-      nextSync: new Date(Date.now() + 15 * 60 * 1000), // 15 minutos
-    };
-  }
-
   private loadAlerts(): void {
-    // Combina alertas de todas as exportações
     this.alerts = this.trackingData.flatMap(data => data.alerts);
   }
 
@@ -474,15 +384,13 @@ export class AcompanharStatusComponent implements OnInit, OnDestroy {
   }
 
   private refreshData(): void {
-    // Simula atualização de dados em tempo real
     this.exportacaoService.getExportacoes()
       .pipe(takeUntil(this.destroy$))
       .subscribe(exportacoes => {
         if (JSON.stringify(exportacoes) !== JSON.stringify(this.exportacoes)) {
           this.exportacoes = exportacoes;
           this.dataSource.data = exportacoes;
-          this.generateMockTrackingData();
-          this.loadAlerts();
+          this.buildTrackingData();
           
           this.showMessage('Dados atualizados', 'success');
         }

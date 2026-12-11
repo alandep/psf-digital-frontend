@@ -1,49 +1,66 @@
+<div class="eip-public">
 <app-public-header></app-public-header>
 
 <!-- HERO -->
-<section class="sec-hero">
-  <div class="hero-inner">
-    <span class="eyebrow">SEGURANÇA</span>
-    <h1>Segurança faz parte da arquitetura do EIP.</h1>
+<section class="eip-page-hero eip-page-hero--overlap">
+  <div class="eip-container">
+    <span class="eip-eyebrow eip-eyebrow--dark"><span class="dot"></span>Segurança</span>
+    <h1>Segurança faz parte<br><span class="eip-gradient-text">da arquitetura do EIP.</span></h1>
     <p>Proteção de dados, controle de acesso e privacidade pensados desde o desenho da plataforma.</p>
+    <ul class="pillars">
+      <li><mat-icon>fingerprint</mat-icon>Identidade e MFA</li>
+      <li><mat-icon>domain</mat-icon>Dados isolados por empresa</li>
+      <li><mat-icon>privacy_tip</mat-icon>Orientado à LGPD</li>
+    </ul>
   </div>
 </section>
 
-<!-- BLOCKS -->
-<section class="sec-blocks">
+<!-- BLOCOS -->
+<section class="eip-container eip-overlap">
   <div class="block-grid">
-    <mat-card class="block-card" *ngFor="let b of blocks; trackBy: trackByBlock">
-      <mat-icon>{{ b.icon }}</mat-icon>
+    <article class="eip-card eip-card--hover block-card" *ngFor="let b of blocks; trackBy: trackByBlock">
+      <span class="eip-icon-tile"><mat-icon>{{ b.icon }}</mat-icon></span>
       <h3>{{ b.title }}</h3>
       <p>{{ b.desc }}</p>
-    </mat-card>
+    </article>
   </div>
 </section>
 
-<!-- TRUST CENTER TEASER -->
-<section class="sec-trust">
-  <div class="trust-inner">
-    <div class="section-head">
-      <h2>Trust Center</h2>
-      <p>Documentos detalhados serão publicados no Trust Center do EIP.</p>
-    </div>
-    <div class="chip-row">
-      <span class="chip" *ngFor="let t of trustTopics; trackBy: trackByTopic">{{ t.label }}</span>
-    </div>
-    <div class="trust-links">
-      <a mat-stroked-button color="primary" routerLink="/trust">Central de confiança</a>
-      <a mat-button color="primary" routerLink="/legal/privacidade">Privacidade</a>
-      <a mat-button color="primary" routerLink="/legal/termos">Termos de Uso</a>
+<!-- TRUST CENTER -->
+<section class="eip-section trust">
+  <div class="eip-container">
+    <div class="trust-card eip-card">
+      <div class="trust-text">
+        <span class="eip-eyebrow">Trust Center</span>
+        <h2>Transparência sobre como tratamos os seus dados</h2>
+        <p>Os documentos detalhados de segurança, privacidade e tratamento de dados são publicados na Central de Confiança do EIP.</p>
+        <div class="trust-links">
+          <a class="eip-btn eip-btn--primary" routerLink="/trust">Central de Confiança <mat-icon>arrow_forward</mat-icon></a>
+          <a class="eip-btn eip-btn--text" routerLink="/legal/privacidade">Privacidade</a>
+          <a class="eip-btn eip-btn--text" routerLink="/legal/termos">Termos de Uso</a>
+        </div>
+      </div>
+      <ul class="topics">
+        <li *ngFor="let t of trustTopics; trackBy: trackByTopic"><mat-icon>{{ t.icon }}</mat-icon>{{ t.label }}</li>
+      </ul>
     </div>
   </div>
 </section>
 
 <!-- CTA -->
-<section class="sec-cta">
-  <div class="cta-inner">
-    <h2>Precisa de mais detalhes de segurança?</h2>
-    <a mat-flat-button class="cta-btn" routerLink="/contact">Falar com o time comercial</a>
+<section class="eip-final-cta">
+  <div class="eip-container">
+    <div class="eip-final-card">
+      <div>
+        <h2>Precisa de mais detalhes de segurança?</h2>
+        <p>Fale com o nosso time e tire as dúvidas da sua área de TI sobre a plataforma.</p>
+      </div>
+      <div class="eip-final-actions">
+        <a class="eip-btn eip-btn--light eip-btn--lg" routerLink="/contact">Falar com o time comercial</a>
+      </div>
+    </div>
   </div>
 </section>
 
 <app-public-footer></app-public-footer>
+</div>

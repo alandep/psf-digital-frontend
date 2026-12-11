@@ -9,19 +9,7 @@ import { AI_SERVICE } from '../ai/ai-service.token';
 import { IAiService } from '../ai/ai-service.interface';
 import { AiAnalyzeRequest } from '../../../types/ai-hub';
 
-// HTTP gateway para o módulo de Certificações (compliance). Usado quando
-// environment.realApis.compliance === true (ou, na ausência da flag, quando
-// realApis.export === true); caso contrário o CertificacaoMockAdapter é provido.
-// Este adapter fala com o BFF REAL:
-//   GET    /bff/compliance/certificacoes[?status=]
-//   POST   /bff/compliance/certificacoes
-//   PUT    /bff/compliance/certificacoes/{id}
-//   DELETE /bff/compliance/certificacoes/{id}
-// O cookie de sessão e o header X-XSRF-TOKEN são anexados automaticamente pelos
-// credentialsInterceptor/csrfInterceptor, sem necessidade de fiação extra. Não
-// há fallback para o mock: erros reais do backend são propagados para a tela.
-// A verificação de compliance/risco usa a IA REAL (Vertex/GCP) via AI_SERVICE
-// com a task 'RISK_ANALYSIS', retornando o texto do agente.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 @Injectable({ providedIn: 'root' })
 export class CertificacaoHttpService implements ICertificacaoService {
   private readonly http = inject(HttpClient);

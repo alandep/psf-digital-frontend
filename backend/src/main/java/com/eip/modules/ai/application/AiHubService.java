@@ -92,11 +92,20 @@ public class AiHubService implements AnalyzeUseCase, UsageQueryUseCase {
         } catch (IllegalArgumentException ex) {
             throw new BusinessRuleException("Tarefa de IA invalida: " + task);
         }
-    }
+    }    /** Configuracoes do Tenant (opcional para manter os testes que constroem o servico manualmente). */
+    private com.eip.platform.config.ConfiguracoesTenant configuracoes;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setConfiguracoes(com.eip.platform.config.ConfiguracoesTenant c) {
+        this.configuracoes = c;
+    }
     @Override
     @Transactional
     public AnalysisView analyze(AnalyzeCommand cmd) {
+        if (configuracoes != null && "CHAT".equals(cmd.task()) && !configuracoes.ativo(
+                com.eip.platform.config.ConfiguracoesTenant.Chaves.IA_ASSISTENTE, true)) {
+            throw new IllegalStateException("Assistente de IA desativado nas Configura\u00e7\u00f5es do Sistema");
+        }
         OrganizationContext context = ctx();
         UUID org = context.organizationId().value();
         UUID userId = context.userId();

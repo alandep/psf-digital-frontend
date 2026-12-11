@@ -24,13 +24,13 @@ export const environment = {
     auth: true,
     export: true,
     subscription: true,
-    documents: false,
+    documents: true,
     finance: true,
-    crm: false,
+    crm: true,
     ai: true,
     // Tela de Certificações usa o backend real de compliance (BFF)
     compliance: true,
-    // Roteia o Dashboard Principal ao BFF real; false só p/ demo local com mock.
+    // Roteia o Dashboard Principal ao BFF real.
     dashboard: true
   }
 };

@@ -10,8 +10,7 @@ import {
   IniciarUpload
 } from './documents-types';
 
-// HTTP gateway for the generic documents module. Only used when
-// environment.realApis.documents === true; otherwise the mock is provided.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 @Injectable({
   providedIn: 'root'
 })

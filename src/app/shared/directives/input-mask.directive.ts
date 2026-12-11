@@ -2,9 +2,9 @@ import { AfterViewInit, DestroyRef, Directive, ElementRef, HostListener, Input, 
 import { NgControl } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatCardNumber } from '../payment/card-utils';
-import { maskCnpj, maskCpf, maskTelefone } from './input-mask.functions';
+import { maskCnpj, maskCpf, maskNcm, maskTelefone } from './input-mask.functions';
 
-export type MaskType = 'cpf' | 'cnpj' | 'telefone' | 'cep' | 'cartao' | 'validade' | 'cvv' | 'imo' | 'container';
+export type MaskType = 'cpf' | 'cnpj' | 'telefone' | 'cep' | 'cartao' | 'validade' | 'cvv' | 'imo' | 'container' | 'ncm' | 'cpfcnpj';
 
 /**
  * Máscara de entrada para CPF, CNPJ, telefone, CEP e dados de cartão.
@@ -124,6 +124,10 @@ export class InputMaskDirective implements AfterViewInit {
         return digits.slice(0, 4);
       case 'imo':
         return digits.slice(0, 7);
+      case 'cpfcnpj':
+        return digits.length <= 11 ? maskCpf(digits) : maskCnpj(digits);
+      case 'ncm':
+        return maskNcm(digits);
       default:
         return value;
     }

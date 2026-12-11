@@ -1,9 +1,7 @@
 import { Observable } from 'rxjs';
 import { AuthChallenge, AuthOrganization, MfaMethod } from '../../../types/auth-flow';
 
-// Gateway contract for the stepped identity flow. Mirrors the methods and
-// state fields the auth components read on the existing mock service, so the
-// components can depend on the token instead of the concrete mock.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export interface IAuthFlowService {
   // Flow-continuity state read by /mfa and /select-company after navigation.
   lastCpf: string | null;

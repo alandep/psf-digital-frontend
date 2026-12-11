@@ -1,0 +1,43 @@
+// Layout compartilhado dos documentos legais (Termos de Uso e Política de Privacidade).
+:host { display: block; }
+
+.legal-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.legal-meta span {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: .84rem; font-weight: 600;
+  color: #e6f0ff; background: rgba(255, 255, 255, .06); border: 1px solid rgba(125, 211, 252, .24);
+}
+.legal-meta mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--eip-cyan-300); }
+
+.legal-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; padding-bottom: 96px; }
+
+.toc { position: sticky; top: 96px; padding: 20px 14px 14px; max-height: calc(100vh - 120px); overflow: auto; }
+.toc h3 { margin: 0 10px 10px; font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--eip-muted); }
+.toc ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.toc a {
+  display: block; padding: 7px 10px; border-radius: 8px; font-size: .86rem; line-height: 1.35; color: #33435c;
+  text-decoration: none; cursor: pointer;
+}
+.toc a:hover { background: var(--eip-surface); color: var(--eip-blue-600); }
+
+.legal-body { padding: 44px 52px; }
+.legal-body .intro {
+  margin: 0 0 32px; padding: 18px 20px; border-radius: 14px; background: var(--eip-surface); border-left: 4px solid var(--eip-blue-500);
+  color: #33435c; font-size: 1.02rem; line-height: 1.7;
+}
+.legal-body section { margin-bottom: 28px; scroll-margin-top: 96px; }
+.legal-body h2 { margin: 0 0 10px; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em; color: var(--eip-navy-900); scroll-margin-top: 96px; }
+.legal-body p { margin: 0; color: #33435c; font-size: .98rem; line-height: 1.75; }
+.legal-body p + p { margin-top: 10px; }
+.legal-body ul { margin: 8px 0 0; padding-left: 20px; color: #33435c; line-height: 1.7; }
+.legal-body .acceptance {
+  padding: 22px 24px; border-radius: 16px; background: linear-gradient(160deg, #f5f9ff, #eef4ff); border: 1px solid #dbe6f8;
+}
+.legal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--eip-line); }
+
+@media (max-width: 960px) {
+  .legal-layout { grid-template-columns: 1fr; }
+  .toc { position: static; max-height: none; }
+}
+@media (max-width: 640px) {
+  .legal-body { padding: 28px 22px; }
+}

@@ -31,6 +31,12 @@ public interface GerenciarUsuariosUseCase {
      */
     String resetarSenha(UUID userId);
 
+    /** Convite por e-mail (sem CPF): cria o usuario se preciso e envia o link de ativacao. */
+    UsuarioView convidar(String email, String nome, String role);
+
+    /** Remove o usuario da equipe (exclui a membership; o convite pode ser reenviado). */
+    void remover(UUID userId);
+
     /** Read view mirroring the frontend AdminUser shape (UI status/role vocab). */
     record UsuarioView(
             UUID id,
@@ -56,7 +62,13 @@ public interface GerenciarUsuariosUseCase {
     /** Create/invite command. CPF is required (login is CPF-based). */
     record CriarUsuarioCommand(
             String name, String cpf, String email, String role,
-            String departamento, String phone, boolean mfaEnabled) {
+            String departamento, String phone, boolean mfaEnabled, boolean convite) {
+
+        /** Cadastro pela tela Usuarios (CPF obrigatorio). */
+        public CriarUsuarioCommand(String name, String cpf, String email, String role, String departamento, String phone,
+                boolean mfaEnabled) {
+            this(name, cpf, email, role, departamento, phone, mfaEnabled, false);
+        }
     }
 
     /** Update command for editable fields. */

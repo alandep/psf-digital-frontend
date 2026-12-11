@@ -1,12 +1,18 @@
-import { Component, OnInit, Inject, ViewChild, Optional } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
+import { Component, OnInit, Inject, ViewChild, Optional, inject } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatStepper } from '@angular/material/stepper';
 import { Router, ActivatedRoute } from '@angular/router';
-import { Observable, of, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { EXPORTACAO_SERVICE } from '../../../services/exportacao/exportacao-service.token';
-import { IExportacaoService } from '../../../services/exportacao/exportacao-service.interface';
-import { Exportacao, ExportacaoDocumento, ExportacaoItem, AIAssistantMessage } from '../../../../types/exportacao';
+import {
+  ExportacaoCompleta,
+  IExportacaoService,
+  SalvarExportacaoPayload
+} from '../../../services/exportacao/exportacao-service.interface';
+import { Exportacao, ExportacaoItem, AIAssistantMessage } from '../../../../types/exportacao';
+import { ExportDraft } from '../../../../types/ai-hub';
 import {
   AiAssistantDialogComponent,
   AiAssistantDialogData
@@ -19,7 +25,19 @@ import { ProdutoFormDialogComponent } from '../produto-form-dialog/produto-form-
 import { PRODUTO_SERVICE } from '../../../services/produto/produto-service.token';
 import { IProdutoService } from '../../../services/produto/produto-service.interface';
 import { Produto } from '../../../../types/produto';
-import { PaisComboComponent } from '../../shared/pais-combo/pais-combo.component';
+import { ReferenciasHttpService } from '../../../services/referencias/referencias-http.service';
+import { RefOption } from '../../../services/referencias/referencias.types';
+import { LogisticsRegistrosHttpService } from '../../../services/logistics/logistics-registros-http.service';
+import { RefAutocompleteComponent } from '../../../shared/components/ref-autocomplete/ref-autocomplete.component';
+import {
+  AplicacaoIa,
+  PreencherComIaComponent,
+  ResultadoPreenchimentoIa
+} from '../../../shared/components/preencher-com-ia/preencher-com-ia.component';
+import { InputMaskDirective } from '../../../shared/directives/input-mask.directive';
+import { PT_BR_DATE_PROVIDERS } from '../../../shared/date/pt-br-date-adapter';
+import { parseIsoDate, toIsoDate } from '../../../shared/date/date-utils';
+import { aplicarErrosCampos, mensagemErro } from '../../../services/http-erro';
 
 // Imports Angular Material
 import { CommonModule } from '@angular/common';
@@ -29,7 +47,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -44,6 +61,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 
+/** Campos de tela gravados em export_detalhe (o agregado guarda destino, incoterm, moeda, importador, itens, custo). */
+const CAMPOS_DETALHE_BASICO = ['export_type', 'priority', 'is_urgent', 'destination_port', 'origin_port',
+  'payment_terms', 'exchange_rate', 'description'] as const;
+
 @Component({
   selector: 'app-exportacao-form',
   standalone: true,
@@ -56,7 +77,6 @@ import { MatDividerModule } from '@angular/material/divider';
     MatInputModule,
     MatSelectModule,
     MatDatepickerModule,
-    MatNativeDateModule,
     MatButtonModule,
     MatIconModule,
     MatDialogModule,
@@ -70,78 +90,85 @@ import { MatDividerModule } from '@angular/material/divider';
     MatTooltipModule,
     MatSnackBarModule,
     MatDividerModule,
-    PaisComboComponent
+    RefAutocompleteComponent,
+    PreencherComIaComponent,
+    InputMaskDirective
   ],
+  providers: [...PT_BR_DATE_PROVIDERS],
   templateUrl: './exportacao-form.component.html',
   styleUrls: ['./exportacao-form.component.scss']
 })
 export class ExportacaoFormComponent implements OnInit {
   @ViewChild('stepper') stepper!: MatStepper;
 
-  // Forms para cada step
+  private readonly referencias = inject(ReferenciasHttpService);
+  private readonly logistica = inject(LogisticsRegistrosHttpService);
+
   basicInfoForm!: FormGroup;
   productInfoForm!: FormGroup;
   logisticsForm!: FormGroup;
   documentsForm!: FormGroup;
   reviewForm!: FormGroup;
 
-  // Estados
   loading = false;
   saving = false;
-  aiProcessing = false;
   isEditMode = false;
+  erroGeral: string | null = null;
+  avisoIa: string | null = null;
 
-  // Dados para autocompletes e selects
-  currencies: string[] = [];
-  incoterms: string[] = [];
-  paymentTerms: string[] = [];
-  packagingTypes: string[] = [];
-  transportModes: string[] = [];
-  ports: string[] = [];
-  ncmCodes: any[] = [];
+  // Combos vindos das referências do EIP
+  currencies: RefOption[] = [];
+  incoterms: RefOption[] = [];
+  transportModes: RefOption[] = [];
+  paises: RefOption[] = [];
+  portosOrigem: RefOption[] = [];
+  portosDestino: RefOption[] = [];
+  transportadoras: RefOption[] = [];
+  navios: RefOption[] = [];
+  importadorOptions: RefOption[] = [];
+  // Enumerações da tela (não são cadastros do EIP)
+  readonly paymentTerms = ['Pagamento antecipado', 'Carta de crédito (L/C)', 'Cobrança documentária (CAD)',
+    'Remessa direta 30 dias', 'Remessa direta 60 dias', 'Remessa direta 90 dias', 'Open account'];
+  readonly packagingTypes = ['Container 20ft', 'Container 40ft', 'Container 40ft HC', 'Container reefer',
+    'Granel', 'Big bag', 'Sacaria', 'Pallet', 'Caixas'];
 
-  // Importadores reutilizáveis (combo + modal de cadastro)
   importadores: Importador[] = [];
   importadoresLoading = false;
-
-  // Produtos reutilizáveis do catálogo (combo com filtro + modal de cadastro)
   produtos: Produto[] = [];
   produtosLoading = false;
-  // Termo digitado no autocomplete de produto (filtra por nome ou NCM).
   produtoFiltro = '';
 
-  // Produtos da exportação
   exportItems: ExportacaoItem[] = [];
-  displayedItemColumns = ['product_name', 'ncm_code', 'quantity', 'unit_price', 'total_value', 'actions'];
 
-  // Documentos
-  documents: ExportacaoDocumento[] = [];
-  documentTypes = [
-    'Commercial Invoice',
-    'Packing List',
-    'Bill of Lading',
-    'Certificate of Origin',
-    'Phytosanitary Certificate',
-    'Health Certificate',
-    'Insurance Certificate',
-    'Export License'
-  ];
-
-  // IA Assistente
-  aiSuggestions: any[] = [];
-  aiChat: string = '';
   aiMessages: AIAssistantMessage[] = [];
+  /** Origem gravada: MANUAL, IA (rascunho por comando) ou OCR (documento lido). */
+  private origem: 'MANUAL' | 'IA' | 'OCR' = 'MANUAL';
 
-  // Observables para autocompletes
-  filteredNcmCodes: Observable<any[]> = of([]);
+  readonly rotulosIa: Record<string, string> = {
+    customer_id: 'Importador',
+    destination_country: 'País de destino',
+    incoterm: 'Incoterm',
+    currency: 'Moeda',
+    payment_terms: 'Condição de pagamento',
+    product_id: 'Produto',
+    quantity: 'Quantidade',
+    unit_price: 'Preço unitário',
+    transport_mode: 'Modal',
+    origin_port: 'Porto de embarque',
+    destination_port: 'Porto de destino',
+    etd: 'ETD',
+    eta: 'ETA',
+    description: 'Observações',
+    items: 'Itens'
+  };
+  readonly iaDocumento = (file: File): Observable<ResultadoPreenchimentoIa> =>
+    this.exportacaoService.preencherPorDocumento(file);
+  readonly iaTexto = (texto: string): Observable<ResultadoPreenchimentoIa> =>
+    this.exportacaoService.preencherPorTexto(texto);
 
-  // Controla se está sendo usado como dialog ou página
-  isDialog: boolean = false;
+  isDialog = false;
   exportacaoId?: string;
-
-  // Exportação atualmente carregada em modo edição (via rota ou dialog),
-  // usada para preservar o export_id e campos de auditoria ao salvar.
-  private loadedExportacao?: Exportacao;
+  private loadedExportacao?: ExportacaoCompleta;
 
   constructor(
     private formBuilder: FormBuilder,
@@ -153,18 +180,16 @@ export class ExportacaoFormComponent implements OnInit {
     private route: ActivatedRoute,
     private dialog: MatDialog,
     @Optional() public dialogRef?: MatDialogRef<ExportacaoFormComponent>,
-    @Optional() @Inject(MAT_DIALOG_DATA) public data?: { exportacao?: Exportacao, mode: 'create' | 'edit' }
+    @Optional() @Inject(MAT_DIALOG_DATA) public data?: { exportacao?: Exportacao; mode: 'create' | 'edit' }
   ) {
     this.isDialog = !!dialogRef;
-
     if (this.isDialog && this.data) {
       this.isEditMode = this.data.mode === 'edit';
+      this.exportacaoId = this.data.exportacao?.export_id;
     } else {
-      // Modo página independente
       this.exportacaoId = this.route.snapshot.params['id'];
       this.isEditMode = !!this.exportacaoId;
     }
-
     this.initializeForms();
   }
 
@@ -172,53 +197,37 @@ export class ExportacaoFormComponent implements OnInit {
     this.loadFormData();
     this.carregarImportadores();
     this.carregarProdutos();
-    this.setupAutocompletes();
-
-    if (this.isEditMode) {
-      if (this.isDialog && this.data?.exportacao) {
-        this.populateFormsWithExportacao(this.data.exportacao);
-      } else if (!this.isDialog && this.exportacaoId) {
-        this.loadExportacaoById(this.exportacaoId);
-      }
+    if (this.isEditMode && this.exportacaoId) {
+      this.loadExportacaoById(this.exportacaoId);
     } else {
-      // Garante que o loading seja false se estamos criando uma nova exportação
-      this.loading = false;
+      const draft = (typeof history !== 'undefined' ? history.state?.draft : null) as ExportDraft | null;
+      if (draft) {
+        this.aplicarRascunho(draft);
+      }
     }
-
-    // IA Auto-suggestions
-    this.setupAISuggestions();
   }
 
   private initializeForms(): void {
-    // Step 1: Informações Básicas
     this.basicInfoForm = this.formBuilder.group({
-      // Número da exportação é gerado/gerenciado pelo backend: campo somente
-      // leitura (disabled), sem validadores. Em edição é preenchido com o valor
-      // existente; na criação permanece vazio e o backend o atribui.
       export_number: [{ value: '', disabled: true }],
       export_type: ['Regular', Validators.required],
       priority: ['Normal', Validators.required],
       is_urgent: [false],
-      created_by: ['', Validators.required],
-      // Importador reutilizável selecionado via combo (substitui os antigos
-      // campos de texto livre importer_name/document/address/contact).
       customer_id: ['', Validators.required],
       destination_country: ['', Validators.required],
       destination_port: [''],
       origin_port: [''],
       payment_terms: ['', Validators.required],
       currency: ['USD', Validators.required],
-      exchange_rate: [1, [Validators.required, Validators.min(0.01)]],
+      exchange_rate: [null, [Validators.min(0.0001)]],
       incoterm: ['FOB', Validators.required],
-      estimated_value: [0, [Validators.required, Validators.min(0.01)]],
+      estimated_value: [{ value: 0, disabled: true }],
       description: ['']
     });
 
-    // Step 2: Produtos
     this.productInfoForm = this.formBuilder.group({
-      items: this.formBuilder.array([]),
-      total_weight: [0, [Validators.required, Validators.min(0)]],
-      total_volume: [0, [Validators.required, Validators.min(0)]],
+      total_weight: [{ value: 0, disabled: true }],
+      total_volume: [{ value: 0, disabled: true }],
       packaging_type: ['Container 20ft', Validators.required],
       special_handling: [''],
       hazardous_material: [false],
@@ -227,11 +236,10 @@ export class ExportacaoFormComponent implements OnInit {
       max_temperature: [null]
     });
 
-    // Step 3: Logística
     this.logisticsForm = this.formBuilder.group({
-      transport_mode: ['Maritime', Validators.required],
-      carrier_name: [''],
-      vessel_flight: [''],
+      transport_mode: ['MARITIMO', Validators.required],
+      carrier_id: [''],
+      vessel_id: [''],
       container_number: [''],
       seal_number: [''],
       etd: [null, Validators.required],
@@ -240,12 +248,11 @@ export class ExportacaoFormComponent implements OnInit {
       pickup_address: [''],
       delivery_address: [''],
       insurance_required: [false],
-      insurance_value: [0],
+      insurance_value: [null, [Validators.min(0)]],
       customs_broker: [''],
       freight_forwarder: ['']
     });
 
-    // Step 4: Documentação
     this.documentsForm = this.formBuilder.group({
       commercial_invoice_required: [true],
       packing_list_required: [true],
@@ -258,87 +265,100 @@ export class ExportacaoFormComponent implements OnInit {
       special_instructions: ['']
     });
 
-    // Step 5: Revisão
     this.reviewForm = this.formBuilder.group({
-      // Custo total da exportação (Custo_Exportacao, Req 5.5). Opcional e, quando
-      // informado, não-negativo (ausente ⇒ zero no backend).
       total_cost: [null, [Validators.min(0)]],
-      final_review: [false, Validators.requiredTrue],
-      terms_accepted: [false, Validators.requiredTrue],
-      submit_to_siscomex: [true],
-      ai_validation_enabled: [true]
+      final_review: [false, Validators.requiredTrue]
     });
   }
 
-  private async loadFormData(): Promise<void> {
-    // Só ativa o loading se estivermos editando (carregando dados existentes)
-    if (this.isEditMode) {
-      this.loading = true;
-    }
-
-    try {
-      // Carregar dados para dropdowns
-      const masterData = await this.exportacaoService.getMasterData().toPromise();
-
-      this.currencies = masterData?.currencies || ['USD', 'EUR', 'BRL', 'CNY', 'JPY'];
-      this.incoterms = masterData?.incoterms || ['FOB', 'CIF', 'EXW', 'DDP', 'FCA'];
-      this.paymentTerms = masterData?.payment_terms || ['Advance Payment', 'Letter of Credit', '30 days', '60 days'];
-      this.packagingTypes = masterData?.packaging_types || ['Container 20ft', 'Container 40ft', 'Pallet', 'Boxes'];
-      this.transportModes = masterData?.transport_modes || ['Maritime', 'Air', 'Road', 'Rail'];
-      this.ports = masterData?.ports || ['Santos', 'Paranaguá', 'Rio Grande', 'Vitória'];
-      this.ncmCodes = masterData?.ncm_codes || [];
-
-    } catch (error) {
-      console.error('Erro ao carregar dados do formulário:', error);
-      this.showError('Erro ao carregar dados do formulário');
-    } finally {
-      this.loading = false;
-    }
+  private loadFormData(): void {
+    const seguro = <T>(o: Observable<T[]>) => o.pipe(catchError(() => of([] as T[])));
+    forkJoin({
+      moedas: seguro(this.referencias.moedas()),
+      incoterms: seguro(this.referencias.incoterms()),
+      modais: seguro(this.referencias.modais()),
+      paises: seguro(this.referencias.paises()),
+      origem: seguro(this.referencias.portos('ORIGEM')),
+      destino: seguro(this.referencias.portos('DESTINO')),
+      transportadoras: seguro(this.logistica.transportadoras()),
+      navios: seguro(this.logistica.navios())
+    }).subscribe((r) => {
+      this.currencies = r.moedas;
+      this.incoterms = r.incoterms;
+      this.transportModes = r.modais;
+      this.paises = r.paises;
+      this.portosOrigem = r.origem;
+      this.portosDestino = r.destino;
+      this.transportadoras = r.transportadoras.map((t) => ({ value: t.id, nome: t.name }));
+      this.navios = r.navios.map((n) => ({ value: n.id, nome: n.name, codigo: n.imo ?? null }));
+    });
   }
 
-  /** Carrega a lista de importadores reutilizáveis para o combo. */
   private carregarImportadores(): void {
     this.importadoresLoading = true;
     this.importadorService.listar().subscribe({
       next: (importadores) => {
         this.importadores = importadores ?? [];
+        this.importadorOptions = this.importadores.map((i) => ({
+          value: i.id,
+          nome: i.name,
+          codigo: i.document ?? null
+        }));
         this.importadoresLoading = false;
       },
-      error: (error) => {
-        console.error('Erro ao carregar importadores:', error);
+      error: () => {
         this.showError('Erro ao carregar importadores');
         this.importadoresLoading = false;
       }
     });
   }
 
-  /** Importador atualmente selecionado no combo (para exibir detalhes). */
   get importadorSelecionado(): Importador | undefined {
-    return this.importadores.find(
-      (i) => i.id === this.basicInfoForm.get('customer_id')?.value
-    );
+    return this.importadores.find((i) => i.id === this.basicInfoForm.get('customer_id')?.value);
   }
 
-  /**
-   * Abre o diálogo de cadastro de novo importador. Ao retornar um importador
-   * criado, adiciona-o à lista e o seleciona automaticamente no combo.
-   */
+  get nomeDestino(): string {
+    const v = this.basicInfoForm.get('destination_country')?.value;
+    return this.paises.find((p) => p.value === v)?.nome ?? v ?? '';
+  }
+
+  get modalSelecionado(): string {
+    const v = this.logisticsForm.get('transport_mode')?.value;
+    return this.transportModes.find((m) => m.value === v)?.nome ?? v ?? '';
+  }
+
+  get documentosExigidos(): number {
+    const d = this.documentsForm.value as Record<string, unknown>;
+    return Object.keys(d).filter((k) => k.endsWith('_required') && d[k] === true).length;
+  }
+
+  iconeModal(codigo: string): string {
+    switch (codigo) {
+      case 'MARITIMO':
+      case 'FLUVIAL':
+        return 'directions_boat';
+      case 'AEREO':
+        return 'flight';
+      case 'FERROVIARIO':
+        return 'train';
+      default:
+        return 'local_shipping';
+    }
+  }
+
   abrirNovoImportador(): void {
-    const dialogRef = this.dialog.open(ImportadorFormDialogComponent, {
-      width: '520px',
-      maxWidth: '92vw',
-      autoFocus: true
-    });
-
-    dialogRef.afterClosed().subscribe((created?: Importador) => {
-      if (created) {
-        this.importadores = [...this.importadores, created];
-        this.basicInfoForm.patchValue({ customer_id: created.id });
-      }
-    });
+    this.dialog
+      .open(ImportadorFormDialogComponent, { width: '520px', maxWidth: '92vw', autoFocus: true })
+      .afterClosed()
+      .subscribe((created?: Importador) => {
+        if (created) {
+          this.importadores = [...this.importadores, created];
+          this.importadorOptions = [...this.importadorOptions, { value: created.id, nome: created.name, codigo: created.document ?? null }];
+          this.basicInfoForm.patchValue({ customer_id: created.id });
+        }
+      });
   }
 
-  /** Carrega a lista de produtos reutilizáveis do catálogo para o combo. */
   private carregarProdutos(): void {
     this.produtosLoading = true;
     this.produtoService.listar().subscribe({
@@ -346,35 +366,23 @@ export class ExportacaoFormComponent implements OnInit {
         this.produtos = produtos ?? [];
         this.produtosLoading = false;
       },
-      error: (error) => {
-        console.error('Erro ao carregar produtos:', error);
+      error: () => {
         this.showError('Erro ao carregar produtos');
         this.produtosLoading = false;
       }
     });
   }
 
-  /**
-   * Filtra os produtos do catálogo pelo termo digitado, comparando nome e NCM
-   * de forma case-insensitive. Sem termo, retorna a lista completa.
-   */
   filtrarProdutos(term: string): Produto[] {
     const t = (term ?? '').trim().toLowerCase();
     if (!t) {
       return this.produtos;
     }
-    return this.produtos.filter((p) => {
-      const name = (p.name ?? '').toLowerCase();
-      const ncm = (p.ncm ?? '').toLowerCase();
-      return name.includes(t) || ncm.includes(t);
-    });
+    return this.produtos.filter(
+      (p) => (p.name ?? '').toLowerCase().includes(t) || (p.ncm ?? '').toLowerCase().includes(t)
+    );
   }
 
-  /**
-   * Ao selecionar um produto no combo, reutiliza seus dados cadastrais no item
-   * da exportação (nome, NCM, descrição, unidade, preço e origem). Apenas a
-   * quantidade continua editável pelo usuário.
-   */
   onProdutoSelecionado(item: ExportacaoItem, produtoId: string): void {
     const p = this.produtos.find((prod) => prod.id === produtoId);
     if (!p) {
@@ -385,124 +393,172 @@ export class ExportacaoFormComponent implements OnInit {
     item.ncm_code = p.ncm ?? '';
     item.product_description = p.description ?? '';
     item.unit = p.unit ?? item.unit;
-    item.unit_price = p.standardPrice ?? 0;
+    if (!item.unit_price) {
+      item.unit_price = p.standardPrice ?? 0;
+    }
     item.country_of_origin = p.originCountry ?? item.country_of_origin;
     this.updateProductValue(item);
   }
 
-  /**
-   * Abre o diálogo de cadastro de novo produto. Ao retornar um produto criado,
-   * adiciona-o à lista e, quando um item é informado, o seleciona
-   * automaticamente para aquele item da exportação.
-   */
   abrirNovoProduto(item?: ExportacaoItem): void {
-    const dialogRef = this.dialog.open(ProdutoFormDialogComponent, {
-      width: '560px',
-      maxWidth: '92vw',
-      autoFocus: true
-    });
-
-    dialogRef.afterClosed().subscribe((created?: Produto) => {
-      if (created) {
-        this.produtos = [...this.produtos, created];
-        if (item) {
-          this.onProdutoSelecionado(item, created.id);
+    this.dialog
+      .open(ProdutoFormDialogComponent, { width: '560px', maxWidth: '92vw', autoFocus: true })
+      .afterClosed()
+      .subscribe((created?: Produto) => {
+        if (created) {
+          this.produtos = [...this.produtos, created];
+          if (item) {
+            this.onProdutoSelecionado(item, created.id);
+          }
         }
-      }
-    });
+      });
   }
 
-  private setupAutocompletes(): void {
-    // Filtro para NCM
-    this.filteredNcmCodes = this.productInfoForm.valueChanges.pipe(
-      debounceTime(300),
-      distinctUntilChanged(),
-      switchMap(() => {
-        return of(this.ncmCodes.slice(0, 20));
-      })
-    );
-  }
-
-  private setupAISuggestions(): void {
-    // Configurar sugestões IA baseadas nos dados do form
-    this.basicInfoForm.valueChanges.pipe(
-      debounceTime(1000),
-      distinctUntilChanged()
-    ).subscribe(values => {
-      if (values.destination_country && values.customer_id) {
-        this.getAISuggestions(values);
-      }
-    });
-  }
-
-  private async getAISuggestions(formData: any): Promise<void> {
-    try {
-      this.aiProcessing = true;
-      const suggestions = await this.exportacaoService.getAISuggestions(formData).toPromise();
-      this.aiSuggestions = suggestions || [];
-    } catch (error) {
-      console.error('Erro ao obter sugestões IA:', error);
-    } finally {
-      this.aiProcessing = false;
-    }
-  }
-
-  private populateFormsWithExportacao(exportacao: Exportacao): void {
-    // Guarda a exportação carregada para preservar id/auditoria ao salvar
-    // (funciona tanto no modo dialog quanto no modo rota).
-    this.loadedExportacao = exportacao;
-
-    // Preencher Step 1
+  private populateFormsWithExportacao(e: ExportacaoCompleta): void {
+    this.loadedExportacao = e;
+    this.origem = e.origem ?? 'MANUAL';
+    const x = e as unknown as Record<string, unknown>;
     this.basicInfoForm.patchValue({
-      export_number: exportacao.export_number,
-      export_type: exportacao.export_type,
-      priority: exportacao.priority,
-      is_urgent: exportacao.is_urgent,
-      created_by: exportacao.created_by,
-      // Limitação conhecida: a ExportacaoView do backend ainda não retorna
-      // customer_id ao front, logo em edição o combo pode ficar vazio até que
-      // o usuário selecione novamente o importador.
-      customer_id: exportacao.customer_id ?? '',
-      destination_country: exportacao.destination_country,
-      destination_port: exportacao.destination_port,
-      origin_port: exportacao.origin_port,
-      payment_terms: exportacao.payment_terms,
-      currency: exportacao.currency,
-      exchange_rate: exportacao.exchange_rate,
-      incoterm: exportacao.incoterm,
-      estimated_value: exportacao.estimated_value,
-      description: exportacao.description
+      export_number: e.export_number,
+      export_type: x['export_type'] ?? 'Regular',
+      priority: x['priority'] ?? 'Normal',
+      is_urgent: x['is_urgent'] ?? false,
+      customer_id: e.customer_id ?? '',
+      destination_country: e.destination_country,
+      destination_port: x['destination_port'] ?? '',
+      origin_port: x['origin_port'] ?? '',
+      payment_terms: x['payment_terms'] ?? '',
+      currency: e.currency,
+      exchange_rate: x['exchange_rate'] ?? null,
+      incoterm: e.incoterm,
+      description: x['description'] ?? ''
     });
-
-    // Preencher Step 2 (produtos)
-    if (exportacao.items && exportacao.items.length > 0) {
-      this.exportItems = [...exportacao.items];
-      this.updateProductTotals();
-    }
-
-    // Preencher o custo total (Req 5.5) no step de revisão.
-    this.reviewForm.patchValue({
-      total_cost: exportacao.total_cost ?? null
+    this.exportItems = (e.items ?? []).map((i) => ({
+      ...i,
+      weight: Number((x['item_weights'] as Record<string, number> | undefined)?.[i.product_id] ?? 0),
+      volume: Number((x['item_volumes'] as Record<string, number> | undefined)?.[i.product_id] ?? 0)
+    }));
+    this.updateProductTotals();
+    this.productInfoForm.patchValue({
+      packaging_type: x['packaging_type'] ?? 'Container 20ft',
+      special_handling: x['special_handling'] ?? '',
+      hazardous_material: x['hazardous_material'] ?? false,
+      temperature_controlled: x['temperature_controlled'] ?? false,
+      min_temperature: x['min_temperature'] ?? null,
+      max_temperature: x['max_temperature'] ?? null
     });
-
-    // Preencher Step 3 (logística)
     this.logisticsForm.patchValue({
-      transport_mode: exportacao.transport_mode,
-      carrier_name: exportacao.carrier_name,
-      etd: exportacao.etd ? new Date(exportacao.etd) : null,
-      eta: exportacao.eta ? new Date(exportacao.eta) : null
+      transport_mode: x['transport_mode'] ?? 'MARITIMO',
+      carrier_id: x['carrier_id'] ?? '',
+      vessel_id: x['vessel_id'] ?? '',
+      container_number: x['container_number'] ?? '',
+      seal_number: x['seal_number'] ?? '',
+      etd: parseIsoDate(String(x['etd_planejado'] ?? e.etd ?? '') || null),
+      eta: parseIsoDate(String(x['eta_planejado'] ?? e.eta ?? '') || null),
+      route_description: x['route_description'] ?? '',
+      pickup_address: x['pickup_address'] ?? '',
+      delivery_address: x['delivery_address'] ?? '',
+      insurance_required: x['insurance_required'] ?? false,
+      insurance_value: x['insurance_value'] ?? null,
+      customs_broker: x['customs_broker'] ?? '',
+      freight_forwarder: x['freight_forwarder'] ?? ''
     });
-
-    // Preencher documentos
-    if (exportacao.documents && exportacao.documents.length > 0) {
-      this.documents = [...exportacao.documents];
-    }
+    const docs: Record<string, unknown> = {};
+    Object.keys(this.documentsForm.controls).forEach((k) => {
+      if (x[k] !== undefined) docs[k] = x[k];
+    });
+    this.documentsForm.patchValue(docs);
+    this.reviewForm.patchValue({ total_cost: e.total_cost ?? null });
   }
 
-  // Produtos - Add/Remove/Edit
+  /** Rascunho da Criação Inteligente (lista): o usuário revisa antes de gravar. */
+  private aplicarRascunho(d: ExportDraft): void {
+    this.origem = 'IA';
+    const pais = this.paises.find(
+      (p) => p.nome.toLowerCase() === (d.destination ?? '').toLowerCase() || p.codigo === d.destination
+    );
+    this.basicInfoForm.patchValue({
+      incoterm: d.incoterm || 'FOB',
+      destination_country: pais?.value ?? '',
+      description: d.notes ?? ''
+    });
+    const prod = this.produtos.find(
+      (p) => (d.ncm && p.ncm === d.ncm) || (p.name ?? '').toLowerCase() === (d.product ?? '').toLowerCase()
+    );
+    if (prod) {
+      this.addProduct();
+      const item = this.exportItems[this.exportItems.length - 1];
+      item.quantity = Number(d.quantity) || 0;
+      this.onProdutoSelecionado(item, prod.id);
+    }
+    const porto = this.portosOrigem.find((o) => o.value === d.origin || o.nome.toLowerCase() === (d.origin ?? '').toLowerCase());
+    if (porto) this.basicInfoForm.patchValue({ origin_port: porto.value });
+    this.avisoIa = 'Rascunho gerado pela IA. Selecione o importador e revise todos os campos antes de criar a exportação.';
+  }
+
+  /** Aplica as sugestões aceitas do "Preencher com IA" (texto ou OCR). */
+  aplicarIa(a: AplicacaoIa): void {
+    this.origem = a.resultado.ocrStatus === 'NAO_EXECUTADO' ? 'IA' : this.origem === 'MANUAL' ? 'IA' : this.origem;
+    let produtoId: string | null = null;
+    let quantidade: number | null = null;
+    let preco: number | null = null;
+    for (const s of a.sugestoes) {
+      if (!s.value) continue;
+      switch (s.field) {
+        case 'destination_country': {
+          const p = this.paises.find((o) => o.codigo === s.value || o.nome.toLowerCase() === s.value!.toLowerCase());
+          if (p) this.basicInfoForm.patchValue({ destination_country: p.value });
+          break;
+        }
+        case 'origin_port':
+        case 'destination_port': {
+          const lista = s.field === 'origin_port' ? this.portosOrigem : this.portosDestino;
+          const v = s.value.toLowerCase();
+          const p = lista.find((o) => o.value.toLowerCase() === v || o.nome.toLowerCase().includes(v));
+          if (p) this.basicInfoForm.patchValue({ [s.field]: p.value });
+          break;
+        }
+        case 'customer_id':
+        case 'incoterm':
+        case 'currency':
+        case 'payment_terms':
+        case 'description':
+          this.basicInfoForm.patchValue({ [s.field]: s.value });
+          break;
+        case 'transport_mode':
+          this.logisticsForm.patchValue({ transport_mode: s.value });
+          break;
+        case 'etd':
+        case 'eta':
+          this.logisticsForm.patchValue({ [s.field]: parseIsoDate(s.value) });
+          break;
+        case 'product_id':
+          produtoId = s.value;
+          break;
+        case 'quantity':
+          quantidade = Number(s.value);
+          break;
+        case 'unit_price':
+          preco = Number(s.value);
+          break;
+      }
+    }
+    if (produtoId && this.produtos.some((p) => p.id === produtoId)) {
+      let item = this.exportItems.find((i) => i.product_id === produtoId);
+      if (!item) {
+        this.addProduct();
+        item = this.exportItems[this.exportItems.length - 1];
+      }
+      if (preco && preco > 0) item.unit_price = preco;
+      if (quantidade && quantidade > 0) item.quantity = quantidade;
+      this.onProdutoSelecionado(item, produtoId);
+    }
+    this.avisoIa = 'Campos sugeridos pela IA aplicados. Revise antes de salvar.';
+  }
+
   addProduct(): void {
-    const newItem: ExportacaoItem = {
-      item_id: this.generateId(),
+    this.exportItems.push({
+      item_id: crypto.randomUUID(),
       product_id: '',
       product_name: '',
       product_description: '',
@@ -514,9 +570,7 @@ export class ExportacaoFormComponent implements OnInit {
       weight: 0,
       volume: 0,
       country_of_origin: 'Brasil'
-    };
-
-    this.exportItems.push(newItem);
+    });
     this.updateProductTotals();
   }
 
@@ -526,80 +580,26 @@ export class ExportacaoFormComponent implements OnInit {
   }
 
   updateProductValue(item: ExportacaoItem): void {
-    item.total_value = item.quantity * item.unit_price;
+    item.total_value = Math.round((Number(item.quantity) || 0) * (Number(item.unit_price) || 0) * 100) / 100;
     this.updateProductTotals();
   }
 
   private updateProductTotals(): void {
-    const totalWeight = this.exportItems.reduce((sum, item) => sum + (item.weight || 0), 0);
-    const totalVolume = this.exportItems.reduce((sum, item) => sum + (item.volume || 0), 0);
-    const totalValue = this.exportItems.reduce((sum, item) => sum + item.total_value, 0);
-
     this.productInfoForm.patchValue({
-      total_weight: totalWeight,
-      total_volume: totalVolume
+      total_weight: this.exportItems.reduce((s, i) => s + (Number(i.weight) || 0), 0),
+      total_volume: this.exportItems.reduce((s, i) => s + (Number(i.volume) || 0), 0)
     });
-
     this.basicInfoForm.patchValue({
-      estimated_value: totalValue
+      estimated_value: this.exportItems.reduce((s, i) => s + (Number(i.total_value) || 0), 0)
     });
   }
 
-  // Documentos
-  addDocument(type: 'Invoice' | 'Packing List' | 'DU-E' | 'Certificate' | 'Bill of Lading' | 'Other'): void {
-    const newDoc: ExportacaoDocumento = {
-      document_id: this.generateId(),
-      document_type: type,
-      document_name: `${type}_${new Date().getTime()}`,
-      file_url: '',
-      generated_at: new Date(),
-      status: 'Generated'
-    };
-
-    this.documents.push(newDoc);
-  }
-
-  removeDocument(index: number): void {
-    this.documents.splice(index, 1);
-  }
-
-  // IA Chat
-  sendAIMessage(): void {
-    if (this.aiChat.trim()) {
-      this.aiProcessing = true;
-
-      // Simular processamento IA
-      setTimeout(() => {
-        const response = this.generateAIResponse(this.aiChat);
-        this.aiSuggestions.push({
-          type: 'chat',
-          message: response,
-          timestamp: new Date()
-        });
-        this.aiChat = '';
-        this.aiProcessing = false;
-      }, 1000);
-    }
-  }
-
-  /** Abre o assistente de IA em um diálogo centralizado e responsivo. */
+  /** Assistente: Gemini com as exportações reais do Tenant (contexto desta exportação em edição). */
   openAIAssistant(): void {
     const data: AiAssistantDialogData = {
       messages: this.aiMessages,
-      onSend: (query: string) => {
-        const response = this.generateAIResponse(query);
-        const assistantMessage: AIAssistantMessage = {
-          id: this.generateId(),
-          type: 'assistant',
-          message: response,
-          timestamp: new Date()
-        };
-        return of([assistantMessage]);
-      },
-      secondaryActionLabel: 'Preencher com IA',
-      onSecondaryAction: () => this.autoFillWithAI()
+      onSend: (query: string) => this.exportacaoService.processAIQuery(query, this.exportacaoId)
     };
-
     this.dialog.open(AiAssistantDialogComponent, {
       data,
       width: '560px',
@@ -609,67 +609,6 @@ export class ExportacaoFormComponent implements OnInit {
     });
   }
 
-  private generateAIResponse(message: string): string {
-    // Simulação de resposta IA baseada na mensagem
-    if (message.toLowerCase().includes('ncm')) {
-      return 'Com base no produto informado, sugiro o NCM 1234.56.78. Verificar se há requisitos especiais para este código.';
-    } else if (message.toLowerCase().includes('documento')) {
-      return 'Para este destino, são necessários: Commercial Invoice, Packing List e Certificate of Origin. Posso gerar automaticamente?';
-    } else if (message.toLowerCase().includes('prazo')) {
-      return 'Considerando o destino e modal de transporte, o prazo estimado é de 15-20 dias úteis.';
-    } else {
-      return 'Como posso ajudá-lo com esta exportação? Posso auxiliar com NCM, documentação, prazos e validações.';
-    }
-  }
-
-  // Auto-fill com IA
-  async autoFillWithAI(): Promise<void> {
-    const basicData = this.basicInfoForm.getRawValue();
-    if (!basicData.destination_country || !basicData.customer_id) {
-      this.showError('Informe pelo menos o país de destino e importador para usar a IA');
-      return;
-    }
-
-    this.aiProcessing = true;
-    try {
-      const aiData = await this.exportacaoService.generateExportWithAI(basicData).toPromise();
-
-      if (aiData) {
-        // Aplicar sugestões nos forms
-        this.applyAISuggestions(aiData);
-        this.showSuccess('Formulário preenchido automaticamente pela IA');
-      }
-    } catch (error) {
-      console.error('Erro no preenchimento IA:', error);
-      this.showError('Erro no preenchimento automático');
-    } finally {
-      this.aiProcessing = false;
-    }
-  }
-
-  private applyAISuggestions(aiData: any): void {
-    // Aplicar sugestões no Step 2 (produtos)
-    if (aiData.suggested_products && aiData.suggested_products.length > 0) {
-      this.exportItems = [...aiData.suggested_products];
-      this.updateProductTotals();
-    }
-
-    // Aplicar sugestões no Step 3 (logística)
-    this.logisticsForm.patchValue({
-      transport_mode: aiData.suggested_transport_mode || 'Maritime',
-      etd: aiData.suggested_etd ? new Date(aiData.suggested_etd) : null,
-      eta: aiData.suggested_eta ? new Date(aiData.suggested_eta) : null
-    });
-
-    // Aplicar sugestões no Step 4 (documentos)
-    if (aiData.required_documents && aiData.required_documents.length > 0) {
-      aiData.required_documents.forEach((docType: 'Invoice' | 'Packing List' | 'DU-E' | 'Certificate' | 'Bill of Lading' | 'Other') => {
-        this.addDocument(docType);
-      });
-    }
-  }
-
-  // Navegação do Stepper
   nextStep(): void {
     if (this.stepper.selectedIndex < 4) {
       this.stepper.next();
@@ -682,11 +621,10 @@ export class ExportacaoFormComponent implements OnInit {
     }
   }
 
-  // Validações dos Steps
   isStepValid(stepIndex: number): boolean {
     switch (stepIndex) {
       case 0: return this.basicInfoForm.valid;
-      case 1: return this.productInfoForm.valid && this.exportItems.length > 0;
+      case 1: return this.productInfoForm.valid && this.itensValidos();
       case 2: return this.logisticsForm.valid;
       case 3: return this.documentsForm.valid;
       case 4: return this.reviewForm.valid;
@@ -694,162 +632,104 @@ export class ExportacaoFormComponent implements OnInit {
     }
   }
 
-  // Submit
-  async onSubmit(): Promise<void> {
-    if (!this.isAllFormsValid()) {
-      this.showError('Por favor, preencha todos os campos obrigatórios');
+  private itensValidos(): boolean {
+    return this.exportItems.length > 0 &&
+      this.exportItems.every((i) => !!i.product_id && Number(i.quantity) > 0 && Number(i.unit_price) > 0);
+  }
+
+  onSubmit(): void {
+    if (!(this.basicInfoForm.valid && this.productInfoForm.valid && this.logisticsForm.valid &&
+        this.documentsForm.valid && this.reviewForm.valid && this.itensValidos())) {
+      this.showError('Preencha os campos obrigatórios e selecione produto, quantidade e preço em todos os itens.');
       return;
     }
-
     this.saving = true;
-    try {
-      const exportacaoData = this.buildExportacaoData();
-
-      if (this.isEditMode) {
-        await this.exportacaoService.updateExportacao(exportacaoData.export_id!, exportacaoData).toPromise();
-        this.showSuccess('Exportação atualizada com sucesso');
-      } else {
-        await this.exportacaoService.createExportacao(exportacaoData).toPromise();
-        this.showSuccess('Exportação criada com sucesso');
+    this.erroGeral = null;
+    const id = this.isEditMode ? (this.loadedExportacao?.export_id ?? this.exportacaoId ?? null) : null;
+    this.exportacaoService.salvarCompleta(id, this.buildPayload()).subscribe({
+      next: (r) => {
+        this.saving = false;
+        this.showSuccess(this.isEditMode ? 'Exportação atualizada.' : `Exportação ${r.export_number ?? ''} criada como rascunho.`);
+        if (this.isDialog && this.dialogRef) {
+          this.dialogRef.close(true);
+        } else {
+          this.router.navigate(['/home-logged/exportacoes/gerenciar']);
+        }
+      },
+      error: (err) => {
+        this.saving = false;
+        const msgs = [
+          ...aplicarErrosCampos(this.basicInfoForm, err, this.rotulosIa),
+          ...aplicarErrosCampos(this.reviewForm, err, this.rotulosIa)
+        ];
+        this.erroGeral = msgs.length ? [...new Set(msgs)].join(' · ') : mensagemErro(err, 'exportações');
+        this.showError(this.erroGeral);
       }
+    });
+  }
 
-      if (this.isDialog && this.dialogRef) {
-        this.dialogRef.close(true);
-      } else {
-        this.router.navigate(['/home-logged/exportacoes/gerenciar']);
-      }
-
-    } catch (error) {
-      console.error('Erro ao salvar exportação:', error);
-      this.showError('Erro ao salvar exportação');
-    } finally {
-      this.saving = false;
+  private buildPayload(): SalvarExportacaoPayload {
+    const b = this.basicInfoForm.getRawValue();
+    const p = this.productInfoForm.getRawValue();
+    const l = this.logisticsForm.getRawValue();
+    const d = this.documentsForm.getRawValue();
+    const r = this.reviewForm.getRawValue();
+    const detalhes: Record<string, unknown> = {};
+    for (const k of CAMPOS_DETALHE_BASICO) {
+      detalhes[k] = b[k];
     }
-  }
-
-  private isAllFormsValid(): boolean {
-    return this.basicInfoForm.valid &&
-           this.productInfoForm.valid &&
-           this.logisticsForm.valid &&
-           this.documentsForm.valid &&
-           this.reviewForm.valid &&
-           this.exportItems.length > 0;
-  }
-
-  private buildExportacaoData(): Exportacao {
-    // getRawValue inclui controles desabilitados (ex.: export_number).
-    const basicInfo = this.basicInfoForm.getRawValue();
-    const productInfo = this.productInfoForm.value;
-    const logistics = this.logisticsForm.value;
-    const review = this.reviewForm.value;
-
-    // Exportação sendo editada, seja via dialog (this.data) ou via rota
-    // (this.loadedExportacao). Usada para preservar o id e os campos de
-    // auditoria em ambos os modos de edição.
-    const editing = this.isEditMode ? (this.data?.exportacao ?? this.loadedExportacao) : undefined;
-
+    Object.assign(detalhes, {
+      packaging_type: p.packaging_type,
+      special_handling: p.special_handling,
+      hazardous_material: p.hazardous_material,
+      temperature_controlled: p.temperature_controlled,
+      min_temperature: p.min_temperature,
+      max_temperature: p.max_temperature,
+      total_weight: p.total_weight,
+      total_volume: p.total_volume,
+      item_weights: Object.fromEntries(this.exportItems.map((i) => [i.product_id, Number(i.weight) || 0])),
+      item_volumes: Object.fromEntries(this.exportItems.map((i) => [i.product_id, Number(i.volume) || 0])),
+      transport_mode: l.transport_mode,
+      carrier_id: l.carrier_id || null,
+      carrier_name: this.transportadoras.find((t) => t.value === l.carrier_id)?.nome ?? null,
+      vessel_id: l.vessel_id || null,
+      vessel_flight: this.navios.find((n) => n.value === l.vessel_id)?.nome ?? null,
+      container_number: l.container_number,
+      seal_number: l.seal_number,
+      etd_planejado: toIsoDate(l.etd),
+      eta_planejado: toIsoDate(l.eta),
+      route_description: l.route_description,
+      pickup_address: l.pickup_address,
+      delivery_address: l.delivery_address,
+      insurance_required: l.insurance_required,
+      insurance_value: l.insurance_required ? l.insurance_value : null,
+      customs_broker: l.customs_broker,
+      freight_forwarder: l.freight_forwarder,
+      ...d
+    });
     return {
-      export_id: editing ? editing.export_id : this.generateId(),
-      // Número gerenciado pelo backend: em edição preserva o número existente;
-      // na criação envia vazio para que o backend o gere.
-      export_number: editing ? editing.export_number : (basicInfo.export_number || ''),
-      // Importador selecionado (mapeado para customerId no serviço real).
-      customer_id: basicInfo.customer_id,
-      contract_id: 'cnt_' + this.generateId(), // Required field
-      exporter_id: 'exp_' + this.generateId(), // Required field
-      exporter_name: basicInfo.exporter_name || 'Exportadora Padrão', // Required field
-      // Nome legível derivado do importador selecionado (campo de texto livre removido).
-      importer_name: this.importadorSelecionado?.name ?? '',
-      importer_country: basicInfo.destination_country || '', // Required field
-      destination_country: basicInfo.destination_country,
-
-      // Product required fields
-      product_id: this.exportItems.length > 0 ? this.exportItems[0].product_id : 'prod_' + this.generateId(),
-      product_name: this.exportItems.length > 0 ? this.exportItems[0].product_name : '',
-      ncm_code: this.exportItems.length > 0 ? this.exportItems[0].ncm_code : '',
-      quantity: this.exportItems.reduce((sum, item) => sum + item.quantity, 0),
-      unit: this.exportItems.length > 0 ? (this.exportItems[0].unit as 'MT' | 'KG' | 'TON') : 'MT',
-      packaging_type: productInfo.packaging_type || 'Container',
-
-      // Commercial required fields
-      incoterm: basicInfo.incoterm || 'FOB',
-      currency: basicInfo.currency || 'USD',
-      unit_price: this.exportItems.length > 0 ? this.exportItems[0].unit_price : 0,
-      total_value: this.exportItems.reduce((sum, item) => sum + item.total_value, 0),
-      // Custo total (Custo_Exportacao, Req 5.5): número não-negativo e opcional.
-      // Vazio/none ⇒ undefined (backend trata como zero).
-      total_cost:
-        review.total_cost === null || review.total_cost === undefined || review.total_cost === ''
-          ? undefined
-          : Number(review.total_cost),
-      payment_method: basicInfo.payment_method || 'L/C',
-      payment_terms: basicInfo.payment_terms || '30 days',
-
-      // Logistics required fields
-      port_origin: basicInfo.origin_port || 'Santos',
-      port_destination: basicInfo.destination_port || '',
-      transport_mode: logistics.transport_mode || 'Marítimo',
-
-      // Status fields
-      export_status: editing ? editing.export_status : 'Draft',
-      export_date: editing ? editing.export_date : undefined,
-      export_type: basicInfo.export_type,
-      priority: basicInfo.priority,
-      description: basicInfo.description,
-
-      // Compliance required fields
-      compliance_status: 'Pending',
-      export_license_required: false,
-      mapa_approval: false,
-      vigiagro_status: 'Not Required',
-
-      // AI fields
-      ai_generated: false,
-      ai_confidence_score: 0,
-      ai_risk_score: 0,
-      ai_missing_fields: [],
-      ai_suggestions: this.aiSuggestions || [],
-      ai_auto_fill_enabled: true,
-      ai_document_generation: true,
-      ai_compliance_check: true,
-
-      // Audit fields
-      created_at: editing ? editing.created_at : new Date(),
-      updated_at: new Date(),
-      created_by: basicInfo.created_by || 'current_user',
-      created_by_name: basicInfo.created_by_name || 'Usuário Atual',
-      updated_by: 'current_user',
-      updated_by_name: 'Usuário Atual',
-
-      // Optional fields that may exist
-      is_urgent: basicInfo.is_urgent,
-      completion_percentage: 25,
-      items: this.exportItems,
-      documents: this.documents,
-      carrier_name: logistics.carrier_name,
-      etd: logistics.etd,
-      eta: logistics.eta,
-      siscomex_status: 'Not Sent'
+      customerId: b.customer_id || null,
+      destinationCountry: b.destination_country,
+      incoterm: b.incoterm,
+      currency: b.currency,
+      totalCost: r.total_cost === null || r.total_cost === '' || r.total_cost === undefined ? null : Number(r.total_cost),
+      itens: this.exportItems.map((i) => ({
+        productId: i.product_id,
+        description: i.product_name || i.product_description || '',
+        quantity: Number(i.quantity),
+        unitPrice: Number(i.unit_price)
+      })),
+      detalhes,
+      origem: this.origem
     };
   }
 
-  // Utilitários
-  private generateId(): string {
-    return 'id_' + Math.random().toString(36).substr(2, 9);
-  }
-
   private showSuccess(message: string): void {
-    this.snackBar.open(message, 'Fechar', {
-      duration: 3000,
-      panelClass: ['success-snackbar']
-    });
+    this.snackBar.open(message, 'Fechar', { duration: 3000, panelClass: ['success-snackbar'] });
   }
 
   private showError(message: string): void {
-    this.snackBar.open(message, 'Fechar', {
-      duration: 5000,
-      panelClass: ['error-snackbar']
-    });
+    this.snackBar.open(message, 'Fechar', { duration: 6000, panelClass: ['error-snackbar'] });
   }
 
   onCancel(): void {
@@ -863,17 +743,16 @@ export class ExportacaoFormComponent implements OnInit {
   private loadExportacaoById(id: string): void {
     this.loading = true;
     this.exportacaoService.getExportacaoById(id).subscribe({
-      next: (exportacao: any) => {
-        if (exportacao) {
-          this.populateFormsWithExportacao(exportacao);
+      next: (e) => {
+        if (e) {
+          this.populateFormsWithExportacao(e);
         } else {
           this.showError('Exportação não encontrada');
         }
         this.loading = false;
       },
-      error: (error: any) => {
-        console.error('Erro ao carregar exportação:', error);
-        this.showError('Erro ao carregar dados da exportação');
+      error: (err) => {
+        this.showError(mensagemErro(err, 'exportações', 'Exportação não encontrada.'));
         this.loading = false;
       }
     });

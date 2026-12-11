@@ -4,7 +4,7 @@ import { CambioHttpService } from './cambio-http.service';
 
 export const CAMBIO_SERVICE = new InjectionToken<ICambioService>('CambioService');
 
-// Câmbio usa sempre o backend real (BFF); não há mais adaptador mock.
+// Implementação real sobre o BFF; erros do backend sobem para a tela (sem mock).
 export const cambioServiceProvider: Provider = {
   provide: CAMBIO_SERVICE,
   useClass: CambioHttpService

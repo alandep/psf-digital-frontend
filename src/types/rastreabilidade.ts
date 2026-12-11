@@ -41,6 +41,7 @@ export interface TimelineEvent {
   documents: string[];
   observations: string;
   status: 'completed' | 'current' | 'pending';
+  manual?: boolean;
 }
 
 export interface TraceDocument {
@@ -62,6 +63,8 @@ export interface AITraceInsights {
   alerts: TraceAlert[];
   insights: string[];
   executiveSummary: string;
+  /** IA (Gemini) ou REGRAS. */
+  summarySource?: string;
   chainBreaks: ChainBreak[];
   complianceChecks: ComplianceCheck[];
 }
@@ -114,4 +117,22 @@ export interface RastreabilidadeMetrics {
   avgTraceabilityScore: number;
   pendingDocuments: number;
   chainBreaksDetected: number;
+}
+
+/** POST /bff/rastreabilidade/busca */
+export interface RastreabilidadeBusca {
+  lotes: RastreabilidadeLote[];
+  interpretacao: string;
+  origem: 'IA' | 'LOCAL' | string;
+}
+
+/** POST /bff/rastreabilidade/{id}/eventos (etapas de campo). */
+export interface NovoEventoRastreio {
+  eventType: TimelineEventType;
+  title: string;
+  description: string | null;
+  date: string;
+  location: string | null;
+  responsibleUser: string | null;
+  observations: string | null;
 }

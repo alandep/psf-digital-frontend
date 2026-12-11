@@ -23,6 +23,7 @@ public class AccessProfileJpaAdapter implements AccessProfileRepositoryPort {
 
     private final AccessProfileJpaRepository jpa;
     private final AccessProfileMapper mapper;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Override
     public AccessProfile salvar(AccessProfile profile) {
@@ -51,5 +52,15 @@ public class AccessProfileJpaAdapter implements AccessProfileRepositoryPort {
     @Override
     public void remover(UUID id, UUID org) {
         jpa.deleteByIdAndOrganizationId(id, org);
+    }
+
+    @Override
+    public java.util.Map<String, Long> membrosPorPapel(UUID org) {
+        java.util.Map<String, Long> m = new java.util.HashMap<>();
+        jdbc.query("select upper(role) as r, count(*) as n from organization_membership where organization_id = ? "
+                + "and status in ('ACTIVE','PENDING') group by upper(role)", rs -> {
+                    m.put(rs.getString("r"), rs.getLong("n"));
+                }, org);
+        return m;
     }
 }

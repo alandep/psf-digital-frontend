@@ -28,7 +28,11 @@ import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 
 import { EXPORTACAO_SERVICE } from '../../../services/exportacao/exportacao-service.token';
-import { IExportacaoService } from '../../../services/exportacao/exportacao-service.interface';
+import {
+  IExportacaoService,
+  PainelExportacoes,
+  ValidacaoExportacao
+} from '../../../services/exportacao/exportacao-service.interface';
 import { AI_SERVICE } from '../../../services/ai/ai-service.token';
 import { IAiService } from '../../../services/ai/ai-service.interface';
 import { DOCUMENTS_SERVICE } from '../../../services/documents/documents-service.token';
@@ -92,7 +96,7 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
   // Dados principais
   exportacoes: Exportacao[] = [];
   dataSource = new MatTableDataSource<Exportacao>([]);
-  dashboardData: ExportacaoDashboard | null = null;
+  dashboardData: PainelExportacoes | null = null;
   loading = false;
   
   // Formulário de filtros
@@ -117,7 +121,7 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
   ];
   
   // Filtros disponíveis
-  statusOptions = ['Draft', 'Processing', 'Approved', 'Shipped', 'Completed', 'Blocked'];
+  statusOptions = ['Draft', 'Approved', 'Shipped', 'Completed', 'Cancelled'];
   complianceOptions = ['OK', 'Warning', 'Error', 'Pending'];
   
   // Assistente IA
@@ -208,7 +212,7 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
 
   loadDashboardData(): void {
     this.exportacaoService.getDashboardData().subscribe({
-      next: (dashboard: ExportacaoDashboard) => {
+      next: (dashboard: PainelExportacoes) => {
         this.dashboardData = dashboard;
       },
       error: (error: any) => {
@@ -501,39 +505,10 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
     });
   }
 
-  // Ações rápidas
-  generateDocuments(exportacao: Exportacao): void {
-    this.loading = true;
-    this.exportacaoService.generateDocuments(exportacao.export_id).subscribe({
-      next: (success: boolean) => {
-        this.loading = false;
-        if (success) {
-          this.showSnack('Documentos gerados com sucesso');
-        } else {
-          this.showSnack('Não foi possível gerar os documentos', true);
-        }
-      },
-      error: (error: any) => {
-        console.error('Erro ao gerar documentos:', error);
-        this.loading = false;
-        this.showSnack('Erro ao gerar os documentos', true);
-      }
-    });
-  }
-
-  sendToSiscomex(exportacao: Exportacao): void {
-    this.loading = true;
-    this.exportacaoService.sendToSiscomex(exportacao.export_id).subscribe({
-      next: () => {
-        this.loadExportacoes();
-        this.showSnack('Exportação enviada para o Siscomex');
-      },
-      error: (error: any) => {
-        console.error('Erro ao enviar para o Siscomex:', error);
-        this.loading = false;
-        this.showSnack('Erro ao enviar para o Siscomex', true);
-      }
-    });
+  // Ações rápidas: os documentos aduaneiros são emitidos nos módulos de Documentos (DU-E é registrada
+  // no Siscomex pelo módulo DU-E; aqui a integração é somente leitura).
+  abrirDocumentos(tipo: 'invoice' | 'due'): void {
+    this.router.navigate(['/home-logged/documentos', tipo]);
   }
 
   /**
@@ -594,16 +569,16 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
   validateExportacao(exportacao: Exportacao): void {
     this.loading = true;
     this.exportacaoService.validateExportacao(exportacao.export_id).subscribe({
-      next: (result: { valid: boolean; errors: string[] }) => {
+      next: (result: ValidacaoExportacao) => {
         this.loading = false;
-        if (result.valid) {
-          this.showSnack('Validação concluída: exportação em conformidade');
+        const itens = [...result.errors, ...result.warnings];
+        if (itens.length === 0) {
+          this.showSnack(`Sem pendências. Completude documental ${result.completude}%.`);
         } else {
-          const count = result.errors?.length ?? 0;
           this.showSnack(
-            `Validação encontrou ${count} pendência(s)`,
-            false,
-            6000
+            `Completude ${result.completude}% · ${itens.length} pendência(s): ` + itens.slice(0, 4).join(' • '),
+            !result.valid,
+            12000
           );
         }
       },
@@ -717,11 +692,6 @@ export class ExportacaoListaComponent implements OnInit, AfterViewInit {
 
   getTrendClass(value: number): string {
     return value >= 0 ? 'trend-positive' : 'trend-negative';
-  }
-
-  // Utilitários
-  private generateId(): string {
-    return 'id_' + Math.random().toString(36).substr(2, 9);
   }
 
   // Expose Math to template

@@ -15,7 +15,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
-import { ContractTemplatesMockService } from '../../../../services/contractTemplatesMockService';
+import { TemplatesHttpService } from '../../../services/contratos/templates-http.service';
 import { TemplateFullDialogComponent } from './template-edit-dialog/template-full-dialog.component';
 import {
   TemplateValidationDialogComponent,
@@ -28,7 +28,6 @@ import {
 import {
   ContractTemplate,
   TemplateFilters,
-  TemplateFilterOptions,
   CONTRACT_TYPE_LABELS,
   COMMODITY_LABELS
 } from '../../../../types/contractTemplates';
@@ -59,14 +58,14 @@ import { HasPermissionDirective } from '../../../directives/has-permission.direc
   styleUrls: ['./templates-full.component.scss']
 })
 export class TemplatesFullComponent implements OnInit {
-  private readonly templatesService = inject(ContractTemplatesMockService);
+  private readonly templatesService = inject(TemplatesHttpService);
   private readonly fb = inject(FormBuilder);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
 
   public templates: ContractTemplate[] = [];
-  public filterOptions: TemplateFilterOptions | null = null;
+  public filterOptions: { commodities: { value: string; label: string }[] } | null = null;
   public isLoading = false;
 
   // KPIs
@@ -92,14 +91,9 @@ export class TemplatesFullComponent implements OnInit {
   private loadData(): void {
     this.isLoading = true;
 
-    this.templatesService.getFilterOptions().subscribe({
-      next: (options) => {
-        this.filterOptions = options;
-      },
-      error: () => {
-        this.snackBar.open('Erro ao carregar opções de filtro', 'Fechar', { duration: 3000 });
-      }
-    });
+    this.filterOptions = {
+      commodities: Object.entries(COMMODITY_LABELS).map(([value, label]) => ({ value, label }))
+    };
 
     this.loadTemplates();
   }
@@ -117,9 +111,9 @@ export class TemplatesFullComponent implements OnInit {
         this.calculateKPIs();
         this.isLoading = false;
       },
-      error: () => {
+      error: (e: Error) => {
         this.isLoading = false;
-        this.snackBar.open('Erro ao carregar templates', 'Fechar', { duration: 3000 });
+        this.snackBar.open(e.message, 'Fechar', { duration: 4000 });
       }
     });
   }
@@ -127,7 +121,7 @@ export class TemplatesFullComponent implements OnInit {
   private calculateKPIs(): void {
     this.totalTemplates = this.templates.length;
     this.activeTemplates = this.templates.filter(t => t.active).length;
-    this.templatesComIA = this.templates.filter(t => t.ai_config.ai_enabled).length;
+    this.templatesComIA = this.templates.filter(t => t.ai_config?.ai_enabled).length;
     this.uniqueCommodities = new Set(this.templates.map(t => t.commodity)).size;
   }
 
@@ -174,9 +168,7 @@ export class TemplatesFullComponent implements OnInit {
           this.snackBar.open('Template criado com sucesso!', 'Fechar', { duration: 3000 });
           this.loadTemplates();
         },
-        error: () => {
-          this.snackBar.open('Erro ao criar template', 'Fechar', { duration: 3000 });
-        }
+        error: (e: Error) => this.erroCampos(e)
       });
     });
   }
@@ -200,9 +192,7 @@ export class TemplatesFullComponent implements OnInit {
           this.snackBar.open('Template atualizado com sucesso!', 'Fechar', { duration: 3000 });
           this.loadTemplates();
         },
-        error: () => {
-          this.snackBar.open('Erro ao atualizar template', 'Fechar', { duration: 3000 });
-        }
+        error: (e: Error) => this.erroCampos(e)
       });
     });
   }
@@ -211,8 +201,9 @@ export class TemplatesFullComponent implements OnInit {
     this.editTemplate(template);
   }
 
+  /** Contratos usam o template ao serem criados (campo Template no Novo Contrato) e no PDF. */
   public generateContract(template: ContractTemplate): void {
-    this.snackBar.open('Gerando contrato a partir do template...', 'Fechar', { duration: 3000 });
+    this.snackBar.open(`Selecione o template ${template.template_name} no Novo Contrato.`, 'Fechar', { duration: 4000 });
     this.router.navigate(['/home-logged/contratos/novo']);
   }
 
@@ -224,9 +215,7 @@ export class TemplatesFullComponent implements OnInit {
         this.snackBar.open('Template duplicado com sucesso!', 'Fechar', { duration: 3000 });
         this.loadTemplates();
       },
-      error: () => {
-        this.snackBar.open('Erro ao duplicar template', 'Fechar', { duration: 3000 });
-      }
+      error: (e: Error) => this.erroCampos(e)
     });
   }
 
@@ -236,9 +225,7 @@ export class TemplatesFullComponent implements OnInit {
         this.snackBar.open(`Nova versão ${newVersion.version} criada!`, 'Fechar', { duration: 3000 });
         this.loadTemplates();
       },
-      error: () => {
-        this.snackBar.open('Erro ao criar nova versão', 'Fechar', { duration: 3000 });
-      }
+      error: (e: Error) => this.erroCampos(e)
     });
   }
 
@@ -260,36 +247,34 @@ export class TemplatesFullComponent implements OnInit {
           data
         });
       },
-      error: () => {
-        this.snackBar.open('Erro ao validar template', 'Fechar', { duration: 3000 });
-      }
+      error: (e: Error) => this.erroCampos(e)
     });
   }
 
   public analyzeRisk(template: ContractTemplate): void {
     this.templatesService.analyzeRisk(template).subscribe({
-      next: (analysis) => {
-        const riskLevel = analysis.overallRisk;
-        const message = `Risco ${riskLevel.toUpperCase()}: ${analysis.risks.length} riscos identificados`;
-        this.snackBar.open(message, 'Fechar', { duration: 5000 });
+      next: (a) => {
+        const itens = [...(a.factors ?? []), ...(a.recommendations ?? [])].slice(0, 4);
+        const fonte = a.source === 'IA+REGRAS' ? 'Gemini + regras' : 'regras';
+        this.snackBar.open(
+          `Risco ${a.risk_level ?? '-'} (${a.risk_score ?? 0}/100, ${fonte})${itens.length ? ': ' + itens.join(' · ') : ''}${a.aviso ? ' — ' + a.aviso : ''}`,
+          'Fechar',
+          { duration: 10000 }
+        );
       },
-      error: () => {
-        this.snackBar.open('Erro ao analisar riscos', 'Fechar', { duration: 3000 });
-      }
+      error: (e: Error) => this.erroCampos(e)
     });
   }
 
   public toggleActive(template: ContractTemplate): void {
     const newStatus = !template.active;
 
-    this.templatesService.updateTemplate(template.template_id!, { active: newStatus }).subscribe({
+    this.templatesService.updateTemplate(template.template_id!, { ...template, active: newStatus }).subscribe({
       next: () => {
         this.snackBar.open(`Template ${newStatus ? 'ativado' : 'desativado'} com sucesso!`, 'Fechar', { duration: 3000 });
         this.loadTemplates();
       },
-      error: () => {
-        this.snackBar.open('Erro ao alterar status do template', 'Fechar', { duration: 3000 });
-      }
+      error: (e: Error) => this.erroCampos(e)
     });
   }
 
@@ -318,14 +303,17 @@ export class TemplatesFullComponent implements OnInit {
           this.snackBar.open('Template excluído com sucesso!', 'Fechar', { duration: 3000 });
           this.loadTemplates();
         },
-        error: () => {
-          this.snackBar.open('Erro ao excluir template', 'Fechar', { duration: 3000 });
-        }
+        error: (e: Error) => this.erroCampos(e)
       });
     });
   }
 
   // ========== HELPER METHODS ==========
+
+  private erroCampos(e: Error & { errors?: { field?: string; message: string }[] }): void {
+    const l = e.errors ?? [];
+    this.snackBar.open(l.length ? l.map((x) => x.message).join(' · ') : e.message, 'Fechar', { duration: 7000 });
+  }
 
   public getContractTypeLabel(type: string): string {
     return CONTRACT_TYPE_LABELS[type as keyof typeof CONTRACT_TYPE_LABELS] || type;

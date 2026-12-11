@@ -660,18 +660,10 @@ export class CertificacoesComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async loadCertificationDetails(certificationId: string): Promise<void> {
-    try {
-      this.isLoading = true;
-      // Simular carregamento de detalhes
-      this.countryCompliances = [];
-      this.aiSuggestions = [];
-      this.showMessage('Detalhes carregados', 'success');
-    } catch {
-      this.showMessage('Erro ao carregar detalhes da certificação', 'error');
-    } finally {
-      this.isLoading = false;
-    }
+  /** Conformidade por país e sugestões de IA ainda não têm fonte no backend; ficam vazias. */
+  private async loadCertificationDetails(_certificationId: string): Promise<void> {
+    this.countryCompliances = [];
+    this.aiSuggestions = [];
   }
 
   saveCertification(): void {

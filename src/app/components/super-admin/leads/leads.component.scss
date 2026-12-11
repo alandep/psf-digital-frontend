@@ -60,3 +60,8 @@
 }
 .status-btn { padding: 0 4px; min-width: 0; line-height: normal; }
 .no-data-cell { padding: 24px; text-align: center; color: #90a4ae; font-size: 0.92rem; }
+
+.leads-erro { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 8px; background: #ffebee; color: #c62828; }
+.leads-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.leads-header .acoes { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+

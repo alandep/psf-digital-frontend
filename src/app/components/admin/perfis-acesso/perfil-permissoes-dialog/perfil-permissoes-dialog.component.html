@@ -20,14 +20,15 @@
     <form [formGroup]="form" class="perfil-form">
       <mat-form-field appearance="outline" class="field-name">
         <mat-label>Nome do perfil</mat-label>
-        <input matInput formControlName="name" placeholder="Ex.: Exportador" maxlength="60" />
+        <input matInput formControlName="name" placeholder="Ex.: Exportador" maxlength="80" />
+        <mat-error *ngIf="form.get('name')?.hasError('servidor')">{{ form.get('name')?.getError('servidor') }}</mat-error>
         <mat-error *ngIf="form.get('name')?.hasError('required')">Nome é obrigatório</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="field-desc">
         <mat-label>Descrição</mat-label>
         <input matInput formControlName="description"
-               placeholder="Breve descrição do perfil" maxlength="200" />
+               placeholder="Breve descrição do perfil" maxlength="300" />
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="field-color">
@@ -60,7 +61,7 @@
         <mat-checkbox class="master-check"
                       [checked]="isGlobalAllChecked()"
                       [indeterminate]="isGlobalIndeterminate()"
-                      (change)="toggleGlobalAll($event.checked)">
+                      [disabled]="readonly" (change)="toggleGlobalAll($event.checked)">
           Marcar tudo / Desmarcar tudo
         </mat-checkbox>
         <span class="counter">
@@ -78,7 +79,7 @@
                           (click)="$event.stopPropagation()"
                           [checked]="isModuleAllChecked(mod)"
                           [indeterminate]="isModuleIndeterminate(mod)"
-                          (change)="toggleModuleAll(mod, $event.checked)">
+                          [disabled]="readonly" (change)="toggleModuleAll(mod, $event.checked)">
             </mat-checkbox>
             <mat-icon class="module-icon">{{ mod.icon }}</mat-icon>
             <span class="module-name">{{ mod.moduleName }}</span>
@@ -93,7 +94,7 @@
             <mat-checkbox class="screen-master"
                           [checked]="isScreenAllChecked(screen)"
                           [indeterminate]="isScreenIndeterminate(screen)"
-                          (change)="toggleScreenAll(screen, $event.checked)"
+                          [disabled]="readonly" (change)="toggleScreenAll(screen, $event.checked)"
                           matTooltip="Todas as ações desta tela">
             </mat-checkbox>
             <mat-icon class="screen-icon">{{ screen.icon }}</mat-icon>
@@ -106,7 +107,7 @@
             <mat-checkbox *ngFor="let action of screen.actions"
                           class="action-check"
                           [checked]="isActionChecked(screen.screenId, action)"
-                          (change)="toggleAction(screen, action)">
+                          [disabled]="readonly" (change)="toggleAction(screen, action)">
               {{ actionLabels[action] }}
             </mat-checkbox>
           </div>
@@ -122,9 +123,16 @@
 
   </mat-dialog-content>
 
+  <div class="erro-servidor" *ngIf="erroServidor.length">
+    <mat-icon>error_outline</mat-icon><span>{{ erroServidor.join(' • ') }}</span>
+  </div>
+  <div class="aviso-leitura" *ngIf="readonly">
+    <mat-icon>lock</mat-icon><span>Somente visualização. Perfis do sistema são fixos; use Duplicar para criar uma versão personalizada.</span>
+  </div>
+
   <mat-dialog-actions class="dialog-footer" align="end">
-    <button mat-button (click)="cancel()">Cancelar</button>
-    <button mat-raised-button color="primary" (click)="save()" [disabled]="form.invalid">
+    <button mat-button (click)="cancel()">{{ readonly ? 'Fechar' : 'Cancelar' }}</button>
+    <button mat-raised-button color="primary" *ngIf="!readonly" (click)="save()" [disabled]="form.invalid || saving || selectedCount() === 0">
       <mat-icon>save</mat-icon> Salvar
     </button>
   </mat-dialog-actions>

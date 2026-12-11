@@ -10,7 +10,7 @@
   </div>
   <div class="detail-header-actions">
     <span class="status-chip" [ngClass]="getStatusColor(instrument.status)">{{ instrument.status }}</span>
-    <button mat-icon-button class="close-btn" mat-dialog-close aria-label="Fechar">
+    <button mat-icon-button class="close-btn" (click)="fechar()" aria-label="Fechar">
       <mat-icon>close</mat-icon>
     </button>
   </div>
@@ -70,5 +70,38 @@
         </div>
       </div>
     </mat-tab>
-  </mat-tab-group>
-</mat-dialog-content>
+    <mat-tab label="Ações">
+      <div class="tab-content">
+        <div class="acoes-tf">
+          <div>
+            <h4>Status ({{ instrument.status }})</h4>
+            @for (p of proximos; track p.status) {
+              <button mat-stroked-button [color]="p.status === 'CANCELADA' ? 'warn' : 'primary'" (click)="mudarStatus(p.status)" [disabled]="processando">{{ p.rotulo }}</button>
+            }
+            @if (!proximos.length) { <p>Instrumento encerrado; não há mudanças de status.</p> }
+          </div>
+          @if (emVigor) {
+            <div>
+              <h4>Registrar emenda ({{ instrument.amendments }} até agora)</h4>
+              <mat-form-field appearance="outline" style="width: 100%">
+                <mat-label>Descrição da emenda</mat-label>
+                <textarea matInput rows="2" [(ngModel)]="emendaDescricao" maxlength="800"></textarea>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Novo valor (opcional)</mat-label>
+                <input matInput type="number" min="0" [(ngModel)]="emendaValor">
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Novo vencimento (opcional)</mat-label>
+                <input matInput [matDatepicker]="dEm" [(ngModel)]="emendaVencimento" placeholder="dd/mm/aaaa">
+                <mat-datepicker-toggle matSuffix [for]="dEm"></mat-datepicker-toggle>
+                <mat-datepicker #dEm></mat-datepicker>
+              </mat-form-field>
+              <button mat-raised-button color="primary" (click)="registrarEmenda()" [disabled]="processando || !emendaDescricao.trim()">Registrar emenda</button>
+              <button mat-stroked-button (click)="editar()" style="margin-left: 8px">Editar dados</button>
+            </div>
+          }
+        </div>
+      </div>
+    </mat-tab>
+  </mat-tab-group></mat-dialog-content>

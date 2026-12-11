@@ -13,6 +13,9 @@ public interface NcmClassificationUseCase {
     /** Creates the classification when {@code id} is null, otherwise updates it. */
     NcmClassificationView salvar(SalvarNcmClassificationCommand cmd);
 
+    /** Removes the classification of the current organization. */
+    void excluir(UUID id);
+
     /** Command to create or update an NCM classification. */
     record SalvarNcmClassificationCommand(
             UUID id,

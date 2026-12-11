@@ -1,102 +1,86 @@
-<!-- Main Container -->
 <div class="configuracoes-container">
-
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header -->
+  @if (carregando() || salvando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
         <mat-icon class="header-icon">settings</mat-icon>
         <div class="title-content">
           <h1>Configurações do Sistema</h1>
-          <p class="subtitle">Gerencie os parâmetros e preferências da plataforma EIP</p>
+          <p class="subtitle">Parâmetros da sua empresa. Cada item mostra onde é aplicado.</p>
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button class="save-btn" [disabled]="!hasChanges" (click)="saveChanges()">
-          <mat-icon>save</mat-icon> Salvar Alterações
+        @if (alteradas() > 0) { <button mat-button class="save-btn" (click)="descartar()"><mat-icon>undo</mat-icon> Descartar</button> }
+        <button mat-raised-button class="save-btn" *appHasPermission="'admin/configuracoes:edit'" [disabled]="alteradas() === 0 || salvando() || form.invalid" (click)="salvar()">
+          <mat-icon>save</mat-icon> Salvar Alterações{{ alteradas() ? ' (' + alteradas() + ')' : '' }}
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Content Area -->
-  <div class="config-layout">
+  @if (erro(); as e) { <div class="erro-geral"><mat-icon>error_outline</mat-icon>{{ e }}</div> }
 
-    <!-- Left Side: Category Navigation -->
-    <mat-card class="categories-card">
-      <mat-card-content>
-        <div class="category-nav">
-          <button *ngFor="let group of configGroups"
-                  class="category-item"
-                  [class.active]="selectedCategory === group.category"
-                  (click)="selectCategory(group.category)">
-            <mat-icon class="category-icon">{{ group.icon }}</mat-icon>
-            <div class="category-info">
-              <span class="category-label">{{ group.label }}</span>
-              <span class="category-desc">{{ group.description }}</span>
-            </div>
+  <div class="config-layout">
+    <mat-card class="categories-card"><mat-card-content>
+      <div class="category-nav">
+        @for (c of categorias(); track c.codigo) {
+          <button type="button" class="category-item" [class.active]="selecionada() === c.codigo" (click)="selecionada.set(c.codigo)">
+            <mat-icon class="category-icon">{{ c.icone }}</mat-icon>
+            <div class="category-info"><span class="category-label">{{ c.rotulo }}</span><span class="category-desc">{{ c.descricao }}</span></div>
             <mat-icon class="arrow-icon">chevron_right</mat-icon>
           </button>
-        </div>
-      </mat-card-content>
-    </mat-card>
+        }
+      </div>
+    </mat-card-content></mat-card>
 
-    <!-- Right Side: Config Items Form -->
-    <mat-card class="config-form-card" *ngIf="selectedGroup">
-      <mat-card-header>
-        <mat-icon mat-card-avatar class="form-header-icon">{{ selectedGroup.icon }}</mat-icon>
-        <mat-card-title>{{ selectedGroup.label }}</mat-card-title>
-        <mat-card-subtitle>{{ selectedGroup.description }}</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <form [formGroup]="configForm" class="config-form" *ngIf="configForm">
-
-          <div class="config-item" *ngFor="let item of selectedGroup.items">
-            <div class="config-item-header">
-              <span class="config-label">{{ item.label }}</span>
-              <span class="config-meta">
-                Modificado em {{ formatDate(item.lastModified) }} por {{ item.modifiedBy }}
-              </span>
-            </div>
-            <p class="config-description">{{ item.description }}</p>
-
-            <!-- TEXT Input -->
-            <mat-form-field *ngIf="item.type === 'TEXT'" appearance="outline" class="config-field">
-              <mat-label>{{ item.label }}</mat-label>
-              <input matInput [formControlName]="item.key">
-            </mat-form-field>
-
-            <!-- NUMBER Input -->
-            <mat-form-field *ngIf="item.type === 'NUMBER'" appearance="outline" class="config-field">
-              <mat-label>{{ item.label }}</mat-label>
-              <input matInput type="number" [formControlName]="item.key">
-            </mat-form-field>
-
-            <!-- SELECT Input -->
-            <mat-form-field *ngIf="item.type === 'SELECT'" appearance="outline" class="config-field">
-              <mat-label>{{ item.label }}</mat-label>
-              <mat-select [formControlName]="item.key">
-                <mat-option *ngFor="let opt of item.options" [value]="opt">{{ opt }}</mat-option>
-              </mat-select>
-            </mat-form-field>
-
-            <!-- BOOLEAN Input -->
-            <div *ngIf="item.type === 'BOOLEAN'" class="toggle-field">
-              <mat-slide-toggle [formControlName]="item.key" color="primary">
-                {{ configForm.get(item.key)?.value ? 'Ativado' : 'Desativado' }}
-              </mat-slide-toggle>
-            </div>
-
-            <mat-divider></mat-divider>
-          </div>
-
-        </form>
-      </mat-card-content>
-    </mat-card>
-
+    @if (grupo(); as g) {
+      <mat-card class="config-form-card">
+        <mat-card-header><mat-icon mat-card-avatar class="form-header-icon">{{ g.icone }}</mat-icon>
+          <mat-card-title>{{ g.rotulo }}</mat-card-title><mat-card-subtitle>{{ g.descricao }}</mat-card-subtitle></mat-card-header>
+        <mat-card-content>
+          <form [formGroup]="form" class="config-form">
+            @for (i of g.itens; track i.chave) {
+              <div class="config-item">
+                <div class="config-item-header">
+                  <span class="config-label">{{ i.rotulo }}</span>
+                  <span class="config-meta">
+                    @if (i.alteradoEm) { Modificado em {{ i.alteradoEm | date:'dd/MM/yyyy HH:mm' }}{{ i.alteradoPor ? ' por ' + i.alteradoPor : '' }} }
+                    @else if (i.tipo !== 'INFO') { Valor padrão }
+                  </span>
+                </div>
+                <p class="config-description">{{ i.descricao }}</p>
+                @switch (i.tipo) {
+                  @case ('BOOLEANO') {
+                    <div class="toggle-field">
+                      <mat-slide-toggle [formControlName]="k(i.chave)" color="primary">{{ form.get(k(i.chave))?.value ? 'Ativado' : 'Desativado' }}</mat-slide-toggle>
+                    </div>
+                  }
+                  @case ('INTEIRO') {
+                    <mat-form-field appearance="outline" class="config-field"><mat-label>{{ i.rotulo }}</mat-label>
+                      <input matInput type="number" [formControlName]="k(i.chave)" [min]="i.minimo" [max]="i.maximo" step="1">
+                      <mat-hint>De {{ i.minimo }} a {{ i.maximo }}</mat-hint>
+                      <mat-error>{{ form.get(k(i.chave))?.getError('servidor') ?? 'Use um número de ' + i.minimo + ' a ' + i.maximo }}</mat-error></mat-form-field>
+                  }
+                  @case ('OPCAO') {
+                    <mat-form-field appearance="outline" class="config-field"><mat-label>{{ i.rotulo }}</mat-label>
+                      <mat-select [formControlName]="k(i.chave)">@for (o of i.opcoes; track o) { <mat-option [value]="o">{{ o }}</mat-option> }</mat-select></mat-form-field>
+                  }
+                  @default {
+                    <div class="info-field"><mat-icon>info</mat-icon><strong>{{ i.valor }}</strong>
+                      @if (i.rota) { <button mat-button color="primary" type="button" (click)="ir(i.rota)">Abrir</button> }</div>
+                  }
+                }
+                <p class="aplicado"><mat-icon>place</mat-icon>Aplicado em: {{ i.aplicadoEm }}</p>
+                @if (i.personalizado && i.tipo !== 'INFO') {
+                  <button mat-button type="button" class="restaurar" *appHasPermission="'admin/configuracoes:edit'" (click)="restaurar(i.chave)">
+                    <mat-icon>restart_alt</mat-icon> Restaurar padrão ({{ i.padrao === 'true' ? 'Ativado' : i.padrao === 'false' ? 'Desativado' : i.padrao }})</button>
+                }
+                <mat-divider></mat-divider>
+              </div>
+            }
+          </form>
+        </mat-card-content>
+      </mat-card>
+    }
   </div>
-
 </div>

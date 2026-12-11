@@ -19,6 +19,8 @@ import { AI_SERVICE } from '../../../services/ai/ai-service.token';
 import { IAiService } from '../../../services/ai/ai-service.interface';
 import { AiAnalysisResult, AiJobView, AiUsageView, NcmClassificationResult } from '../../../../types/ai-hub';
 import { AiFriendlyError, toAiFriendlyError } from '../../../../types/ai-error';
+import { ConhecimentoHttpService } from '../../../services/conhecimento/conhecimento-http.service';
+import { htmlAjuda, respostaUtil } from '../../../services/conhecimento/ajuda-eip';
 
 // Metadados de uso devolvidos pelo backend (provider/model/unidades). Exibidos
 // no rodape de cada resposta de IA; ocrPages so e mostrado para extracao de
@@ -61,6 +63,7 @@ interface PendingRequest {
 // Tasks suportadas pelo Assistente. CHAT e o modo livre; os demais acionam os
 // agentes estruturados do backend via AI_SERVICE.analisar.
 type AiTaskId =
+  | 'AJUDA_EIP'
   | 'CHAT'
   | 'NCM_CLASSIFICATION'
   | 'DOCUMENT_SUMMARY'
@@ -116,6 +119,7 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
   // Fonte unica de respostas: nenhum texto e gerado localmente. Toda resposta
   // vem do backend real/mock via o token AI_SERVICE.
   private readonly ai = inject<IAiService>(AI_SERVICE);
+  private readonly conhecimento = inject(ConhecimentoHttpService);
 
   // Navegacao usada pela afordancia "Comprar creditos de IA" (Req 6.2), que
   // leva o usuario a tela de assinatura/planos quando a quota se esgota.
@@ -157,9 +161,10 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
 
   // Agente selecionado. Chat livre por padrao; o seletor permite acionar um
   // agente estruturado para a proxima mensagem enviada.
-  public selectedTask: AiTaskId = 'CHAT';
+  public selectedTask: AiTaskId = 'AJUDA_EIP';
 
   public readonly taskOptions: AiTaskOption[] = [
+    { id: 'AJUDA_EIP', label: 'Ajuda do EIP (como usar)', icon: 'help' },
     { id: 'CHAT', label: 'Chat livre', icon: 'chat' },
     { id: 'NCM_CLASSIFICATION', label: 'Classificação NCM', icon: 'category' },
     { id: 'DOCUMENT_SUMMARY', label: 'Resumo de documento', icon: 'summarize' },
@@ -175,6 +180,8 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
   // mapeia para capacidade inexistente (Req 9.3). As cinco tasks abaixo sao as
   // Capacidades_Reais do backend (Req 12.1-12.5).
   public quickActions: QuickAction[] = [
+    { label: 'Como faço uma exportação?', command: 'Como faço uma exportação? Quais campos e cadastros são obrigatórios?', icon: 'help', task: 'AJUDA_EIP' },
+    { label: 'Documentos obrigatórios', command: 'Quais documentos são obrigatórios para exportar ', icon: 'description', task: 'AJUDA_EIP' },
     { label: 'Classificar NCM', command: 'Classifique o NCM do produto: ', icon: 'category', task: 'NCM_CLASSIFICATION' },
     { label: 'Resumir documento', command: 'Resuma o seguinte documento: ', icon: 'summarize', task: 'DOCUMENT_SUMMARY' },
     { label: 'Traduzir texto', command: 'Traduza o seguinte texto: ', icon: 'translate', task: 'TRANSLATION' },
@@ -434,6 +441,12 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
     this.messages.push(loadingMessage);
     setTimeout(() => this.scrollToBottom(), 100);
 
+    // Ajuda do EIP: responde pela Central de Conhecimento (base do EIP), com fontes.
+    if (task === 'AJUDA_EIP') {
+      this.processAjuda(userMessage, loadingMessage);
+      return;
+    }
+
     // Fluxo assincrono opcional (Req 4.3/4.4/4.5): dispara o job e faz polling
     // do status ate um estado terminal.
     if (this.async) {
@@ -471,6 +484,41 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
         // Exibe o Erro_IA especifico por tipo, sem fallback mockado (Req 6).
         this.applyError(loadingMessage, err);
       }
+    });
+  }
+
+  // Ajuda do EIP: "Pergunte a Central". Sem artigos relacionados, cai no chat livre da IA.
+  private processAjuda(userMessage: string, loadingMessage: ChatMessage): void {
+    this.conhecimento.perguntar(userMessage).subscribe({
+      next: (r) => {
+        if (!respostaUtil(r)) {
+          this.fallbackChat(userMessage, loadingMessage);
+          return;
+        }
+        loadingMessage.loading = false;
+        loadingMessage.content = htmlAjuda(r);
+        this.isProcessing = false;
+        this.loadUsage();
+        setTimeout(() => this.scrollToBottom(), 100);
+      },
+      error: () => this.fallbackChat(userMessage, loadingMessage)
+    });
+  }
+
+  private fallbackChat(userMessage: string, loadingMessage: ChatMessage): void {
+    this.ai.analisar({ task: 'CHAT', input: userMessage }).subscribe({
+      next: (result: AiAnalysisResult) => {
+        loadingMessage.loading = false;
+        loadingMessage.content = result.output ?? '';
+        loadingMessage.meta = {
+          provider: result.provider, model: result.model, inputUnits: result.inputUnits,
+          outputUnits: result.outputUnits, ocrPages: result.ocrPages, task: 'CHAT'
+        };
+        this.isProcessing = false;
+        this.loadUsage();
+        setTimeout(() => this.scrollToBottom(), 100);
+      },
+      error: (err: unknown) => this.applyError(loadingMessage, err)
     });
   }
 
@@ -645,6 +693,6 @@ export class AiCopilotSimpleComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   private generateId(): string {
-    return Math.random().toString(36).substring(2) + Date.now().toString(36);
+    return crypto.randomUUID();
   }
 }

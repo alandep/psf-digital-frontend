@@ -1,10 +1,7 @@
-@if (isLoading) {
+@if (carregando() || exportando()) {
   <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar>
 }
-
 <div class="fornecedores-container">
-
-  <!-- Page Header -->
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
@@ -15,203 +12,139 @@
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button (click)="openNewSupplierDialog()" *appHasPermission="'supply-chain/fornecedores:create'">
+        <button mat-raised-button (click)="novo()" *appHasPermission="'supply-chain/fornecedores:create'">
           <mat-icon>add_business</mat-icon> Novo Fornecedor
         </button>
-        <button mat-icon-button [matMenuTriggerFor]="exportMenu" matTooltip="Exportar" *appHasPermission="'supply-chain/fornecedores:export'">
+        <button mat-icon-button [matMenuTriggerFor]="exportMenu" matTooltip="Exportar" [disabled]="exportando()"
+                *appHasPermission="'supply-chain/fornecedores:export'">
           <mat-icon>download</mat-icon>
         </button>
         <mat-menu #exportMenu="matMenu">
-          <button mat-menu-item (click)="exportPDF()">
-            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
-          </button>
-          <button mat-menu-item (click)="exportCSV()">
-            <mat-icon>grid_on</mat-icon> Exportar CSV
-          </button>
+          <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> Exportar PDF</button>
+          <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> Exportar CSV</button>
         </mat-menu>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard -->
-  @if (metrics) {
-    <div class="kpi-dashboard">
-      <mat-card class="kpi-card kpi-total">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>factory</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ metrics.totalSuppliers }}</span>
-            <span class="kpi-label">Total Fornecedores</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
+  <div class="kpi-dashboard">
+    <mat-card class="kpi-card kpi-total"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>factory</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ kpis()?.total ?? '—' }}</span><span class="kpi-label">Total Fornecedores</span></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-qualified"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>verified</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ kpis()?.qualificados ?? '—' }}</span><span class="kpi-label">Qualificados</span></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-pending"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>hourglass_empty</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ kpis()?.pendentes ?? '—' }}</span><span class="kpi-label">Pendentes</span></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-highrisk"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>warning</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value kpi-value-danger">{{ kpis()?.altoRisco ?? '—' }}</span>
+        <span class="kpi-label" matTooltip="Score de risco 60 ou mais">Alto Risco</span></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-avgrisk"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>speed</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ kpis()?.scoreMedioRisco ?? '—' }}</span><span class="kpi-label">Score Médio Risco</span></div>
+    </mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-delivery"><mat-card-content>
+      <div class="kpi-icon"><mat-icon>local_shipping</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ kpis()?.performanceEntrega != null ? kpis()!.performanceEntrega + '%' : '—' }}</span>
+        <span class="kpi-label" matTooltip="Entregas no prazo nos últimos 12 meses, das avaliações registradas">Performance Entrega</span></div>
+    </mat-card-content></mat-card>
+  </div>
 
-      <mat-card class="kpi-card kpi-qualified">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>verified</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ metrics.qualified }}</span>
-            <span class="kpi-label">Qualificados</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-
-      <mat-card class="kpi-card kpi-pending">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>hourglass_empty</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ metrics.pending }}</span>
-            <span class="kpi-label">Pendentes</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-
-      <mat-card class="kpi-card kpi-highrisk">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>warning</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value kpi-value-danger">{{ metrics.highRisk }}</span>
-            <span class="kpi-label">Alto Risco</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-
-      <mat-card class="kpi-card kpi-avgrisk">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>speed</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ metrics.avgRiskScore }}</span>
-            <span class="kpi-label">Score Médio Risco</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-
-      <mat-card class="kpi-card kpi-delivery">
-        <mat-card-content>
-          <div class="kpi-icon"><mat-icon>local_shipping</mat-icon></div>
-          <div class="kpi-info">
-            <span class="kpi-value">{{ metrics.avgDeliveryPerformance }}%</span>
-            <span class="kpi-label">Performance Entrega</span>
-          </div>
-        </mat-card-content>
-      </mat-card>
-    </div>
-  }
-
-  <!-- Filters -->
   <mat-card class="filters-card">
     <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
+      <form [formGroup]="filtros" class="filters-form">
         <div class="filter-row">
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Buscar</mat-label>
-            <input matInput formControlName="searchText" placeholder="Nome, contato, país...">
+            <input matInput formControlName="q" placeholder="Nome, documento, contato, cidade..." maxlength="120">
             <mat-icon matPrefix>search</mat-icon>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Categoria</mat-label>
-            <mat-select formControlName="category">
+            <mat-select formControlName="categoria">
               <mat-option value="">Todas</mat-option>
-              @for (c of categories; track c) {
-                <mat-option [value]="c">{{ getCategoryLabel(c) }}</mat-option>
-              }
+              @for (c of categorias; track c) { <mat-option [value]="c">{{ catLabel[c] }}</mat-option> }
             </mat-select>
           </mat-form-field>
-
           <mat-form-field appearance="outline" class="filter-field">
             <mat-label>Status</mat-label>
-            <mat-select formControlName="qualificationStatus">
+            <mat-select formControlName="status">
               <mat-option value="">Todos</mat-option>
-              @for (s of statuses; track s) {
-                <mat-option [value]="s">{{ getStatusLabel(s) }}</mat-option>
-              }
+              @for (s of statuses; track s) { <mat-option [value]="s">{{ stLabel[s] }}</mat-option> }
             </mat-select>
           </mat-form-field>
-
           <div class="filter-actions">
-            <button mat-button (click)="clearFilters()" class="clear-filters-btn">
-              <mat-icon>clear_all</mat-icon> Limpar
-            </button>
+            <button mat-button type="button" (click)="limpar()" class="clear-filters-btn"><mat-icon>clear_all</mat-icon> Limpar</button>
           </div>
         </div>
       </form>
     </mat-card-content>
   </mat-card>
 
-  <!-- Results Table -->
   <mat-card class="results-card">
     <mat-card-content>
-      <div class="results-header">
-        <h3>{{ dataSource.data.length }} fornecedores encontrados</h3>
-      </div>
-
-      <div class="table-wrapper">
+      <div class="results-header"><h3>{{ total() }} fornecedores encontrados</h3></div>
+      @if (erro(); as e) {
+        <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span>
+          <button mat-button (click)="carregar()">Tentar novamente</button></div>
+      } @else if (!carregando() && total() === 0) {
+        <div class="estado"><mat-icon>factory</mat-icon><span>Nenhum fornecedor encontrado.</span>
+          <button mat-stroked-button *appHasPermission="'supply-chain/fornecedores:create'" (click)="novo()">
+            <mat-icon>add_business</mat-icon> Novo Fornecedor</button></div>
+      }
+      <div class="table-wrapper" [hidden]="total() === 0">
         <table mat-table [dataSource]="dataSource" matSort class="suppliers-table">
-
-          <ng-container matColumnDef="companyName">
+          <ng-container matColumnDef="razaoSocial">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Nome</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="supplier-name">{{ row.companyName }}</span>
-            </td>
+            <td mat-cell *matCellDef="let f"><span class="supplier-name">{{ f.razaoSocial }}</span>
+              @if (f.nomeFantasia) { <div class="sub">{{ f.nomeFantasia }}</div> }</td>
           </ng-container>
-
-          <ng-container matColumnDef="country">
+          <ng-container matColumnDef="pais">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>País</th>
-            <td mat-cell *matCellDef="let row">{{ row.country }}</td>
+            <td mat-cell *matCellDef="let f">{{ f.pais }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="category">
+          <ng-container matColumnDef="categoria">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Categoria</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="category-chip" [ngClass]="getCategoryClass(row.category)">
-                {{ getCategoryLabel(row.category) }}
-              </span>
-            </td>
+            <td mat-cell *matCellDef="let f"><span class="category-chip" [class]="catClasse(f.categoria)">{{ catLabel[f.categoria] }}</span></td>
           </ng-container>
-
-          <ng-container matColumnDef="riskScore">
+          <ng-container matColumnDef="scoreRisco">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Score Risco</th>
-            <td mat-cell *matCellDef="let row">
+            <td mat-cell *matCellDef="let f">
               <div class="score-indicator">
-                <mat-progress-bar mode="determinate" [value]="row.riskScore" [ngClass]="getScoreColor(row.riskScore)"></mat-progress-bar>
-                <span class="score-value">{{ row.riskScore }}</span>
+                <mat-progress-bar mode="determinate" [value]="f.scoreRisco" [class.score-high]="f.scoreRisco >= 60" [class.score-medium]="f.scoreRisco >= 35 && f.scoreRisco < 60" [class.score-low]="f.scoreRisco < 35"></mat-progress-bar>
+                <span class="score-value">{{ f.scoreRisco }}</span>
               </div>
             </td>
           </ng-container>
-
-          <ng-container matColumnDef="qualificationStatus">
+          <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
-            <td mat-cell *matCellDef="let row">
-              <span class="status-badge" [ngClass]="getStatusClass(row.qualificationStatus)">
-                {{ getStatusLabel(row.qualificationStatus) }}
-              </span>
-            </td>
+            <td mat-cell *matCellDef="let f"><span class="status-badge" [class]="stClasse(f.status)">{{ stLabel[f.status] }}</span></td>
           </ng-container>
-
-          <ng-container matColumnDef="lastAuditDate">
+          <ng-container matColumnDef="performanceEntrega">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Entrega no prazo</th>
+            <td mat-cell *matCellDef="let f">{{ f.performanceEntrega !== null ? f.performanceEntrega + '%' : '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="ultimaAuditoria">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Última Auditoria</th>
-            <td mat-cell *matCellDef="let row">{{ formatDate(row.lastAuditDate) }}</td>
+            <td mat-cell *matCellDef="let f" [class.vencida]="f.auditoriaVencida"
+                [matTooltip]="f.auditoriaVencida ? 'Sem auditoria nos últimos 12 meses' : ''">
+              {{ f.ultimaAuditoria ? (f.ultimaAuditoria | date:'dd/MM/yyyy') : 'Nunca' }}</td>
           </ng-container>
-
-          <ng-container matColumnDef="activeContracts">
+          <ng-container matColumnDef="contratosAtivos">
             <th mat-header-cell *matHeaderCellDef mat-sort-header>Contratos</th>
-            <td mat-cell *matCellDef="let row">{{ row.activeContracts }}</td>
+            <td mat-cell *matCellDef="let f">{{ f.contratosAtivos }}</td>
           </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-              class="clickable-row"
-              [class.high-risk]="row.riskScore > 70"
-              (click)="selectSupplier(row)"></tr>
+          <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+          <tr mat-row *matRowDef="let f; columns: colunas;" class="clickable-row" [class.high-risk]="f.altoRisco" (click)="detalhar(f)"></tr>
         </table>
       </div>
-
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]"
-                     [pageSize]="10"
-                     showFirstLastButtons>
-      </mat-paginator>
+      <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
     </mat-card-content>
   </mat-card>
-
 </div>

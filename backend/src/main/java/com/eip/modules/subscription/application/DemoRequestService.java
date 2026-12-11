@@ -37,7 +37,7 @@ public class DemoRequestService {
     static final int MAX_PER_WINDOW = 5;
     static final long WINDOW_MILLIS = 60L * 60L * 1000L;
     private static final Set<String> ORIGINS = Set.of("SITE", "PRECOS_ENTERPRISE", "TRIAL_BANNER",
-            "CHECKOUT");
+            "CHECKOUT", "CONTATO");
     private static final String EMAIL_PATTERN = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$";
 
     private final DemoRequestPort demoRequests;
@@ -68,12 +68,21 @@ public class DemoRequestService {
         DemoRequest r = new DemoRequest(UUID.randomUUID(), limit(c.nome(), 200),
                 c.email().trim().toLowerCase(Locale.ROOT), limit(c.telefone(), 40),
                 limit(c.empresa(), 200), limit(c.cnpj(), 20), limit(c.mensagem(), 4000), origin,
-                ip, OffsetDateTime.now());
+                ip, OffsetDateTime.now(), utm(c.utmSource()), utm(c.utmCampaign()));
         demoRequests.save(r);
         EmailTemplates.Rendered mail = EmailTemplates.demoRequest(r.name(), r.email(), r.phone(),
                 r.company(), r.cnpj(), r.message(), r.origin());
         emailSender.send(props.salesEmail(), mail.subject(), mail.text(), mail.html());
         log.info("Solicitacao de demonstracao registrada id={} origem={}", r.id(), origin);
+    }
+
+    /** UTM normalizada (letras, numeros, _ e -; ate 60). */
+    static String utm(String v) {
+        if (v == null) {
+            return null;
+        }
+        String s = v.trim().replaceAll("[^A-Za-z0-9_\\-]", "");
+        return s.isEmpty() ? null : (s.length() > 60 ? s.substring(0, 60) : s).toUpperCase(Locale.ROOT);
     }
 
     /** Sliding one-hour window per IP. */

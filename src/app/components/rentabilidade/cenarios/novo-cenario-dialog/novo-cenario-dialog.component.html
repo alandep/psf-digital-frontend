@@ -3,7 +3,7 @@
     <div class="hero-left">
       <mat-icon class="hero-icon">add_chart</mat-icon>
       <div>
-        <h2>Novo Cenário</h2>
+        <h2>{{ data?.cenario ? 'Editar Cenário' : 'Novo Cenário' }}</h2>
         <p class="hero-subtitle">Preencha os dados para simular um novo cenário de rentabilidade</p>
       </div>
     </div>
@@ -16,81 +16,90 @@
     <form [formGroup]="form" class="form-grid">
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Nome do Cenário</mat-label>
-        <input matInput formControlName="name" placeholder="Ex: Expansão Ásia 2025">
+        <input matInput formControlName="name" placeholder="Ex: Soja China 2026 - Base" maxlength="150">
         <mat-icon matPrefix>label</mat-icon>
-        <mat-error>Nome é obrigatório</mat-error>
+        <mat-error>Nome com pelo menos 3 caracteres</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
         <mat-label>Tipo</mat-label>
         <mat-select formControlName="tipo">
-          @for (t of tipos; track t) {
-            <mat-option [value]="t">{{ t }}</mat-option>
+          @for (t of tipos; track t.v) {
+            <mat-option [value]="t.v">{{ t.n }}</mat-option>
           }
         </mat-select>
         <mat-icon matPrefix>category</mat-icon>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Nível de Risco</mat-label>
-        <mat-select formControlName="riskLevel">
-          @for (r of riscos; track r) {
-            <mat-option [value]="r">{{ r }}</mat-option>
+        <mat-label>Moeda</mat-label>
+        <mat-select formControlName="currency">
+          @for (m of moedas; track m.value) {
+            <mat-option [value]="m.value">{{ m.value }}</mat-option>
           }
         </mat-select>
-        <mat-icon matPrefix>warning</mat-icon>
       </mat-form-field>
 
-      <mat-form-field appearance="outline">
-        <mat-label>Produto</mat-label>
-        <input matInput formControlName="product" placeholder="Ex: Soja em grãos">
-        <mat-icon matPrefix>inventory_2</mat-icon>
-        <mat-error>Produto é obrigatório</mat-error>
-      </mat-form-field>
+      <app-ref-autocomplete formControlName="productId" label="Produto (catálogo)" [required]="true"
+        placeholder="Buscar produto" [options]="produtos"></app-ref-autocomplete>
+
+      <app-ref-autocomplete formControlName="country" label="País de Destino" [required]="true"
+        placeholder="Buscar país" [options]="paises"></app-ref-autocomplete>
 
       <mat-form-field appearance="outline">
-        <mat-label>País de Destino</mat-label>
-        <input matInput formControlName="country" placeholder="Ex: China">
-        <mat-icon matPrefix>public</mat-icon>
-        <mat-error>País é obrigatório</mat-error>
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Volume (ton)</mat-label>
-        <input matInput type="number" formControlName="volume" placeholder="0">
+        <mat-label>Volume</mat-label>
+        <input matInput type="number" formControlName="volume" min="0">
         <mat-icon matPrefix>scale</mat-icon>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Taxa de Câmbio (BRL)</mat-label>
-        <input matInput type="number" step="0.0001" formControlName="exchangeRate" placeholder="Cotação do dia">
+        <mat-label>Preço unitário ({{ form.value.currency }})</mat-label>
+        <input matInput type="number" formControlName="productPrice" min="0" step="0.01">
+        <mat-icon matPrefix>sell</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Taxa de Câmbio (BRL/{{ form.value.currency }})</mat-label>
+        <input matInput type="number" step="0.0001" formControlName="exchangeRate">
         <mat-hint *ngIf="taxaInfo">{{ taxaInfo }}</mat-hint>
         <mat-icon matPrefix>currency_exchange</mat-icon>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Receita (USD)</mat-label>
-        <input matInput type="number" formControlName="revenue" placeholder="0">
-        <mat-icon matPrefix>payments</mat-icon>
+        <mat-label>Frete total ({{ form.value.currency }})</mat-label>
+        <input matInput type="number" formControlName="freightCost" min="0">
+        <mat-icon matPrefix>local_shipping</mat-icon>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Margem (USD)</mat-label>
-        <input matInput type="number" formControlName="margin" placeholder="0">
-        <mat-icon matPrefix>attach_money</mat-icon>
+        <mat-label>Custo do produto total ({{ form.value.currency }})</mat-label>
+        <input matInput type="number" formControlName="productCost" min="0">
+        <mat-icon matPrefix>inventory_2</mat-icon>
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Margem (%)</mat-label>
-        <input matInput type="number" step="0.1" formControlName="marginPercent" placeholder="0">
-        <mat-icon matPrefix>percent</mat-icon>
+        <mat-label>Outros custos ({{ form.value.currency }})</mat-label>
+        <input matInput type="number" formControlName="otherCosts" min="0">
+        <mat-icon matPrefix>receipt_long</mat-icon>
       </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Premissas do cenário</mat-label>
+        <textarea matInput formControlName="description" rows="2" maxlength="1000"></textarea>
+      </mat-form-field>
+
+      <div class="full-width form-info">
+        <mat-icon>calculate</mat-icon>
+        <span>Receita {{ previa.receita | number:'1.2-2' }} · Custo {{ previa.custo | number:'1.2-2' }} · Margem {{ previa.margemPct }}% (o risco é definido pela margem)</span>
+      </div>
+      @if (erro) {
+        <div class="full-width form-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ erro }}</span></div>
+      }
     </form>
   </div>
-
   <div class="dialog-footer">
     <button mat-button (click)="cancel()" class="cancel-btn">Cancelar</button>
-    <button mat-raised-button color="primary" [disabled]="form.invalid" (click)="save()" class="save-btn">
+    <button mat-raised-button color="primary" [disabled]="form.invalid || salvando" (click)="save()" class="save-btn">
       <mat-icon>save</mat-icon> Salvar
     </button>
   </div>

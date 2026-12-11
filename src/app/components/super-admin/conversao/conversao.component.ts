@@ -1,87 +1,62 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-
+import { FormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
 import { MatTableModule } from '@angular/material/table';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { SaasLeadsHttpService, rotuloCanal } from '../../../services/super-admin/saas-leads-http.service';
 
-import { LeadsMockService } from '../../../../services/leadsMockService';
-import { ChannelConversion } from '../../../../types/lead';
+interface Linha { key: string; channel: string; leads: number; trials: number; customers: number; conversionPercent: number; trialConversion: number; }
+interface Barra { key: string; channel: string; conversionPercent: number; percentWidth: number; }
 
-interface ConversionKpis {
-  totalLeads: number;
-  totalTrials: number;
-  totalCustomers: number;
-  avgConversion: number;
-}
-
-interface ConversionBar {
-  channel: string;
-  conversionPercent: number;
-  percentWidth: number;
-}
-
+/** Conversão por Canal calculada dos leads reais (origem utm ou canal de entrada) + análise Gemini. Sem mock. */
 @Component({
   selector: 'app-conversao',
   standalone: true,
-  imports: [
-    CommonModule, MatCardModule, MatIconModule, MatTableModule, MatProgressBarModule,
-  ],
+  imports: [CommonModule, FormsModule, MatCardModule, MatIconModule, MatButtonModule, MatTableModule, MatFormFieldModule, MatSelectModule,
+    MatTooltipModule, MatProgressBarModule],
   templateUrl: './conversao.component.html',
   styleUrls: ['./conversao.component.scss'],
 })
 export class ConversaoComponent implements OnInit {
-  private leadsService = inject(LeadsMockService);
+  private http = inject(SaasLeadsHttpService);
 
   isLoading = false;
-  kpis: ConversionKpis | null = null;
-
+  erro: string | null = null;
+  dias = 90;
+  agrupamento = 'origem';
+  kpis: { totalLeads: number; totalTrials: number; totalCustomers: number; avgConversion: number } | null = null;
+  channels: Linha[] = [];
+  bars: Barra[] = [];
+  analise: string | null = null;
+  origemAnalise: string | null = null;
   displayedColumns = ['channel', 'leads', 'trials', 'customers', 'conversionPercent'];
-  channels: ChannelConversion[] = [];
-  bars: ConversionBar[] = [];
 
-  ngOnInit(): void {
-    this.load();
-  }
+  ngOnInit(): void { this.load(); }
 
   load(): void {
     this.isLoading = true;
-    this.leadsService.getChannelConversion().subscribe((data) => {
-      this.channels = data;
-      this.buildKpis(data);
-      this.buildBars(data);
-      this.isLoading = false;
+    this.erro = null;
+    this.http.conversao(this.dias, this.agrupamento).subscribe({
+      next: (c) => {
+        this.kpis = { totalLeads: c.totalLeads, totalTrials: c.totalTrials, totalCustomers: c.totalClientes, avgConversion: c.conversaoMedia };
+        this.channels = c.canais.map((x) => ({ key: x.chave, channel: this.agrupamento === 'canal' ? rotuloCanal(x.chave) : x.rotulo,
+          leads: x.leads, trials: x.trials, customers: x.clientes, conversionPercent: x.conversaoPct, trialConversion: x.conversaoTrialPct }));
+        const max = Math.max(...this.channels.map((x) => x.conversionPercent), 1);
+        this.bars = this.channels.map((x) => ({ key: x.key, channel: x.channel, conversionPercent: x.conversionPercent,
+          percentWidth: Math.round((x.conversionPercent / max) * 100) }));
+        this.analise = c.analise;
+        this.origemAnalise = c.origemAnalise;
+        this.isLoading = false;
+      },
+      error: (e: Error) => { this.erro = e.message; this.isLoading = false; }
     });
   }
 
-  private buildKpis(data: ChannelConversion[]): void {
-    const totalLeads = data.reduce((s, c) => s + c.leads, 0);
-    const totalTrials = data.reduce((s, c) => s + c.trials, 0);
-    const totalCustomers = data.reduce((s, c) => s + c.customers, 0);
-    const avgConversion = totalLeads ? (totalCustomers / totalLeads) * 100 : 0;
-    this.kpis = {
-      totalLeads,
-      totalTrials,
-      totalCustomers,
-      avgConversion: Math.round(avgConversion * 100) / 100,
-    };
-  }
-
-  private buildBars(data: ChannelConversion[]): void {
-    const max = Math.max(...data.map((c) => c.conversionPercent), 1);
-    this.bars = data.map((c) => ({
-      channel: c.channel,
-      conversionPercent: c.conversionPercent,
-      percentWidth: Math.round((c.conversionPercent / max) * 100),
-    }));
-  }
-
-  trackByChannel(_: number, row: ChannelConversion): string {
-    return row.channel;
-  }
-
-  trackByBar(_: number, row: ConversionBar): string {
-    return row.channel;
-  }
+  trackByBar(_: number, b: Barra): string { return b.key; }
 }

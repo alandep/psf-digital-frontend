@@ -1,269 +1,107 @@
-<!-- Main Container -->
 <div class="auditoria-container">
-
-  <!-- Loading Bar -->
-  <mat-progress-bar *ngIf="isLoading" mode="indeterminate" class="loading-bar"></mat-progress-bar>
-
-  <!-- Header -->
+  @if (carregando() || exportando()) { <mat-progress-bar mode="indeterminate" class="loading-bar"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-main">
       <div class="title-section">
         <mat-icon class="header-icon">admin_panel_settings</mat-icon>
         <div class="title-content">
           <h1>Trilha de Auditoria</h1>
-          <p class="subtitle">Registro completo de todas as ações realizadas no sistema</p>
+          <p class="subtitle">Registro automático das ações realizadas no sistema</p>
         </div>
       </div>
       <div class="header-actions">
-        <button mat-raised-button class="export-btn" *appHasPermission="'admin/auditoria:export'" (click)="exportAudit()">
-          <mat-icon>file_download</mat-icon> Exportar
-        </button>
+        <button mat-raised-button class="export-btn" *appHasPermission="'admin/auditoria:export'" [matMenuTriggerFor]="exp" [disabled]="exportando()">
+          <mat-icon>download</mat-icon> Exportar</button>
+        <mat-menu #exp="matMenu">
+          <button mat-menu-item (click)="exportar('xlsx')"><mat-icon>table_view</mat-icon> Excel (.xlsx)</button>
+          <button mat-menu-item (click)="exportar('csv')"><mat-icon>grid_on</mat-icon> CSV</button>
+          <button mat-menu-item (click)="exportar('pdf')"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
+        </mat-menu>
       </div>
     </div>
   </div>
 
-  <!-- KPI Dashboard Cards -->
+  @let k = kpis();
   <div class="kpi-dashboard">
-    <mat-card class="kpi-card kpi-total">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>receipt_long</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.totalEvents }}</div>
-          <div class="kpi-label">Total Eventos</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-today">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>today</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.eventsToday }}</div>
-          <div class="kpi-label">Eventos Hoje</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-users">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>people</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.uniqueUsers }}</div>
-          <div class="kpi-label">Usuários Únicos</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-critical">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>warning</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.criticalActions }}</div>
-          <div class="kpi-label">Ações Críticas</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-module">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>widgets</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ metrics.mostActiveModule || '—' }}</div>
-          <div class="kpi-label">Módulo Mais Ativo</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card class="kpi-card kpi-last">
-      <mat-card-content>
-        <div class="kpi-icon">
-          <mat-icon>schedule</mat-icon>
-        </div>
-        <div class="kpi-info">
-          <div class="kpi-value">{{ formatTimeAgo(metrics.lastEvent) }}</div>
-          <div class="kpi-label">Último Evento</div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <mat-card class="kpi-card kpi-total"><mat-card-content><div class="kpi-icon"><mat-icon>receipt_long</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.total ?? '—' }}</div><div class="kpi-label">Total Eventos</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-today"><mat-card-content><div class="kpi-icon"><mat-icon>today</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.hoje ?? '—' }}</div><div class="kpi-label">Eventos Hoje</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-users"><mat-card-content><div class="kpi-icon"><mat-icon>group</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.usuariosUnicos ?? '—' }}</div><div class="kpi-label">Usuários Únicos</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-critical"><mat-card-content><div class="kpi-icon"><mat-icon>warning</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.criticas ?? '—' }}</div>
+        <div class="kpi-label" matTooltip="Exclusões, alterações de segurança, rejeições, alterações administrativas e acessos negados/erros">Ações Críticas</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-module"><mat-card-content><div class="kpi-icon"><mat-icon>widgets</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.moduloMaisAtivo ? (moduloLabel[k!.moduloMaisAtivo!] ?? k!.moduloMaisAtivo) : '—' }}</div><div class="kpi-label">Módulo Mais Ativo</div></div></mat-card-content></mat-card>
+    <mat-card class="kpi-card kpi-last"><mat-card-content><div class="kpi-icon"><mat-icon>schedule</mat-icon></div>
+      <div class="kpi-info"><div class="kpi-value">{{ k?.ultimoEvento ? tempo(k!.ultimoEvento!) : '—' }}</div><div class="kpi-label">Último Evento</div></div></mat-card-content></mat-card>
   </div>
 
-  <!-- Filters -->
-  <mat-card class="filters-card">
-    <mat-card-content>
-      <form [formGroup]="filterForm" class="filters-form">
-        <mat-form-field appearance="outline" class="filter-field search-field">
-          <mat-label>Buscar</mat-label>
-          <input matInput formControlName="searchText" placeholder="Usuário, entidade, descrição...">
-          <mat-icon matPrefix>search</mat-icon>
-        </mat-form-field>
+  <mat-card class="filters-card"><mat-card-content>
+    <form [formGroup]="filtros" class="filters-form grade">
+      <mat-form-field appearance="outline" class="filter-field"><mat-label>Buscar</mat-label>
+        <input matInput formControlName="q" placeholder="Descrição, usuário, rota, IP, ID" maxlength="120"><mat-icon matPrefix>search</mat-icon></mat-form-field>
+      <mat-form-field appearance="outline" class="filter-field"><mat-label>Ação</mat-label>
+        <mat-select formControlName="acao"><mat-option value="">Todas</mat-option>
+          @for (a of acoes; track a) { <mat-option [value]="a">{{ acaoLabel[a] }}</mat-option> }</mat-select></mat-form-field>
+      <mat-form-field appearance="outline" class="filter-field"><mat-label>Módulo</mat-label>
+        <mat-select formControlName="modulo"><mat-option value="">Todos</mat-option>
+          @for (m of modulos; track m) { <mat-option [value]="m">{{ moduloLabel[m] }}</mat-option> }</mat-select></mat-form-field>
+      <app-ref-autocomplete label="Usuário" formControlName="usuarioId" [options]="usuarios()" placeholder="Todos"></app-ref-autocomplete>
+      <mat-form-field appearance="outline" class="filter-field"><mat-label>De</mat-label>
+        <input matInput [matDatepicker]="di" formControlName="dataInicio" placeholder="dd/mm/aaaa">
+        <mat-datepicker-toggle matIconSuffix [for]="di"></mat-datepicker-toggle><mat-datepicker #di></mat-datepicker></mat-form-field>
+      <mat-form-field appearance="outline" class="filter-field"><mat-label>Até</mat-label>
+        <input matInput [matDatepicker]="df" formControlName="dataFim" placeholder="dd/mm/aaaa" [min]="filtros.controls.dataInicio.value">
+        <mat-datepicker-toggle matIconSuffix [for]="df"></mat-datepicker-toggle><mat-datepicker #df></mat-datepicker></mat-form-field>
+      <mat-slide-toggle formControlName="critico" color="warn" class="toggle-critico">Só críticas</mat-slide-toggle>
+      <button mat-button type="button" class="clear-filters-btn" (click)="limpar()"><mat-icon>filter_list_off</mat-icon> Limpar</button>
+    </form>
+  </mat-card-content></mat-card>
 
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Ação</mat-label>
-          <mat-select formControlName="action">
-            <mat-option value="">Todas</mat-option>
-            <mat-option *ngFor="let action of actions" [value]="action">{{ getActionLabel(action) }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Módulo</mat-label>
-          <mat-select formControlName="module">
-            <mat-option value="">Todos</mat-option>
-            <mat-option *ngFor="let mod of modules" [value]="mod">{{ mod }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" class="filter-field">
-          <mat-label>Usuário</mat-label>
-          <mat-select formControlName="user">
-            <mat-option value="">Todos</mat-option>
-            <mat-option *ngFor="let user of uniqueUsers" [value]="user">{{ user }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <button mat-button class="clear-filters-btn" (click)="clearFilters()">
-          <mat-icon>filter_list_off</mat-icon> Limpar
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
-
-  <!-- Audit Table -->
-  <mat-card class="results-card">
-    <mat-card-content>
-      <div class="results-header">
-        <h3>Registros de Auditoria ({{ dataSource.filteredData.length }})</h3>
-      </div>
-
-      <div class="table-container">
-        <table mat-table [dataSource]="dataSource" matSort #auditSort="matSort" multiTemplateDataRows class="data-table">
-
-          <!-- Timestamp -->
-          <ng-container matColumnDef="timestamp">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Data/Hora</th>
-            <td mat-cell *matCellDef="let entry">{{ entry.timestamp | date:'dd/MM/yyyy HH:mm' }}</td>
-          </ng-container>
-
-          <!-- User -->
-          <ng-container matColumnDef="user">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Usuário</th>
-            <td mat-cell *matCellDef="let entry">
-              <span class="user-name">{{ entry.user }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Action -->
-          <ng-container matColumnDef="action">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Ação</th>
-            <td mat-cell *matCellDef="let entry">
-              <span class="action-chip" [ngClass]="'action-' + entry.action.toLowerCase()">
-                {{ getActionLabel(entry.action) }}
-              </span>
-            </td>
-          </ng-container>
-
-          <!-- Module -->
-          <ng-container matColumnDef="module">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Módulo</th>
-            <td mat-cell *matCellDef="let entry">
-              <span class="module-chip">{{ entry.module }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Entity -->
-          <ng-container matColumnDef="entity">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Entidade</th>
-            <td mat-cell *matCellDef="let entry">{{ entry.entity }}</td>
-          </ng-container>
-
-          <!-- Description -->
-          <ng-container matColumnDef="description">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Descrição</th>
-            <td mat-cell *matCellDef="let entry">
-              <span class="description-text">{{ entry.description }}</span>
-            </td>
-          </ng-container>
-
-          <!-- IP Address -->
-          <ng-container matColumnDef="ipAddress">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>IP</th>
-            <td mat-cell *matCellDef="let entry">
-              <span class="code-badge">{{ entry.ipAddress }}</span>
-            </td>
-          </ng-container>
-
-          <!-- Actions (expand) -->
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef>Detalhes</th>
-            <td mat-cell *matCellDef="let entry">
-              <button mat-icon-button (click)="toggleExpand(entry); $event.stopPropagation()">
-                <mat-icon>{{ expandedEntry === entry ? 'expand_less' : 'expand_more' }}</mat-icon>
-              </button>
-            </td>
-          </ng-container>
-
-          <!-- Expanded Detail Row -->
-          <ng-container matColumnDef="expandedDetail">
-            <td mat-cell *matCellDef="let entry" [attr.colspan]="displayedColumns.length">
-              <div class="detail-panel" [@detailExpand]="entry === expandedEntry ? 'expanded' : 'collapsed'">
-                <div class="detail-content" *ngIf="entry === expandedEntry">
-                  <div class="detail-grid">
-                    <div class="detail-item">
-                      <span class="detail-label">ID do Registro</span>
-                      <span class="detail-value">{{ entry.id }}</span>
-                    </div>
-                    <div class="detail-item">
-                      <span class="detail-label">Email</span>
-                      <span class="detail-value">{{ entry.userEmail }}</span>
-                    </div>
-                    <div class="detail-item">
-                      <span class="detail-label">Entity ID</span>
-                      <span class="detail-value code-badge">{{ entry.entityId }}</span>
-                    </div>
-                    <div class="detail-item">
-                      <span class="detail-label">Detalhes</span>
-                      <span class="detail-value">{{ entry.details }}</span>
-                    </div>
-                    <div class="detail-item" *ngIf="entry.oldValue">
-                      <span class="detail-label">Valor Anterior</span>
-                      <span class="detail-value old-value">{{ entry.oldValue }}</span>
-                    </div>
-                    <div class="detail-item" *ngIf="entry.newValue">
-                      <span class="detail-label">Novo Valor</span>
-                      <span class="detail-value new-value">{{ entry.newValue }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-              class="clickable-row"
-              [class.expanded-row]="expandedEntry === row"
-              (click)="toggleExpand(row)">
-          </tr>
-          <tr mat-row *matRowDef="let row; columns: ['expandedDetail']" class="detail-row"></tr>
-        </table>
-      </div>
-
-      <mat-paginator #auditPaginator
-        [pageSizeOptions]="[10, 25, 50, 100]"
-        [pageSize]="10"
-        showFirstLastButtons>
-      </mat-paginator>
-    </mat-card-content>
-  </mat-card>
-
+  <mat-card class="results-card"><mat-card-content>
+    <div class="results-header"><h3>Registros de Auditoria ({{ total() }}){{ total() >= 5000 ? ' — exibindo os 5.000 mais recentes; filtre o período' : '' }}</h3></div>
+    @if (erro(); as e) { <div class="estado estado-erro"><mat-icon>error_outline</mat-icon><span>{{ e }}</span></div> }
+    @else if (!carregando() && total() === 0) { <div class="estado"><mat-icon>history</mat-icon><span>Nenhum evento para os filtros.</span></div> }
+    <div class="table-container" [hidden]="total() === 0">
+      <table mat-table [dataSource]="dataSource" multiTemplateDataRows class="data-table">
+        <ng-container matColumnDef="quando"><th mat-header-cell *matHeaderCellDef>Data/Hora</th><td mat-cell *matCellDef="let e">{{ e.quando | date:'dd/MM/yyyy HH:mm' }}</td></ng-container>
+        <ng-container matColumnDef="usuario"><th mat-header-cell *matHeaderCellDef>Usuário</th>
+          <td mat-cell *matCellDef="let e"><span class="user-name">{{ e.usuarioNome || 'Sistema' }}</span></td></ng-container>
+        <ng-container matColumnDef="acao"><th mat-header-cell *matHeaderCellDef>Ação</th>
+          <td mat-cell *matCellDef="let e"><span class="action-chip" [class]="classeAcao(e.acao)">{{ acaoLabel[e.acao] ?? e.acao }}</span>
+            @if (e.critico) { <mat-icon class="critico" matTooltip="Ação crítica">priority_high</mat-icon> }</td></ng-container>
+        <ng-container matColumnDef="modulo"><th mat-header-cell *matHeaderCellDef>Módulo</th>
+          <td mat-cell *matCellDef="let e"><span class="module-chip">{{ moduloLabel[e.modulo] ?? e.modulo }}</span></td></ng-container>
+        <ng-container matColumnDef="entidade"><th mat-header-cell *matHeaderCellDef>Entidade</th><td mat-cell *matCellDef="let e">{{ e.entidade || '—' }}</td></ng-container>
+        <ng-container matColumnDef="descricao"><th mat-header-cell *matHeaderCellDef>Descrição</th>
+          <td mat-cell *matCellDef="let e"><span class="description-text" [matTooltip]="e.descricao ?? ''">{{ e.descricao || '—' }}</span></td></ng-container>
+        <ng-container matColumnDef="ip"><th mat-header-cell *matHeaderCellDef>IP</th>
+          <td mat-cell *matCellDef="let e">@if (e.ip) { <span class="code-badge">{{ e.ip }}</span> } @else { — }</td></ng-container>
+        <ng-container matColumnDef="expandir"><th mat-header-cell *matHeaderCellDef>Detalhes</th>
+          <td mat-cell *matCellDef="let e"><mat-icon>{{ aberto() === e.id ? 'expand_less' : 'expand_more' }}</mat-icon></td></ng-container>
+        <ng-container matColumnDef="detalhe">
+          <td mat-cell *matCellDef="let e" [attr.colspan]="colunas.length">
+            @if (aberto() === e.id) {
+              <div class="detail-panel"><div class="detail-grid">
+                <div class="detail-item"><span class="detail-label">ID do registro</span><span class="detail-value">{{ e.id }}</span></div>
+                <div class="detail-item"><span class="detail-label">E-mail</span><span class="detail-value">{{ e.usuarioEmail || '—' }}</span></div>
+                <div class="detail-item"><span class="detail-label">Entity ID</span><span class="detail-value"><span class="code-badge">{{ e.entidadeId || '—' }}</span></span></div>
+                <div class="detail-item"><span class="detail-label">Requisição</span><span class="detail-value">{{ e.metodo ? e.metodo + ' ' + e.caminho : (e.acaoOriginal || '—') }}</span></div>
+                <div class="detail-item"><span class="detail-label">Resultado</span><span class="detail-value" [class.old-value]="(e.status ?? 0) >= 400" [class.new-value]="(e.status ?? 0) > 0 && (e.status ?? 0) < 400">
+                  {{ e.status ? 'HTTP ' + e.status : '—' }}{{ e.duracaoMs != null ? ' · ' + e.duracaoMs + ' ms' : '' }}</span></div>
+                <div class="detail-item"><span class="detail-label">Navegador</span><span class="detail-value">{{ navegador(e.userAgent) }}</span></div>
+                @if (e.correlationId) { <div class="detail-item"><span class="detail-label">Correlation ID</span><span class="detail-value"><span class="code-badge">{{ e.correlationId }}</span></span></div> }
+              </div></div>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+        <tr mat-row *matRowDef="let e; columns: colunas;" class="clickable-row" [class.expanded-row]="aberto() === e.id" (click)="alternar(e.id)"></tr>
+        <tr mat-row *matRowDef="let e; columns: ['detalhe']" class="detail-row" [hidden]="aberto() !== e.id"></tr>
+      </table>
+    </div>
+    <mat-paginator [hidden]="total() === 0" [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="10" showFirstLastButtons></mat-paginator>
+  </mat-card-content></mat-card>
 </div>

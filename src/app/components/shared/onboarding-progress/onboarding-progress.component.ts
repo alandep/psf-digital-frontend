@@ -6,7 +6,7 @@ import { ONBOARDING_SERVICE } from '../../../services/onboarding/onboarding-serv
 import { IOnboardingService } from '../../../services/onboarding/onboarding-service.interface';
 import { OnboardingProgress, OnboardingStep } from '../../../../types/saas-billing';
 
-// Onboarding progress strip (MOCK). Shows the setup checklist and completion
+// Onboarding progress strip (GET /bff/onboarding/status). Shows the setup checklist and completion
 // percentage. Renders nothing once fully completed.
 @Component({
   selector: 'app-onboarding-progress',

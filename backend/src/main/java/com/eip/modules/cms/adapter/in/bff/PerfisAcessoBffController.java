@@ -35,6 +35,18 @@ public class PerfisAcessoBffController {
         return useCase.listar();
     }
 
+    @GetMapping("/painel")
+    @PreAuthorize("@rbac.can('admin/perfis-acesso','view')")
+    public GerenciarPerfisAcessoUseCase.Painel painel() {
+        return useCase.painel();
+    }
+
+    @GetMapping("/opcoes")
+    @PreAuthorize("@rbac.can('admin/usuarios','view') or @rbac.can('admin/perfis-acesso','view')")
+    public List<GerenciarPerfisAcessoUseCase.Opcao> opcoes() {
+        return useCase.opcoes();
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("@rbac.can('admin/perfis-acesso','view')")
     public PerfilView porId(@PathVariable UUID id) {

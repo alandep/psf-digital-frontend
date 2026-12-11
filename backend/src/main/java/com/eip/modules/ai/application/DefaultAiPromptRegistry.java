@@ -260,10 +260,109 @@ public class DefaultAiPromptRegistry implements AiPromptRegistry {
               }
             }""";
 
+    /** docKind do OCR de regulamentacao (modulo compliance). */
+    public static final String DOC_KIND_REGULAMENTACAO = "REGULAMENTACAO";
+
+    private static final String REGULAMENTACAO_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "officialNumber": { "type": "string", "nullable": true },
+                "title": { "type": "string", "nullable": true },
+                "description": { "type": "string", "nullable": true },
+                "country": { "type": "string", "nullable": true },
+                "regulatoryBody": { "type": "string", "nullable": true },
+                "category": { "type": "string", "nullable": true },
+                "regulationType": { "type": "string", "nullable": true },
+                "publicationDate": { "type": "string", "nullable": true },
+                "effectiveStartDate": { "type": "string", "nullable": true },
+                "effectiveEndDate": { "type": "string", "nullable": true },
+                "officialUrl": { "type": "string", "nullable": true }
+              }
+            }""";
+
+    /** docKind do OCR de cadastro de empresa (cliente/importador). */
+    public static final String DOC_KIND_EMPRESA = "CADASTRO_EMPRESA";
+
+    private static final String EMPRESA_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "razaoSocial": { "type": "string", "nullable": true },
+                "nomeFantasia": { "type": "string", "nullable": true },
+                "taxId": { "type": "string", "nullable": true },
+                "pais": { "type": "string", "nullable": true },
+                "cidade": { "type": "string", "nullable": true },
+                "endereco": { "type": "string", "nullable": true },
+                "contatoNome": { "type": "string", "nullable": true },
+                "email": { "type": "string", "nullable": true },
+                "telefone": { "type": "string", "nullable": true },
+                "website": { "type": "string", "nullable": true }
+              }
+            }""";
+
+    /**
+     * docKind de transcricao generica: o Gemini devolve o texto do documento para o "Preencher com IA" de qualquer
+     * tela, que depois mapeia o texto para os campos declarados (saida fechada e validada campo a campo).
+     */
+    public static final String DOC_KIND_TRANSCRICAO = "TRANSCRICAO";
+
+    private static final String TRANSCRICAO_RESPONSE_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "tipoDocumento": { "type": "string", "nullable": true },
+                "texto": { "type": "string", "nullable": true }
+              }
+            }""";
+
     @Override
     public AiPromptSpec specFor(AiTask task, String input) {
         String safeInput = input != null ? input : "";
         String version = promptVersion(task);
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_TRANSCRICAO)) {
+            return new AiPromptSpec(
+                    "Voc\u00ea transcreve documentos de com\u00e9rcio exterior digitalizados (pedidos, proformas, invoices, "
+                            + "cartas de cr\u00e9dito, contratos, certificados, laudos, cadastros, cart\u00f5es CNPJ). Transcreva "
+                            + "fielmente TODO o texto leg\u00edvel, mantendo r\u00f3tulos e valores lado a lado (ex.: \"Incoterm: FOB\"), "
+                            + "tabelas linha a linha e datas como escritas. N\u00c3O resuma, N\u00c3O traduza, N\u00c3O invente. "
+                            + "tipoDocumento \u00e9 o tipo identificado (ex.: \"Carta de Cr\u00e9dito MT700\") ou null.",
+                    "Transcreva o documento anexado. M\u00e1ximo de 15000 caracteres:\n" + safeInput,
+                    TRANSCRICAO_RESPONSE_SCHEMA,
+                    version + "-transcricao");
+        }
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_EMPRESA)) {
+            return new AiPromptSpec(
+                    "Voc\u00ea extrai os dados cadastrais de UMA empresa cliente/importadora de um documento digitalizado "
+                            + "(cart\u00e3o CNPJ, registro comercial, invoice, proforma ou carta). Em invoice/proforma, a "
+                            + "empresa \u00e9 o comprador (buyer/consignee), nunca o exportador. Extraia SOMENTE o que est\u00e1 "
+                            + "escrito. N\u00c3O invente nem complete: use null para o que n\u00e3o constar. taxId \u00e9 CNPJ, CPF, "
+                            + "VAT, EIN ou registro equivalente como escrito. pais pelo c\u00f3digo ISO2 quando constar, ou "
+                            + "pelo nome como escrito.",
+                    "Extraia raz\u00e3o social, nome fantasia, identificador fiscal, pa\u00eds, cidade, endere\u00e7o, nome do "
+                            + "contato, e-mail, telefone e site da empresa. Campos ausentes devem ser null:\n" + safeInput,
+                    EMPRESA_RESPONSE_SCHEMA,
+                    version + "-empresa");
+        }
+        if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_REGULAMENTACAO)) {
+            return new AiPromptSpec(
+                    "Voc\u00ea extrai dados de uma regulamenta\u00e7\u00e3o (lei, decreto, resolu\u00e7\u00e3o, portaria, "
+                            + "instru\u00e7\u00e3o normativa, norma t\u00e9cnica, acordo comercial ou exig\u00eancia de cliente) "
+                            + "digitalizada. Extraia SOMENTE o que est\u00e1 escrito no documento. N\u00c3O invente, deduza "
+                            + "nem complete valores ausentes: use null para o que n\u00e3o constar ou estiver ileg\u00edvel. "
+                            + "Datas em ISO (yyyy-MM-dd); se a data estiver incompleta ou amb\u00edgua, use null. "
+                            + "country \u00e9 o c\u00f3digo ISO2 quando constar, ou o nome como escrito. category em "
+                            + "ADUANEIRA, FISCAL, SANITARIA, FITOSSANITARIA, AMBIENTAL, CAMBIAL, SEGURANCA_ALIMENTAR, "
+                            + "QUALIDADE, ESG, CERTIFICACOES, ROTULAGEM ou EMBALAGEM, e regulationType em LEI, DECRETO, "
+                            + "RESOLUCAO, PORTARIA, INSTRUCAO_NORMATIVA, NORMA_TECNICA, ACORDO_COMERCIAL, "
+                            + "POLITICA_INTERNA, EXIGENCIA_CLIENTE ou OUTRO, somente quando o documento permitir "
+                            + "identificar com seguran\u00e7a; caso contr\u00e1rio null.",
+                    "Extraia da regulamenta\u00e7\u00e3o anexada o n\u00famero oficial, t\u00edtulo, descri\u00e7\u00e3o, "
+                            + "pa\u00eds, \u00f3rg\u00e3o regulador, categoria, tipo, datas de publica\u00e7\u00e3o e vig\u00eancia e "
+                            + "a URL oficial. Campos ausentes devem ser null:\n" + safeInput,
+                    REGULAMENTACAO_RESPONSE_SCHEMA,
+                    version + "-regulamentacao");
+        }
         if (task == AiTask.OCR_DOCUMENT && safeInput.contains("docKind=" + DOC_KIND_LICENCA)) {
             return new AiPromptSpec(
                     "Voc\u00ea extrai dados de uma licen\u00e7a regulat\u00f3ria de exporta\u00e7\u00e3o digitalizada "

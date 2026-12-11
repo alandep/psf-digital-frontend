@@ -1,4 +1,5 @@
 import { Component, inject, Inject } from '@angular/core';
+import { OpcaoPerfil, PerfisAcessoHttpService } from '../../../../services/admin/perfis-acesso-http.service';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
@@ -49,8 +50,8 @@ import { AdminUser } from '../../../../../types/admin-usuarios';
           <mat-form-field appearance="outline">
             <mat-label>Perfil de Acesso</mat-label>
             <mat-select formControlName="role">
-              @for (r of roles; track r) {
-                <mat-option [value]="r">{{ r }}</mat-option>
+              @for (r of roles; track r.valor) {
+                <mat-option [value]="r.valor">{{ r.nome }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -210,7 +211,19 @@ export class EditarUsuarioDialogComponent {
   private fb = inject(FormBuilder);
 
   form: FormGroup;
-  roles = ['ADMIN', 'GERENTE', 'ANALISTA', 'OPERADOR', 'VISUALIZADOR', 'COMPLIANCE', 'FINANCEIRO'];
+  // Perfis reais do Tenant (sistema + personalizados) de /bff/admin/perfis-acesso/opcoes.
+  roles: OpcaoPerfil[] = [];
+  private perfisHttp = inject(PerfisAcessoHttpService);
+  private perfis$ = this.perfisHttp.opcoes().subscribe({
+    next: (lista) => {
+        let l = lista;
+        const atual = (this.data?.role || '').toUpperCase();
+        if (atual && !l.some((o) => o.valor.toUpperCase() === atual)) { l = [...l, { valor: this.data.role, nome: atual.startsWith('PERFIL:') ? 'Perfil removido' : atual, sistema: true }]; }
+        else if (atual) { this.form?.get('role')?.setValue(l.find((o) => o.valor.toUpperCase() === atual)!.valor); }
+        this.roles = l;
+    },
+    error: () => (this.roles = [{ valor: 'ANALISTA', nome: 'Operacional', sistema: true }])
+  });
   statuses = ['ATIVO', 'INATIVO', 'BLOQUEADO', 'PENDENTE'];
   empresas: string[] = [];
 

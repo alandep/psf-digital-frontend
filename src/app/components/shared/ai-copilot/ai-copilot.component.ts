@@ -13,7 +13,9 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatChipsModule } from '@angular/material/chips';
 import { trigger, transition, style, animate, state } from '@angular/animations';
 import { Observable, forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
+import { ConhecimentoHttpService } from '../../../services/conhecimento/conhecimento-http.service';
+import { respostaUtil, textoAjuda } from '../../../services/conhecimento/ajuda-eip';
 import { ExpectativaCambio, MarketQuote, MarketQuoteService } from '../../../services/market/market-quote.service';
 import { AI_SERVICE } from '../../../services/ai/ai-service.token';
 
@@ -413,6 +415,7 @@ interface QuickAction {
 export class AiCopilotComponent implements OnInit, AfterViewInit {
   private readonly market = inject(MarketQuoteService);
   private readonly ai = inject(AI_SERVICE);
+  private readonly conhecimento = inject(ConhecimentoHttpService);
   private readonly destroyRef = inject(DestroyRef);
 
   @ViewChild('messagesContainer') messagesContainer!: ElementRef;
@@ -551,13 +554,22 @@ export class AiCopilotComponent implements OnInit, AfterViewInit {
       return this.resolveCambio();
     }
 
-    if (message.includes('criar') || message.includes('nova exportação')) {
-      return of(
-        'Para criar uma exportação, abra Exportações > Nova exportação e preencha produto, destino, ' +
-        'quantidade e prazo de embarque. Se tiver dúvida em algum campo, é só perguntar.'
-      );
-    }
+    // Como usar o EIP: responde pela Central de Conhecimento (base do EIP, com fontes).
+    // Sem artigos relacionados ou sem acesso à Central, segue para o chat genérico da IA.
+    return this.conhecimento.perguntar(userMessage).pipe(
+      map((r) => (respostaUtil(r) ? textoAjuda(r) : null)),
+      catchError(() => of(null)),
+      switchMap((texto) => {
+        if (texto) {
+          this.aiStatus = 'online';
+          return of(texto);
+        }
+        return this.chatGenerico(userMessage);
+      })
+    );
+  }
 
+  private chatGenerico(userMessage: string): Observable<string> {
     const input = AiCopilotComponent.CONTEXTO_IA + '\n\nPergunta: ' + userMessage;
     return this.ai.analisar({ task: 'CHAT', input }).pipe(
       map((r) => {
@@ -641,6 +653,6 @@ export class AiCopilotComponent implements OnInit, AfterViewInit {
   }
 
   private generateId(): string {
-    return Math.random().toString(36).substring(2) + Date.now().toString(36);
+    return crypto.randomUUID();
   }
 }

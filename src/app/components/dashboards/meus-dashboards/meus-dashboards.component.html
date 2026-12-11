@@ -1,5 +1,5 @@
 <div class="meus-dashboards-container">
-  <!-- Header -->
+  @if (carregando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-content">
       <div class="header-text">
@@ -7,134 +7,81 @@
         <p>Crie e gerencie seus dashboards personalizados</p>
       </div>
       <div class="header-actions">
-        <button mat-raised-button class="new-btn" *appHasPermission="'dashboards/meus:create'" (click)="openNewDashboardDialog()">
-          <mat-icon>add</mat-icon>
-          Novo Dashboard
-        </button>
-        <button mat-icon-button *appHasPermission="'dashboards/meus:export'" matTooltip="Exportar CSV" (click)="exportToCSV()">
-          <mat-icon>download</mat-icon>
-        </button>
+        <button mat-raised-button class="new-btn" *appHasPermission="'dashboards/meus:create'" (click)="novo()"><mat-icon>add</mat-icon> Novo Dashboard</button>
+        <button mat-icon-button *appHasPermission="'dashboards/meus:export'" matTooltip="Exportar CSV" (click)="exportar()"><mat-icon>download</mat-icon></button>
       </div>
     </div>
   </div>
 
-  <!-- KPI Cards -->
-  <div class="kpi-grid" *ngIf="metrics">
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper teal">
-        <mat-icon>dashboard</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.totalDashboards }}</span>
-        <span class="kpi-label">Total Dashboards</span>
-      </div>
-    </mat-card>
+  @if (erro(); as e) { <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span><button mat-button (click)="carregar()">Tentar novamente</button></div> }
 
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper blue">
-        <mat-icon>widgets</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.totalWidgets }}</span>
-        <span class="kpi-label">Total Widgets</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper green">
-        <mat-icon>share</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ metrics.sharedCount }}</span>
-        <span class="kpi-label">Compartilhados</span>
-      </div>
-    </mat-card>
-
-    <mat-card class="kpi-card">
-      <div class="kpi-icon-wrapper orange">
-        <mat-icon>update</mat-icon>
-      </div>
-      <div class="kpi-info">
-        <span class="kpi-value">{{ formatDate(metrics.lastModified) }}</span>
-        <span class="kpi-label">Último Update</span>
-      </div>
-    </mat-card>
+  @let k = kpis();
+  <div class="kpi-grid">
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper teal"><mat-icon>dashboard</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ k?.totalDashboards ?? '—' }}</span><span class="kpi-label">Total Dashboards</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper blue"><mat-icon>widgets</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ k?.totalWidgets ?? '—' }}</span><span class="kpi-label">Total Widgets</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper green"><mat-icon>share</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ k?.compartilhados ?? '—' }}</span><span class="kpi-label">Compartilhados</span></div></mat-card>
+    <mat-card class="kpi-card"><div class="kpi-icon-wrapper orange"><mat-icon>update</mat-icon></div>
+      <div class="kpi-info"><span class="kpi-value">{{ k?.ultimoUpdate ? (k!.ultimoUpdate | date: 'dd/MM/yyyy') : '—' }}</span><span class="kpi-label">Último Update</span></div></mat-card>
   </div>
 
-  <!-- Dashboard Cards Grid -->
+  @if (!carregando() && dashboards().length === 0) {
+    <div class="vazio"><mat-icon>dashboard_customize</mat-icon><p>Você ainda não tem dashboards. Crie o primeiro com o console de IA ou a partir de um exemplo.</p>
+      <button mat-flat-button color="primary" (click)="novo()"><mat-icon>add</mat-icon> Criar dashboard</button></div>
+  }
+
   <div class="dashboards-grid">
-    <mat-card
-      *ngFor="let dashboard of dashboards"
-      class="dashboard-card"
-      [class.selected]="selectedDashboard?.id === dashboard.id"
-      (click)="selectDashboard(dashboard)">
-      <div class="db-card-header">
-        <div class="db-title-row">
-          <h3>{{ dashboard.name }}</h3>
-          <div class="db-actions">
-            <button mat-icon-button matTooltip="Abrir" (click)="selectDashboard(dashboard); $event.stopPropagation()">
-              <mat-icon>open_in_new</mat-icon>
-            </button>
-            <button mat-icon-button matTooltip="Compartilhar" (click)="shareDashboard($event, dashboard)">
-              <mat-icon>share</mat-icon>
-            </button>
-            <button mat-icon-button matTooltip="Excluir" (click)="deleteDashboard($event, dashboard)">
-              <mat-icon>delete</mat-icon>
-            </button>
+    @for (d of dashboards(); track d.id) {
+      <mat-card class="dashboard-card" [class.selected]="selecionado()?.id === d.id" (click)="abrir(d)">
+        <div class="db-card-header">
+          <div class="db-title-row">
+            <h3>{{ d.name }}</h3>
+            <div class="db-actions">
+              <button mat-icon-button matTooltip="Abrir" (click)="abrir(d); $event.stopPropagation()"><mat-icon>open_in_new</mat-icon></button>
+              @if (d.meu) {
+                <button mat-icon-button matTooltip="Compartilhar" [matMenuTriggerFor]="share" (click)="$event.stopPropagation()"><mat-icon [style.color]="d.compartilhado ? '#2e7d32' : null">share</mat-icon></button>
+                <mat-menu #share="matMenu">
+                  <button mat-menu-item (click)="compartilhar(d, $event, 'LEITURA')"><mat-icon>visibility</mat-icon> Compartilhar somente leitura</button>
+                  <button mat-menu-item (click)="compartilhar(d, $event, 'EDICAO')"><mat-icon>edit</mat-icon> Compartilhar com edição</button>
+                  @if (d.compartilhado) { <button mat-menu-item (click)="compartilhar(d, $event, null)"><mat-icon>link_off</mat-icon> Parar de compartilhar</button> }
+                </mat-menu>
+                <button mat-icon-button matTooltip="Excluir" *appHasPermission="'dashboards/meus:delete'" (click)="excluir(d, $event)"><mat-icon>delete</mat-icon></button>
+              }
+              <button mat-icon-button [matMenuTriggerFor]="menu" (click)="$event.stopPropagation()" aria-label="Mais ações"><mat-icon>more_vert</mat-icon></button>
+              <mat-menu #menu="matMenu">
+                @if (d.podeEditar) { <button mat-menu-item (click)="editar(d, $event)"><mat-icon>edit</mat-icon> Editar</button> }
+                <button mat-menu-item (click)="duplicar(d, $event)"><mat-icon>content_copy</mat-icon> Duplicar</button>
+              </mat-menu>
+            </div>
           </div>
+          <p class="db-description">{{ d.description }}</p>
         </div>
-        <p class="db-description">{{ dashboard.description }}</p>
-      </div>
-      <div class="db-card-footer">
-        <span class="db-meta">
-          <mat-icon>widgets</mat-icon>
-          {{ dashboard.widgets.length }} widgets
-        </span>
-        <span class="db-meta">
-          <mat-icon>view_column</mat-icon>
-          {{ getLayoutLabel(dashboard.layout) }}
-        </span>
-        <span class="db-meta">
-          <mat-icon>calendar_today</mat-icon>
-          {{ formatDate(dashboard.updatedAt) }}
-        </span>
-        <span class="db-shared-badge" *ngIf="dashboard.shared">
-          <mat-icon>public</mat-icon>
-          Compartilhado
-        </span>
-      </div>
-    </mat-card>
-  </div>
-
-  <!-- Dashboard Detail View -->
-  <div class="dashboard-detail" *ngIf="selectedDashboard">
-    <h2 class="section-title">
-      <mat-icon>view_quilt</mat-icon>
-      {{ selectedDashboard.name }} — Preview
-    </h2>
-    <div class="widget-grid" [style.grid-template-columns]="getLayoutColumns(selectedDashboard.layout)">
-      <mat-card *ngFor="let widget of selectedDashboard.widgets" class="widget-placeholder">
-        <div class="widget-header">
-          <mat-icon [style.color]="widget.color">{{ widget.icon }}</mat-icon>
-          <span>{{ widget.title }}</span>
-        </div>
-        <div class="widget-body">
-          <span class="widget-value" *ngIf="widget.type === 'KPI_CARD' || widget.type === 'STATUS_INDICATOR'">
-            {{ widget.value }}
-          </span>
-          <div class="widget-chart-placeholder" *ngIf="widget.type === 'LINE_CHART' || widget.type === 'BAR_CHART' || widget.type === 'PIE_CHART'">
-            <mat-icon>{{ widget.type === 'LINE_CHART' ? 'show_chart' : widget.type === 'BAR_CHART' ? 'bar_chart' : 'pie_chart' }}</mat-icon>
-            <span>{{ widget.type.replace('_', ' ') }}</span>
-          </div>
-          <div class="widget-table-placeholder" *ngIf="widget.type === 'DATA_TABLE'">
-            <mat-icon>table_chart</mat-icon>
-            <span>Data Table</span>
-          </div>
-        </div>
-        <div class="widget-module-badge" [style.background-color]="widget.color">
-          {{ widget.module }}
+        <div class="db-card-footer">
+          <span class="db-meta"><mat-icon>widgets</mat-icon>{{ d.widgets.length }} widgets</span>
+          <span class="db-meta"><mat-icon>view_column</mat-icon>{{ colunas(d.colunas) }}</span>
+          <span class="db-meta"><mat-icon>calendar_today</mat-icon>{{ d.updatedAt | date: 'dd/MM/yyyy' }}</span>
+          @if (d.compartilhado) { <span class="db-shared-badge"><mat-icon>public</mat-icon>Compartilhado</span> }
+          @if (!d.meu) { <span class="db-meta"><mat-icon>person</mat-icon>{{ d.donoNome ?? 'Outro usuário' }}</span> }
         </div>
       </mat-card>
-    </div>
+    }
   </div>
+
+  @if (selecionado(); as s) {
+    <div class="dashboard-detail">
+      <h2 class="section-title"><mat-icon>view_quilt</mat-icon>{{ s.name }}
+        @if (s.podeEditar) { <button mat-stroked-button class="edit" (click)="editar(s)"><mat-icon>edit</mat-icon> Editar</button> }
+        <button mat-icon-button matTooltip="Atualizar dados" (click)="abrir(s)"><mat-icon>refresh</mat-icon></button>
+      </h2>
+      <div class="widget-grid" [style.grid-template-columns]="'repeat(' + s.colunas + ', minmax(0, 1fr))'">
+        @for (w of s.widgets; track w.id) {
+          <mat-card class="widget-real" [style.grid-column]="'span ' + (w.largura > s.colunas ? s.colunas : w.largura)">
+            <app-widget-view [titulo]="w.titulo" [tipo]="w.tipo" [unidade]="unidade(w.metricCode)" [dado]="dados()[w.id ?? '']" [carregando]="carregandoDados()"></app-widget-view>
+          </mat-card>
+        }
+      </div>
+    </div>
+  }
 </div>

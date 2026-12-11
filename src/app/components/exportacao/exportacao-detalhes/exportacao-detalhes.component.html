@@ -125,12 +125,12 @@
 
         <!-- Quick Actions -->
         <div class="quick-actions">
-          <button mat-stroked-button 
-                  *ngIf="exportacao.siscomex_status !== 'Approved'"
-                  (click)="sendToSiscomex()"
+          <button mat-stroked-button
+                  *ngIf="!exportacao.due_number"
+                  (click)="registrarDue()"
                   [disabled]="loading">
-            <mat-icon>cloud_upload</mat-icon>
-            Enviar Siscomex
+            <mat-icon>assignment</mat-icon>
+            Registrar DU-E
           </button>
           
           <button mat-stroked-button 
@@ -340,7 +340,7 @@
               <div *ngIf="trackingData.length > 0" class="tracking-timeline">
                 <div *ngFor="let track of trackingData; trackBy: trackByTrackingIndex" 
                      class="timeline-item" 
-                     [class]="'status-' + track.status?.toLowerCase().replace(' ', '-')">
+                     [class]="'status-' + track.status.toLowerCase().replace(' ', '-')">
                   <div class="timeline-marker">
                     <mat-icon>{{ track.status === 'Delivered' ? 'done' : 
                                  track.status === 'In Transit' ? 'local_shipping' :
@@ -415,18 +415,15 @@
                         <mat-icon>{{ doc.status === 'Approved' ? 'check_circle' : 
                                      doc.status === 'Rejected' ? 'error' : 
                                      doc.status === 'Pending' ? 'schedule' : 'help_outline' }}</mat-icon>
-                        {{ doc.status }}
+                        {{ doc.status === 'Approved' ? 'Emitido' : 'Pendente' }}
                       </mat-chip>
                     </td>
                   </ng-container>
 
                   <ng-container matColumnDef="upload_date">
-                    <th mat-header-cell *matHeaderCellDef>Data de Upload</th>
+                    <th mat-header-cell *matHeaderCellDef>Situação</th>
                     <td mat-cell *matCellDef="let doc">
-                      <div class="upload-info">
-                        <div>{{ formatDate(doc.upload_date) }}</div>
-                        <div class="upload-time">{{ formatDateTime(doc.upload_date).split(' ')[1] }}</div>
-                      </div>
+                      <div class="upload-info">{{ doc.detail }}</div>
                     </td>
                   </ng-container>
 
@@ -434,28 +431,9 @@
                     <th mat-header-cell *matHeaderCellDef>Ações</th>
                     <td mat-cell *matCellDef="let doc">
                       <div class="document-actions">
-                        <button mat-icon-button 
-                                (click)="viewDocument(doc)"
-                                matTooltip="Visualizar">
-                          <mat-icon>visibility</mat-icon>
+                        <button mat-icon-button (click)="abrirDocumento(doc)" matTooltip="Abrir no módulo de documentos">
+                          <mat-icon>open_in_new</mat-icon>
                         </button>
-                        <button mat-icon-button 
-                                (click)="downloadDocument(doc)"
-                                matTooltip="Download">
-                          <mat-icon>download</mat-icon>
-                        </button>
-                        <button mat-icon-button 
-                                [matMenuTriggerFor]="docMenu"
-                                matTooltip="Mais opções">
-                          <mat-icon>more_vert</mat-icon>
-                        </button>
-
-                        <mat-menu #docMenu="matMenu">
-                          <button mat-menu-item (click)="regenerateDocument(doc)">
-                            <mat-icon>refresh</mat-icon>
-                            <span>Regenerar</span>
-                          </button>
-                        </mat-menu>
                       </div>
                     </td>
                   </ng-container>
@@ -468,7 +446,7 @@
               <div *ngIf="documentsData.length === 0" class="no-documents">
                 <mat-icon>description</mat-icon>
                 <h4>Nenhum documento encontrado</h4>
-                <p>Os documentos serão listados quando disponíveis</p>
+                <p>Emita os documentos nos módulos de Documentos.</p>
               </div>
             </mat-card-content>
           </mat-card>
@@ -563,7 +541,7 @@
                 Análise Inteligente
               </mat-card-title>
               <mat-card-subtitle>
-                Insights e recomendações baseadas em IA
+                Riscos e próximos passos a partir dos dados reais da exportação
               </mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
@@ -574,7 +552,7 @@
                   <div class="score-item confidence">
                     <mat-icon>psychology</mat-icon>
                     <div class="score-info">
-                      <div class="score-label">Confiança IA</div>
+                      <div class="score-label">Completude documental</div>
                       <div class="score-value">{{ exportacao.ai_confidence_score || 0 }}%</div>
                     </div>
                   </div>
@@ -588,34 +566,10 @@
                   </div>
                 </div>
 
-                <!-- Recomendações -->
-                <div class="ai-recommendations" *ngIf="aiAnalysis.recommendations">
-                  <h4>Recomendações</h4>
-                  <mat-list>
-                    <mat-list-item *ngFor="let rec of aiAnalysis.recommendations">
-                      <mat-icon matListItemIcon color="accent">lightbulb</mat-icon>
-                      <div matListItemTitle>{{ rec.title }}</div>
-                      <div matListItemLine>{{ rec.description }}</div>
-                    </mat-list-item>
-                  </mat-list>
-                </div>
-
-                <!-- Predições -->
-                <div class="ai-predictions" *ngIf="aiAnalysis.predictions">
-                  <h4>Predições</h4>
-                  <div class="predictions-grid">
-                    <div *ngFor="let pred of aiAnalysis.predictions" class="prediction-item">
-                      <div class="prediction-header">
-                        <mat-icon>{{ pred.type === 'delivery' ? 'local_shipping' : 
-                                     pred.type === 'cost' ? 'attach_money' : 'schedule' }}</mat-icon>
-                        <span class="prediction-type">{{ pred.type }}</span>
-                      </div>
-                      <div class="prediction-value">{{ pred.value }}</div>
-                      <div class="prediction-confidence">
-                        Confiança: {{ pred.confidence }}%
-                      </div>
-                    </div>
-                  </div>
+                <div class="ai-recommendations">
+                  <h4>Análise do assistente</h4>
+                  <p style="white-space: pre-line">{{ aiAnalysis.resposta }}</p>
+                  <small>Gerada pelo Gemini com os dados reais desta exportação; sem IA disponível, a resposta vem das regras.</small>
                 </div>
 
               </div>

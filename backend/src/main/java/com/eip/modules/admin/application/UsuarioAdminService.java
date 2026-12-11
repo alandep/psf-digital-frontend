@@ -87,9 +87,67 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
 
     @Override
     @Transactional
-    public UsuarioView criar(CriarUsuarioCommand c) {
+    public UsuarioView convidar(String email, String nome, String role) {
+        String e = email == null ? "" : email.trim().toLowerCase();
+        String n = nome == null || nome.isBlank() ? nomeDoEmail(e) : nome.trim();
+        return criar(new CriarUsuarioCommand(n, null, e, role, null, null, false, true));
+    }
+
+    @Override
+    @Transactional
+    public void remover(UUID userId) {
         UUID org = requireOrg();
-        validateCreate(c);
+        OrganizationContext ctx = OrganizationContextHolder.currentOrNull();
+        if (ctx != null && userId.equals(ctx.userId())) {
+            throw new BusinessRuleException("Voc\u00ea n\u00e3o pode remover a si mesmo da equipe.");
+        }
+        var rows = jdbc.queryForList("select upper(role) as role, status from organization_membership "
+                + "where organization_id = ? and user_id = ?", org, userId);
+        if (rows.isEmpty()) {
+            throw new BusinessRuleException("Usuario nao encontrado nesta empresa.");
+        }
+        if ("ADMINISTRADOR".equals(rows.get(0).get("role")) && "ACTIVE".equals(rows.get(0).get("status"))) {
+            garantirOutroAdministrador(org);
+        }
+        jdbc.update("delete from organization_membership where organization_id = ? and user_id = ?", org, userId);
+        accessPolicyService.evict(org);
+        recordSecurityEvent(userId, org, "MEMBER_REMOVED");
+        log.info("Usuario removido da org {}: user={}", org, userId);
+    }
+
+    /** Impede remover ou rebaixar o ultimo Administrador ativo da empresa. */
+    private void garantirOutroAdministrador(UUID org) {
+        Integer admins = jdbc.queryForObject("select count(*) from organization_membership where organization_id = ? "
+                + "and upper(role) = 'ADMINISTRADOR' and status = 'ACTIVE'", Integer.class, org);
+        if (admins != null && admins <= 1) {
+            throw new BusinessRuleException("A empresa precisa de ao menos um Administrador ativo.");
+        }
+    }
+
+    /** Papel atual do membro (maiusculas) lido sem passar pela entidade. */
+    private String papelAtual(UUID org, UUID userId) {
+        var l = jdbc.queryForList("select upper(role) from organization_membership where organization_id = ? and user_id = ?",
+                String.class, org, userId);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    private static String nomeDoEmail(String email) {
+        String local = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
+        StringBuilder sb = new StringBuilder();
+        for (String p : local.split("[._\\-]+")) {
+            if (!p.isBlank()) {
+                sb.append(sb.length() > 0 ? " " : "").append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+            }
+        }
+        return sb.length() == 0 ? email : sb.toString();
+    }
+
+    @Override
+    @Transactional
+    public UsuarioView criar(CriarUsuarioCommand c) {
+        boolean exigirCpf = !c.convite();
+        UUID org = requireOrg();
+        validateCreate(c, exigirCpf);
         String email = c.email().trim().toLowerCase();
 
         AdminAppUserEntity user = userRepo.findByEmail(email).orElse(null);
@@ -100,7 +158,7 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
             user.setId(UUID.randomUUID());
             user.setName(c.name());
             user.setEmail(email);
-            user.setCpfLookupHash(cpfHash(digits(c.cpf())));
+            user.setCpfLookupHash(digits(c.cpf()).isEmpty() ? null : cpfHash(digits(c.cpf())));
             user.setPhone(digits(c.phone()));
             user.setStatus("ACTIVE");
             user.setCreatedAt(now);
@@ -117,7 +175,9 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
             credentialRepo.save(cred);
         } else {
             // Existing user being added to this org: keep name/phone/CPF in sync.
-            user.setName(c.name());
+            if (exigirCpf) {
+                user.setName(c.name());
+            }
             if (c.phone() != null && !c.phone().isBlank()) {
                 user.setPhone(digits(c.phone()));
             }
@@ -138,7 +198,7 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
         m.setId(UUID.randomUUID());
         m.setOrganizationId(org);
         m.setUserId(user.getId());
-        m.setRole(c.role() == null || c.role().isBlank() ? "ANALISTA" : c.role().trim().toUpperCase());
+        m.setRole(accessPolicyService.normalizarRole(org, c.role()));
         m.setStatus("PENDING"); // invited; becomes ACTIVE on first login
         m.setDepartment(c.departamento());
         // Real MFA state only: the command flag is ignored on creation.
@@ -188,7 +248,12 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
         userRepo.save(u);
 
         if (c.role() != null && !c.role().isBlank()) {
-            m.setRole(c.role().trim().toUpperCase());
+            String novo = accessPolicyService.normalizarRole(org, c.role());
+            String atual = papelAtual(org, userId);
+            if (!novo.equalsIgnoreCase(atual) && "ADMINISTRADOR".equals(atual)) {
+                garantirOutroAdministrador(org);
+            }
+            m.setRole(novo);
         }
         if (c.status() != null && !c.status().isBlank()) {
             m.setStatus(uiToMembershipStatus(c.status()));
@@ -292,14 +357,14 @@ public class UsuarioAdminService implements GerenciarUsuariosUseCase {
                         .orElse("Minha Empresa"));
     }
 
-    private void validateCreate(CriarUsuarioCommand c) {
+    private void validateCreate(CriarUsuarioCommand c, boolean exigirCpf) {
         if (c.name() == null || c.name().isBlank()) {
             throw new BusinessRuleException("Nome e obrigatorio.");
         }
         if (c.email() == null || !c.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             throw new BusinessRuleException("E-mail invalido.");
         }
-        if (!isValidCpf(c.cpf())) {
+        if ((exigirCpf || (c.cpf() != null && !c.cpf().isBlank())) && !isValidCpf(c.cpf())) {
             throw new BusinessRuleException("CPF invalido.");
         }
     }

@@ -1,5 +1,7 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Observable } from 'rxjs';
+import { aplicarErrosCampos } from '../../../../services/http-erro';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
@@ -25,6 +27,10 @@ import {
 export interface PerfilPermissoesDialogData {
   profile: AccessProfile | null;
   catalog: ModuleCatalog[];
+  /** Perfis de sistema e usuários sem permissão de edição apenas visualizam. */
+  somenteLeitura?: boolean;
+  /** Persistência no backend; o diálogo só fecha após sucesso e mostra os erros de validação. */
+  salvar?: (p: AccessProfile) => Observable<unknown>;
 }
 
 interface ColorOption { name: string; value: string; }
@@ -55,6 +61,9 @@ export class PerfilPermissoesDialogComponent implements OnInit {
   form!: FormGroup;
   catalog: ModuleCatalog[] = [];
   isEdit = false;
+  readonly = false;
+  saving = false;
+  erroServidor: string[] = [];
   searchTerm = '';
 
   readonly actionLabels = PERMISSION_ACTION_LABELS;
@@ -80,14 +89,16 @@ export class PerfilPermissoesDialogComponent implements OnInit {
   ngOnInit(): void {
     this.catalog = this.data.catalog || [];
     this.isEdit = !!this.data.profile;
+    this.readonly = !!this.data.somenteLeitura;
     const p = this.data.profile;
 
     this.form = this.fb.group({
-      name: [p?.name || '', [Validators.required, Validators.maxLength(60)]],
-      description: [p?.description || '', [Validators.maxLength(200)]],
+      name: [p?.name || '', [Validators.required, Validators.maxLength(80)]],
+      description: [p?.description || '', [Validators.maxLength(300)]],
       color: [p?.color || this.colorOptions[0].value, Validators.required]
     });
 
+    if (this.readonly) { this.form.disable(); }
     if (p) {
       for (const perm of p.permissions) {
         this.selection.set(perm.screenId, new Set(perm.actions));
@@ -96,6 +107,7 @@ export class PerfilPermissoesDialogComponent implements OnInit {
   }
 
   get dialogTitle(): string {
+    if (this.readonly) { return `Perfil: ${this.data.profile?.name}`; }
     return this.isEdit ? `Editar Perfil: ${this.data.profile?.name}` : 'Novo Perfil';
   }
 
@@ -257,6 +269,16 @@ export class PerfilPermissoesDialogComponent implements OnInit {
       createdAt: base?.createdAt || now,
       updatedAt: now
     };
-    this.dialogRef.close(result);
+    if (!this.data.salvar) { this.dialogRef.close(result); return; }
+    this.saving = true;
+    this.erroServidor = [];
+    this.data.salvar(result).subscribe({
+      next: () => { this.saving = false; this.dialogRef.close(result); },
+      error: (e: Error) => {
+        this.saving = false;
+        const l = aplicarErrosCampos(this.form, e, { name: 'Nome', color: 'Cor', permissions: 'Permissões', description: 'Descrição' });
+        this.erroServidor = l.length ? l : [e.message];
+      }
+    });
   }
 }

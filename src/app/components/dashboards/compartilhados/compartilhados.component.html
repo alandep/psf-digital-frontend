@@ -1,5 +1,5 @@
 <div class="compartilhados-container">
-  <!-- Header -->
+  @if (carregando()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
   <div class="page-header">
     <div class="header-content">
       <div class="header-text">
@@ -7,79 +7,54 @@
         <p>Dashboards compartilhados com você por outros usuários</p>
       </div>
       <div class="header-actions">
-        <button mat-icon-button *appHasPermission="'dashboards/compartilhados:export'" matTooltip="Exportar CSV" (click)="exportToCSV()">
-          <mat-icon>download</mat-icon>
-        </button>
-        <button mat-icon-button *appHasPermission="'dashboards/compartilhados:export'" matTooltip="Exportar PDF" (click)="exportToPDF()">
-          <mat-icon>picture_as_pdf</mat-icon>
-        </button>
+        <button mat-icon-button *appHasPermission="'dashboards/compartilhados:export'" matTooltip="Exportar CSV" (click)="exportarCsv()"><mat-icon>download</mat-icon></button>
+        <button mat-icon-button *appHasPermission="'dashboards/compartilhados:export'" matTooltip="Imprimir / salvar PDF" (click)="imprimir()"><mat-icon>picture_as_pdf</mat-icon></button>
       </div>
     </div>
   </div>
 
-  <!-- Table -->
+  @if (erro(); as e) { <div class="page-error" role="alert"><mat-icon>error_outline</mat-icon><span>{{ e }}</span><button mat-button (click)="carregar()">Tentar novamente</button></div> }
+
   <div class="table-section">
+    <mat-form-field appearance="outline" class="busca"><mat-label>Buscar</mat-label>
+      <input matInput [ngModel]="busca()" (ngModelChange)="busca.set($event); page.set(0)" placeholder="Dashboard ou proprietário"><mat-icon matPrefix>search</mat-icon></mat-form-field>
     <div class="table-container">
-      <table mat-table [dataSource]="dataSource" matSort class="shared-table">
-
-        <ng-container matColumnDef="dashboardName">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Dashboard</th>
-          <td mat-cell *matCellDef="let row">
-            <div class="dashboard-name-cell">
-              <mat-icon>dashboard</mat-icon>
-              <span>{{ row.dashboardName }}</span>
-            </div>
-          </td>
-        </ng-container>
-
-        <ng-container matColumnDef="ownerName">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Proprietário</th>
-          <td mat-cell *matCellDef="let row">{{ row.ownerName }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="sharedDate">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Data Compartilhamento</th>
-          <td mat-cell *matCellDef="let row">{{ formatDate(row.sharedDate) }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="permission">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Permissão</th>
-          <td mat-cell *matCellDef="let row">
-            <span class="permission-badge" [style.background-color]="getPermissionColor(row.permission)">
-              {{ getPermissionLabel(row.permission) }}
-            </span>
-          </td>
-        </ng-container>
-
-        <ng-container matColumnDef="widgets">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Widgets</th>
-          <td mat-cell *matCellDef="let row">{{ row.widgets }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="actions">
-          <th mat-header-cell *matHeaderCellDef>Ações</th>
-          <td mat-cell *matCellDef="let row">
-            <button mat-icon-button matTooltip="Abrir" (click)="openDashboard(row)">
-              <mat-icon>open_in_new</mat-icon>
-            </button>
-            <button mat-icon-button matTooltip="Editar" [disabled]="isEditDisabled(row.permission)" (click)="editDashboard(row)">
-              <mat-icon>edit</mat-icon>
-            </button>
-            <button mat-icon-button matTooltip="Remover Widget" [disabled]="isEditDisabled(row.permission)" (click)="removeWidget(row)">
-              <mat-icon>remove_circle_outline</mat-icon>
-            </button>
-          </td>
-        </ng-container>
-
-        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+      <table mat-table [dataSource]="pagina()" class="shared-table">
+        <ng-container matColumnDef="nome"><th mat-header-cell *matHeaderCellDef>Dashboard</th>
+          <td mat-cell *matCellDef="let d"><div class="dashboard-name-cell"><mat-icon>dashboard</mat-icon><span>{{ d.name }}</span></div></td></ng-container>
+        <ng-container matColumnDef="dono"><th mat-header-cell *matHeaderCellDef>Proprietário</th><td mat-cell *matCellDef="let d">{{ d.donoNome ?? '—' }}</td></ng-container>
+        <ng-container matColumnDef="data"><th mat-header-cell *matHeaderCellDef>Data Compartilhamento</th>
+          <td mat-cell *matCellDef="let d">{{ (d.compartilhadoEm ?? d.updatedAt) | date: 'dd/MM/yyyy' }}</td></ng-container>
+        <ng-container matColumnDef="permissao"><th mat-header-cell *matHeaderCellDef>Permissão</th>
+          <td mat-cell *matCellDef="let d"><span class="perm" [class.edicao]="d.permissao === 'EDICAO'">{{ d.permissao === 'EDICAO' ? 'Edição' : 'Somente Leitura' }}</span></td></ng-container>
+        <ng-container matColumnDef="widgets"><th mat-header-cell *matHeaderCellDef>Widgets</th><td mat-cell *matCellDef="let d">{{ d.widgets.length }}</td></ng-container>
+        <ng-container matColumnDef="acoes"><th mat-header-cell *matHeaderCellDef>Ações</th>
+          <td mat-cell *matCellDef="let d">
+            <button mat-icon-button matTooltip="Abrir" (click)="abrir(d)"><mat-icon>open_in_new</mat-icon></button>
+            <button mat-icon-button [disabled]="!d.podeEditar" [matTooltip]="d.podeEditar ? 'Editar' : 'Somente leitura'" (click)="editar(d)"><mat-icon>edit</mat-icon></button>
+            <button mat-icon-button [disabled]="!d.podeEditar" matTooltip="Remover compartilhamento" (click)="remover(d)"><mat-icon>remove_circle_outline</mat-icon></button>
+            <button mat-icon-button matTooltip="Duplicar para Meus Dashboards" (click)="duplicar(d)"><mat-icon>content_copy</mat-icon></button>
+          </td></ng-container>
+        <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+        <tr mat-row *matRowDef="let d; columns: colunas" [class.ativo]="aberto()?.id === d.id"></tr>
       </table>
-
-      <mat-paginator
-        [pageSizeOptions]="[10, 25, 50, 100]"
-        [pageSize]="10"
-        showFirstLastButtons>
-      </mat-paginator>
+      @if (!carregando() && filtrados().length === 0) { <p class="vazio">Ninguém compartilhou dashboards com você ainda.</p> }
     </div>
+    <mat-paginator [length]="filtrados().length" [pageIndex]="page()" [pageSize]="size()" [pageSizeOptions]="[10, 25, 50]" (page)="paginar($event)" showFirstLastButtons></mat-paginator>
   </div>
+
+  @if (aberto(); as a) {
+    <div class="preview">
+      <h2><mat-icon>view_quilt</mat-icon> {{ a.name }} <span class="muted">de {{ a.donoNome ?? 'outro usuário' }}</span>
+        <button mat-icon-button matTooltip="Atualizar dados" (click)="abrir(a)"><mat-icon>refresh</mat-icon></button>
+        <button mat-icon-button matTooltip="Fechar" (click)="aberto.set(null)"><mat-icon>close</mat-icon></button></h2>
+      <div class="grid" [style.grid-template-columns]="'repeat(' + a.colunas + ', minmax(0, 1fr))'">
+        @for (w of a.widgets; track w.id) {
+          <div class="card" [style.grid-column]="'span ' + (w.largura > a.colunas ? a.colunas : w.largura)">
+            <app-widget-view [titulo]="w.titulo" [tipo]="w.tipo" [unidade]="unidade(w.metricCode)" [dado]="dados()[w.id ?? '']" [carregando]="carregandoDados()"></app-widget-view>
+          </div>
+        }
+      </div>
+    </div>
+  }
 </div>
