@@ -69,6 +69,7 @@ interface RawProfile {
 @Injectable({ providedIn: 'root' })
 export class AuthProfileService {
   private static readonly ALWAYS_ALLOWED_ADMIN_SCREENS = ['admin/assinatura', 'admin/exportar-dados'];
+  private static readonly SUPER_ADMIN_ONLY_SCREENS = ['admin/empresas'];
 
   private http = inject(HttpClient);
 
@@ -216,6 +217,11 @@ export class AuthProfileService {
     const screen = (screenId || '').replace(/_/g, '/').replace(/^\/+/, '');
 
     if (screen.startsWith('super-admin')) { return me.superAdmin === true; }
+    // Telas com rota "admin/..." que o backend protege como Super Admin (ex.: Empresas lista todos os Tenants,
+    // /bff/admin/empresas exige 'super-admin/empresas').
+    if (AuthProfileService.SUPER_ADMIN_ONLY_SCREENS.some((s) => screen === s || screen.startsWith(s + '/'))) {
+      return me.superAdmin === true;
+    }
 
     const isAdmin = role === 'ADMINISTRADOR';
     // Contrato §5: telas sempre liberadas ao ADMINISTRADOR em qualquer modo (inclusive edição).

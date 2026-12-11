@@ -23,6 +23,7 @@ import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 // Services and Types
 import { EMPRESA_SERVICE } from '../../../services/empresa/empresa-service.token';
 import { IEmpresaService } from '../../../services/empresa/empresa-service.interface';
+import { mensagemErro } from '../../../services/http-erro';
 import { Empresa, EmpresaMetrics, EmpresaStatus, EmpresaTipo } from '../../../../types/admin-empresas';
 
 // Dialogs
@@ -75,6 +76,7 @@ export class EmpresasComponent implements OnInit, OnDestroy, AfterViewInit {
     totalUsuarios: 0, totalExportacoes: 0
   };
   loading = true;
+  erro: string | null = null;
 
   displayedColumns: string[] = [
     'nomeFantasia', 'cnpj', 'tipo', 'status', 'pais', 'plano',
@@ -110,20 +112,29 @@ export class EmpresasComponent implements OnInit, OnDestroy, AfterViewInit {
     this.destroy$.complete();
   }
 
-  private loadData(): void {
+  loadData(): void {
     this.loading = true;
+    this.erro = null;
 
     this.empresasService.getEmpresas()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(empresas => {
-        this.dataSource.data = empresas;
-        this.loading = false;
+      .subscribe({
+        next: empresas => {
+          this.dataSource.data = empresas;
+          this.loading = false;
+        },
+        // Sem tratamento o spinner ficava eterno (ex.: 403 para quem não é Super Admin).
+        error: (e: unknown) => {
+          this.erro = mensagemErro(e, 'Gestão de Empresas');
+          this.loading = false;
+        }
       });
 
     this.empresasService.getMetrics()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(metrics => {
-        this.metrics = metrics;
+      .subscribe({
+        next: metrics => { this.metrics = metrics; },
+        error: () => { /* a lista já exibe o erro */ }
       });
   }
 

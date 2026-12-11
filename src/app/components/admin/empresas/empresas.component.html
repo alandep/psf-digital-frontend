@@ -6,7 +6,15 @@
   </div>
 }
 
-@if (!loading) {
+@if (!loading && erro) {
+  <div class="loading-container">
+    <mat-icon class="erro-icone">lock</mat-icon>
+    <p>{{ erro }}</p>
+    <button mat-stroked-button color="primary" (click)="loadData()">Tentar novamente</button>
+  </div>
+}
+
+@if (!loading && !erro) {
 <div class="empresas-container">
 
   <!-- Page Header -->
