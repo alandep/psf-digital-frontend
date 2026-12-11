@@ -167,7 +167,12 @@ public class SecurityConfig {
                 FilterChain filterChain) throws ServletException, IOException {
             CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
             if (csrfToken != null) {
-                csrfToken.getToken(); // touch -> triggers deferred load -> cookie is written
+                // touch -> triggers deferred load -> cookie is written. The value is also echoed in
+                // a response header: cross-site (iaexport.com.br -> run.app) the SPA cannot read the
+                // backend's cookie, but CORS exposes this header to the allowed origin only. The
+                // token alone is useless without the session/XSRF cookies, which an attacker's
+                // page cannot attach with a readable response.
+                response.setHeader(csrfToken.getHeaderName(), csrfToken.getToken());
             }
             filterChain.doFilter(request, response);
         }

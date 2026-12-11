@@ -64,7 +64,9 @@ public class WebConfig {
                 "X-Trace-Id",
                 "Authorization"));
         // Response headers the Angular interceptors need to read cross-origin.
-        config.setExposedHeaders(List.of("X-Correlation-Id", "X-Trace-Id", "Retry-After"));
+        // X-XSRF-TOKEN: in the cross-site deployment (iaexport.com.br -> run.app) the SPA cannot
+        // read the backend's XSRF-TOKEN cookie, so the token is also echoed in this header.
+        config.setExposedHeaders(List.of("X-Correlation-Id", "X-Trace-Id", "Retry-After", "X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
